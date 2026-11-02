@@ -1,0 +1,4 @@
+<script setup>
+const emit=defineEmits(['reset']);
+</script>
+<template><section class="panel settings-panel"><span class="eyebrow">MÔI TRƯỜNG BẢN NỀN</span><h2>Thông tin ứng dụng</h2><div class="setting-row"><span>Phiên bản giao diện</span><b>0.1.0</b></div><div class="setting-row"><span>Dữ liệu hợp đồng</span><b>localStorage · trình duyệt hiện tại</b></div><div class="setting-row"><span>Backend / PostgreSQL</span><span class="badge neutral">Chưa kết nối</span></div><div class="setting-row"><span>n8n / AI</span><span class="badge neutral">Chưa kết nối</span></div><div class="setting-row"><span>Đăng nhập / phân quyền</span><span class="badge neutral">Chưa triển khai</span></div><p class="muted">Bản này dùng để thống nhất giao diện và cấu trúc code. Không nhập tài liệu thật vào dữ liệu demo.</p><button class="button secondary" @click="emit('reset')">Khôi phục dữ liệu demo ban đầu</button></section></template>
