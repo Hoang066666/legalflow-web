@@ -2,7 +2,7 @@
 export const members = [
  {id:1,name:'Đạt · Nhóm trưởng',role:'Phân tích hợp đồng',color:'#2665da'},
  {id:2,name:'Thành viên 2',role:'Soạn thảo & quản lý',color:'#7b55b6'},
- {id:3,name:'Thành viên 3',role:'Theo dõi pháp luật',color:'#16836e'},
+ {id:3,name:'Sang',role:'Theo dõi pháp luật',color:'#16836e'},
  {id:4,name:'Thành viên 4',role:'Quản lý tuân thủ',color:'#b37728'},
 ];
 export const workflows = [
