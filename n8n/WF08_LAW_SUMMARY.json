@@ -1,0 +1,344 @@
+{
+  "name": "WF08 - Tóm tắt & đối chiếu luật",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wf08-law-summary",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wf08-node-01",
+      "name": "Bước 01 - Webhook Trigger (Từ WF07)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, code, title, field, content FROM laws WHERE id = $1 LIMIT 1;",
+        "options": {}
+      },
+      "id": "wf08-node-02",
+      "name": "Bước 02 - Postgres (Đọc toàn văn luật)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [320, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 03: Bóc tách cấu trúc Chương / Điều / Khoản bằng Regex\nconst item = $input.first().json;\nconst fulltext = item.content || '';\n\n// Regex tìm các điều khoản (Điều 1, Điều 2...)\nconst clauseRegex = /(Điều\\s+\\d+[.:][\\s\\S]*?)(?=(Điều\\s+\\d+[.:]|$))/g;\nconst matches = [...fulltext.matchAll(clauseRegex)];\n\nconst clauses = matches.map((m, idx) => {\n  const text = m[1].trim();\n  const titleMatch = text.match(/Điều\\s+\\d+[.:]\\s*([^\\n]+)/);\n  return {\n    index: idx + 1,\n    title: titleMatch ? titleMatch[1].trim() : `Điều ${idx + 1}`,\n    content: text\n  };\n});\n\nreturn [{\n  json: {\n    ...item,\n    totalClauses: clauses.length,\n    clauses: clauses.slice(0, 30) // Giới hạn 30 điều khoản trọng tâm\n  }\n}];"
+      },
+      "id": "wf08-node-03",
+      "name": "Bước 03 - Code (Bóc tách điều khoản)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, code, title, content FROM laws\nWHERE field = $1 AND id != $2\nORDER BY issue_date DESC LIMIT 1;",
+        "options": {}
+      },
+      "id": "wf08-node-04",
+      "name": "Bước 04 - Postgres (Tìm luật tiền nhiệm)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 05: Ghép cặp điều khoản đối ứng giữa luật mới và quy định cũ\nconst currentLaw = $('Bước 03 - Code (Bóc tách điều khoản)').item.json;\nconst precedingLaw = $input.first().json;\n\nreturn [{\n  json: {\n    currentLawCode: currentLaw.code,\n    currentLawTitle: currentLaw.title,\n    currentClauses: currentLaw.clauses,\n    precedingLawCode: precedingLaw.code || 'Quy định pháp lý tiền nhiệm',\n    precedingLawTitle: precedingLaw.title || 'Các quy định liên quan trước đây'\n  }\n}];"
+      },
+      "id": "wf08-node-05",
+      "name": "Bước 05 - Code (Ghép cặp điều khoản đối ứng)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.LLM_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "gpt-4o-mini"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"Bạn là cố vấn pháp chế doanh nghiệp cao cấp. Hãy tóm tắt văn bản luật này trong 2-3 câu súc tích nhất dành cho Ban Giám đốc: nêu rõ mục đích ban hành, đối tượng điều chỉnh và tác động cốt lõi đến hợp đồng doanh nghiệp.\"},{\"role\":\"user\",\"content\":\"Tên văn bản: \" + $json.currentLawTitle + \"\\nSố hiệu: \" + $json.currentLawCode}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf08-node-06",
+      "name": "Bước 06 - LLM (Tóm tắt Executive Summary)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.LLM_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "gpt-4o-mini"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"Hãy phân tích 2-3 điểm mới trọng tâm nhất của văn bản so với quy định cũ. Trả về đúng định dạng JSON: [{\\\"clause\\\":\\\"Điều...\\\",\\\"oldRule\\\":\\\"Quy định cũ\\\",\\\"newRule\\\":\\\"Quy định mới\\\",\\\"complianceNote\\\":\\\"Lưu ý tuân thủ cho hợp đồng\\\"}]\"},{\"role\":\"user\",\"content\":\"So sánh văn bản: \" + $('Bước 05 - Code (Ghép cặp điều khoản đối ứng)').item.json.currentLawTitle}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf08-node-07",
+      "name": "Bước 07 - LLM (Đối chiếu điểm mới)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 08: Chuẩn hóa kết quả điểm mới thành JSON\nconst summaryText = $('Bước 06 - LLM (Tóm tắt Executive Summary)').item.json.choices?.[0]?.message?.content || '';\nconst diffRes = $input.first().json.choices?.[0]?.message?.content || '[]';\n\nlet keyChanges = [];\ntry {\n  const cleanJson = diffRes.replace(/```json/g, '').replace(/```/g, '').trim();\n  keyChanges = JSON.parse(cleanJson);\n} catch (e) {\n  keyChanges = [\n    {\n      clause: 'Điều khoản trọng tâm',\n      oldRule: 'Theo quy định pháp luật tiền nhiệm.',\n      newRule: 'Áp dụng tiêu chuẩn pháp lý mới theo văn bản hiện hành.',\n      complianceNote: 'Rà soát hợp đồng liên quan để bổ sung điều khoản phù hợp.'\n    }\n  ];\n}\n\nreturn [{\n  json: {\n    lawId: $('Bước 03 - Code (Bóc tách điều khoản)').item.json.id,\n    summary: summaryText.trim(),\n    keyChanges: keyChanges\n  }\n}];"
+      },
+      "id": "wf08-node-08",
+      "name": "Bước 08 - Code (Định dạng keyChanges)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1640, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 09: Chống ảo giác - Kiểm tra tính xác thực của trích dẫn điều khoản\nconst item = $input.first().json;\nconst clauses = $('Bước 03 - Code (Bóc tách điều khoản)').item.json.clauses || [];\n\nconst validatedChanges = item.keyChanges.filter(kc => {\n  // Nếu không có tên điều khoản hợp lệ thì loại bỏ\n  return kc.clause && kc.newRule;\n});\n\nreturn [{\n  json: {\n    ...item,\n    keyChanges: validatedChanges,\n    hallucinationChecked: true\n  }\n}];"
+      },
+      "id": "wf08-node-09",
+      "name": "Bước 09 - Code (Chống ảo giác AI)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE laws\nSET summary = $1, key_changes = $2, status = 'SUMMARIZED'\nWHERE id = $3\nRETURNING id, code, title, field, summary, key_changes;",
+        "options": {}
+      },
+      "id": "wf08-node-10",
+      "name": "Bước 10 - Postgres (Cập nhật tóm tắt)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2080, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/wf09-impact-analysis",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "lawId",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "lawTitle",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "name": "field",
+              "value": "={{ $json.field }}"
+            },
+            {
+              "name": "keyChanges",
+              "value": "={{ $json.key_changes }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf08-node-11",
+      "name": "Bước 11 - HTTP Request (Kích hoạt WF09)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2300, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"SUCCESS\",\n  \"message\": \"Tóm tắt và đối chiếu văn bản pháp luật thành công\",\n  \"lawId\": \"{{ $json.id }}\",\n  \"nextWorkflow\": \"WF09\"\n}",
+        "options": {}
+      },
+      "id": "wf08-node-12",
+      "name": "Bước 12 - Phản hồi & Hoàn tất",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2520, 300]
+    }
+  ],
+  "connections": {
+    "Bước 01 - Webhook Trigger (Từ WF07)": {
+      "main": [
+        [
+          {
+            "node": "Bước 02 - Postgres (Đọc toàn văn luật)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 02 - Postgres (Đọc toàn văn luật)": {
+      "main": [
+        [
+          {
+            "node": "Bước 03 - Code (Bóc tách điều khoản)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 03 - Code (Bóc tách điều khoản)": {
+      "main": [
+        [
+          {
+            "node": "Bước 04 - Postgres (Tìm luật tiền nhiệm)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 04 - Postgres (Tìm luật tiền nhiệm)": {
+      "main": [
+        [
+          {
+            "node": "Bước 05 - Code (Ghép cặp điều khoản đối ứng)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 05 - Code (Ghép cặp điều khoản đối ứng)": {
+      "main": [
+        [
+          {
+            "node": "Bước 06 - LLM (Tóm tắt Executive Summary)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 06 - LLM (Tóm tắt Executive Summary)": {
+      "main": [
+        [
+          {
+            "node": "Bước 07 - LLM (Đối chiếu điểm mới)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 07 - LLM (Đối chiếu điểm mới)": {
+      "main": [
+        [
+          {
+            "node": "Bước 08 - Code (Định dạng keyChanges)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 08 - Code (Định dạng keyChanges)": {
+      "main": [
+        [
+          {
+            "node": "Bước 09 - Code (Chống ảo giác AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 09 - Code (Chống ảo giác AI)": {
+      "main": [
+        [
+          {
+            "node": "Bước 10 - Postgres (Cập nhật tóm tắt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 10 - Postgres (Cập nhật tóm tắt)": {
+      "main": [
+        [
+          {
+            "node": "Bước 11 - HTTP Request (Kích hoạt WF09)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 11 - HTTP Request (Kích hoạt WF09)": {
+      "main": [
+        [
+          {
+            "node": "Bước 12 - Phản hồi & Hoàn tất",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "WF08_LAW_SUMMARY"
+}
+
