@@ -1,0 +1,49 @@
+services:
+  # 1. Cơ sở dữ liệu PostgreSQL cho LegalFlow
+  postgres:
+    image: postgres:16-alpine
+    container_name: legalflow-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: legalflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: legalflow_password_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d legalflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Máy chủ n8n tự động hóa quy trình (WF01 - WF12)
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: legalflow-n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      # Sửa lỗi n8n encryption key: Khóa cố định chống lỗi giải mã credentials
+      - N8N_ENCRYPTION_KEY=legalflow-team-secret-encryption-key-2026
+      # Sửa lỗi Webhook key/url: Cấu hình địa chỉ webhook chuẩn
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/data/n8n-workflows:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  n8n_data:

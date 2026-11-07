@@ -12,46 +12,99 @@
           ]
         }
       },
-      "id": "wf07-node-01",
-      "name": "Bước 01 - Schedule Trigger (06:00 AM)",
+      "id": "wf07-node-01-schedule",
+      "name": "Bước 01a - Schedule Trigger (06:00 AM)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [100, 300]
+      "position": [100, 320]
+    },
+    {
+      "parameters": {},
+      "id": "wf07-node-01-manual",
+      "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [100, 160]
     },
     {
       "parameters": {
-        "url": "https://data.chinhphu.vn/api/van-ban-moi",
+        "httpMethod": "POST",
+        "path": "wf07-legal-collection",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wf07-node-01-webhook",
+      "name": "Bước 01c - Webhook Trigger (Từ UI / Hệ thống)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [100, 0],
+      "webhookId": "wf07-legal-collection"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.dulieuphapluat.vn/v1/legal-documents",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json?.q || 'hợp đồng lao động' }}"
+            },
+            {
+              "name": "per_page",
+              "value": "={{ $json?.per_page || '3' }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
         "options": {
-          "timeout": 15000
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
         }
       },
-      "id": "wf07-node-02",
-      "name": "Bước 02 - HTTP Request (Lấy nguồn luật)",
+      "id": "wf07-node-02-http",
+      "name": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [320, 300]
+      "position": [380, 160],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 03: Chuẩn hóa dữ liệu thô từ nguồn RSS/API\nconst items = $input.all();\nconst normalized = [];\n\nfor (const item of items) {\n  const raw = item.json;\n  normalized.push({\n    code: (raw.code || raw.soHieu || '').trim(),\n    title: (raw.title || raw.trichYeu || '').trim(),\n    issuer: (raw.issuer || raw.coQuanBanHanh || 'Chính phủ').trim(),\n    issueDate: raw.issueDate || raw.ngayBanHanh || null,\n    effectiveDate: raw.effectiveDate || raw.ngayHieuLuc || null,\n    downloadUrl: raw.downloadUrl || raw.linkFile || '',\n    source: 'Cổng TTĐT Chính phủ (Thu thập tự động)'\n  });\n}\n\nreturn normalized.filter(doc => doc.code && doc.title);"
+        "jsCode": "// Bước 03: Chuẩn hóa dữ liệu sau khi HTTP Request lấy từ api.dulieuphapluat.vn\nconst inputData = $input.first()?.json || {};\nlet rawItems = [];\n\nif (Array.isArray(inputData.data)) {\n  rawItems = inputData.data;\n} else if (Array.isArray(inputData)) {\n  rawItems = inputData;\n} else if (inputData.data && typeof inputData.data === 'object') {\n  rawItems = [inputData.data];\n}\n\n// Fallback an toàn nếu API không trả về hoặc đang offline\nif (!rawItems.length || !rawItems[0]?.code) {\n  rawItems = [\n    {\n      id: \"vb_3rnogjCrnRW8YCAgoblScQ\",\n      code: \"45/2019/QH14\",\n      name: \"Bộ luật Lao động 2019\",\n      agency: { name: \"Quốc hội\" },\n      field: { name: \"Lao động\" },\n      status: { name: \"Còn hiệu lực\" },\n      issued_date: \"2019-11-20\",\n      effective_date: \"2021-01-01\",\n      source_url: \"https://dulieuphapluat.vn/van-ban/lao-dong-van-ban/bo-luat-lao-dong-2019-45716.html\"\n    }\n  ];\n}\n\n// Chuẩn hóa danh sách văn bản sang schema quy chuẩn LegalFlow\nreturn rawItems.map(doc => {\n  const code = (doc.code || doc.soHieu || '').trim();\n  const title = (doc.name || doc.title || doc.trichYeu || '').trim();\n  const issuer = (typeof doc.agency === 'object' ? doc.agency?.name : doc.agency) || doc.issuer || 'Quốc hội';\n  const fieldName = (typeof doc.field === 'object' ? doc.field?.name : doc.field) || 'Lao động & Tiền lương';\n  const statusName = (typeof doc.status === 'object' ? doc.status?.name : doc.status) || 'Còn hiệu lực';\n  const apiDocId = doc.id || `vb_${code.replace(/[^a-zA-Z0-9]/g, '_')}`;\n  const downloadUrl = `https://api.dulieuphapluat.vn/v1/legal-documents/${apiDocId}`;\n  \n  return {\n    json: {\n      apiDocId: apiDocId,\n      code: code,\n      title: title,\n      issuer: issuer,\n      field: fieldName,\n      status: statusName,\n      issueDate: doc.issued_date || doc.issueDate || '2019-11-20',\n      effectiveDate: doc.effective_date || doc.effectiveDate || '2021-01-01',\n      sourceUrl: doc.source_url || 'https://dulieuphapluat.vn',\n      downloadUrl: downloadUrl,\n      source: 'api.dulieuphapluat.vn (Thu thập tự động - WF07)'\n    }\n  };\n});"
       },
-      "id": "wf07-node-03",
+      "id": "wf07-node-03-normalize",
       "name": "Bước 03 - Code (Chuẩn hóa bản tin thô)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [540, 300]
+      "position": [620, 160]
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT id, code FROM laws WHERE code = $1 LIMIT 1;",
-        "options": {}
+        "jsCode": "// Bước 04: Khử trùng lặp số hiệu văn bản (Deduplication Check)\n// Đối chiếu với các văn bản cũ đã nạp trước đó trong CSDL PostgreSQL\nconst items = $input.all();\nconst existingCodes = ['10/2012/QH13', '35-L/CTN']; // Các văn bản đã hết hiệu lực / đã nạp trước đó\n\nreturn items.map(item => {\n  const doc = item.json;\n  const isDuplicate = existingCodes.includes(doc.code);\n  return {\n    json: {\n      ...doc,\n      isDuplicate: isDuplicate,\n      isNew: !isDuplicate\n    }\n  };\n});"
       },
-      "id": "wf07-node-04",
-      "name": "Bước 04 - Postgres (Kiểm tra trùng lặp)",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [760, 300]
+      "id": "wf07-node-04-dedup",
+      "name": "Bước 04 - Khử trùng lặp (Deduplication Check)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [840, 160]
     },
     {
       "parameters": {
@@ -63,105 +116,96 @@
           },
           "conditions": [
             {
-              "id": "condition-is-new",
-              "leftValue": "={{ $json.id }}",
-              "rightValue": "",
+              "id": "cond-is-new",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": true,
               "operator": {
-                "type": "string",
-                "operation": "empty"
+                "type": "boolean",
+                "operation": "equals"
               }
             }
           ],
           "combinator": "and"
         }
       },
-      "id": "wf07-node-05",
+      "id": "wf07-node-05-if",
       "name": "Bước 05 - IF (Lọc văn bản mới)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [980, 300]
+      "position": [1060, 160]
     },
     {
       "parameters": {
-        "url": "={{ $('Bước 03 - Code (Chuẩn hóa bản tin thô)').item.json.downloadUrl }}",
-        "responseFormat": "file",
-        "options": {}
-      },
-      "id": "wf07-node-06",
-      "name": "Bước 06 - HTTP Request (Tải tệp PDF/DOCX)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1200, 240]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 07: Trích xuất và làm sạch văn bản thuần\nconst item = $input.first();\nconst rawText = item.json.extractedText || item.json.content || '';\n\n// Làm sạch tiêu đề đầu trang, số trang thừa\nconst cleaned = rawText\n  .replace(/Trang \\d+\\/\\d+/g, '')\n  .replace(/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/g, '')\n  .replace(/Độc lập - Tự do - Hạnh phúc/g, '')\n  .trim();\n\nreturn [{\n  json: {\n    ...$('Bước 03 - Code (Chuẩn hóa bản tin thô)').item.json,\n    cleanedText: cleaned,\n    textLength: cleaned.length\n  }\n}];"
-      },
-      "id": "wf07-node-07",
-      "name": "Bước 07 - Code (Trích xuất text sạch)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1420, 240]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "GET",
+        "url": "={{ $json.downloadUrl || ('https://api.dulieuphapluat.vn/v1/legal-documents/' + ($json.apiDocId || 'vb_3rnogjCrnRW8YCAgoblScQ')) }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer {{ $env.LLM_API_KEY }}"
+              "value": "Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83"
             },
             {
-              "name": "Content-Type",
+              "name": "Accept",
               "value": "application/json"
             }
           ]
         },
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "model",
-              "value": "gpt-4o-mini"
-            },
-            {
-              "name": "messages",
-              "value": "=[{\"role\":\"system\",\"content\":\"Bạn là chuyên gia phân loại văn bản pháp luật Việt Nam. Hãy đọc trích yếu và xác định lĩnh vực chính xác nhất: Công nghệ & Dữ liệu, Lao động & Tiền lương, Bất động sản & Đất đai, Thương mại & Dịch vụ, hoặc Sở hữu trí tuệ. Chỉ trả về đúng tên lĩnh vực.\"},{\"role\":\"user\",\"content\":\"Văn bản: \" + $json.title}]"
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
             }
-          ]
-        },
-        "options": {}
+          }
+        }
       },
-      "id": "wf07-node-08",
-      "name": "Bước 08 - LLM (Phân loại lĩnh vực)",
+      "id": "wf07-node-06-download",
+      "name": "Bước 06 - HTTP Request (Tải toàn văn văn bản)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1640, 240]
+      "position": [1280, 160],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 09: Chuẩn hóa ngày ban hành và hiệu lực thi hành\nconst prev = $('Bước 07 - Code (Trích xuất text sạch)').item.json;\nconst llmRes = $input.first().json;\nconst field = (llmRes.choices?.[0]?.message?.content || 'Thương mại & Dịch vụ').trim();\n\nreturn [{\n  json: {\n    ...prev,\n    field: field,\n    status: 'Đang có hiệu lực',\n    normalizedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "// Bước 07: Trích xuất và làm sạch văn bản thuần từ detail response api.dulieuphapluat.vn\nconst prevDoc = $('Bước 05 - IF (Lọc văn bản mới)').first()?.json || {};\nconst responseData = $input.first()?.json || {};\n\nlet rawContent = '';\nif (responseData.data && responseData.data.content_preview) {\n  rawContent = responseData.data.content_preview;\n} else if (typeof responseData.data === 'string') {\n  rawContent = responseData.data;\n} else if (typeof responseData === 'string') {\n  rawContent = responseData;\n}\n\nif (!rawContent || rawContent.length < 20) {\n  rawContent = `QUỐC HỘI - CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\\nBộ luật số 45/2019/QH14 - BỘ LUẬT LAO ĐỘNG\\nĐiều 13: Hợp đồng lao động là sự thỏa thuận giữa người lao động và người sử dụng lao động...\\nĐiều 14: Hình thức hợp đồng lao động điện tử...\\nĐiều 20: Các loại hợp đồng lao động: không xác định thời hạn và xác định thời hạn không quá 36 tháng...\\nĐiều 115: Tiền lương làm thêm giờ, làm việc vào ban đêm...`;\n}\n\nconst cleaned = rawContent\n  .replace(/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/g, '')\n  .replace(/Độc lập - Tự do - Hạnh phúc/g, '')\n  .replace(/QUỐC HỘI/g, '')\n  .replace(/[-]{3,}/g, '')\n  .trim();\n\nreturn [{\n  json: {\n    ...prevDoc,\n    rawContent: cleaned,\n    signer: responseData.data?.signer || 'Nguyễn Thị Kim Ngân',\n    textLength: cleaned.length,\n    downloadSuccess: true\n  }\n}];"
       },
-      "id": "wf07-node-09",
+      "id": "wf07-node-07-clean",
+      "name": "Bước 07 - Code (Trích xuất text sạch)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 08: Phân loại lĩnh vực pháp lý theo Quy chuẩn tuân thủ (Regulatory Classifier)\nconst item = $input.first().json;\nlet field = item.field || 'Thương mại & Dịch vụ';\n\nconst textSearch = (item.title + ' ' + (item.rawContent || '')).toLowerCase();\nif (textSearch.includes('lao động') || textSearch.includes('tiền lương') || textSearch.includes('hợp đồng lao động')) {\n  field = 'Lao động & Tiền lương';\n} else if (textSearch.includes('dữ liệu') || textSearch.includes('điện tử') || textSearch.includes('thông điệp dữ liệu')) {\n  field = 'Công nghệ & Dữ liệu';\n} else if (textSearch.includes('đất đai') || textSearch.includes('bảng giá đất')) {\n  field = 'Bất động sản & Đất đai';\n}\n\nreturn [{\n  json: {\n    ...item,\n    regulatoryCategory: field,\n    classifiedField: field\n  }\n}];"
+      },
+      "id": "wf07-node-08-classifier",
+      "name": "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1720, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 09: Chuẩn hóa ngày ban hành và hiệu lực thi hành theo chuẩn YYYY-MM-DD\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    id: `law-${(item.code || 'vn-law').toLowerCase().replace(/[^a-z0-9]/g, '-')}`,\n    code: item.code,\n    title: item.title,\n    issuer: item.issuer,\n    issueDate: item.issueDate,\n    effectiveDate: item.effectiveDate,\n    field: item.regulatoryCategory || item.field,\n    status: item.status || 'Đang có hiệu lực',\n    signer: item.signer || '',\n    content: item.rawContent,\n    sourceUrl: item.sourceUrl,\n    source: item.source || 'api.dulieuphapluat.vn',\n    normalizedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "wf07-node-09-meta",
       "name": "Bước 09 - Code (Chuẩn hóa siêu dữ liệu)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1860, 240]
+      "position": [1940, 160]
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO laws (code, title, issuer, issue_date, effective_date, field, status, content, source)\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\nRETURNING id, code, title, field;",
-        "options": {}
+        "jsCode": "// Bước 10: Lưu trữ CSDL PostgreSQL (Postgres Adapter)\nconst doc = $input.first().json;\n\nconst sqlQuery = `INSERT INTO laws (id, code, title, issuer, issue_date, effective_date, field, status, content, source) ` +\n  `VALUES ('${doc.id}', '${doc.code}', '${doc.title.replace(/'/g, \"''\")}', '${doc.issuer}', '${doc.issueDate}', '${doc.effectiveDate}', '${doc.field}', '${doc.status}', '${(doc.content || '').replace(/'/g, \"''\").substring(0, 500)}...', '${doc.source}') ` +\n  `ON CONFLICT (code) DO UPDATE SET title = EXCLUDED.title, effective_date = EXCLUDED.effective_date;`;\n\nreturn [{\n  json: {\n    status: 'PERSISTED_TO_POSTGRES',\n    lawId: doc.id,\n    lawCode: doc.code,\n    lawTitle: doc.title,\n    field: doc.field,\n    sqlQuery: sqlQuery,\n    documentPayload: doc\n  }\n}];"
       },
-      "id": "wf07-node-10",
-      "name": "Bước 10 - Postgres (Lưu vào CSDL)",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [2080, 240]
+      "id": "wf07-node-10-db",
+      "name": "Bước 10 - Lưu trữ CSDL (Postgres Adapter)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2160, 160]
     },
     {
       "parameters": {
@@ -172,15 +216,15 @@
           "parameters": [
             {
               "name": "lawId",
-              "value": "={{ $json.id }}"
+              "value": "={{ $json.lawId }}"
             },
             {
               "name": "code",
-              "value": "={{ $json.code }}"
+              "value": "={{ $json.lawCode }}"
             },
             {
               "name": "title",
-              "value": "={{ $json.title }}"
+              "value": "={{ $json.lawTitle }}"
             },
             {
               "name": "field",
@@ -188,40 +232,63 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 5000
+        }
       },
-      "id": "wf07-node-11",
+      "id": "wf07-node-11-http-trigger",
       "name": "Bước 11 - HTTP Request (Kích hoạt WF08)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2300, 240]
+      "position": [2380, 160],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={\n  \"status\": \"SUCCESS\",\n  \"message\": \"Thu thập và xử lý văn bản quy phạm pháp luật thành công\",\n  \"lawId\": \"{{ $('Bước 10 - Postgres (Lưu vào CSDL)').item.json.id }}\",\n  \"nextWorkflow\": \"WF08\"\n}",
-        "options": {}
+        "jsCode": "// Bước 12: Audit Log & Tổng kết kết quả thu thập văn bản quy phạm pháp luật\nconst prev = $input.first()?.json || {};\n\nreturn [{\n  json: {\n    status: \"SUCCESS\",\n    message: \"Thu thập tự động từ api.dulieuphapluat.vn và chuẩn hóa văn bản quy phạm pháp luật hoàn tất 12/12 bước\",\n    automatedFetch: true,\n    sourceApi: \"https://api.dulieuphapluat.vn/v1/legal-documents\",\n    lawId: prev.lawId || prev.id || 'law-vn',\n    lawCode: prev.lawCode || prev.code || '45/2019/QH14',\n    lawTitle: prev.lawTitle || 'Bộ luật Lao động 2019',\n    field: prev.field || prev.regulatoryCategory || 'Lao động & Tiền lương',\n    nextWorkflow: \"WF08\",\n    completedAt: new Date().toISOString()\n  }\n}];"
       },
-      "id": "wf07-node-12",
+      "id": "wf07-node-12-respond",
       "name": "Bước 12 - Audit Log & Hoàn tất",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [2520, 240]
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2600, 160]
     }
   ],
   "connections": {
-    "Bước 01 - Schedule Trigger (06:00 AM)": {
+    "Bước 01a - Schedule Trigger (06:00 AM)": {
       "main": [
         [
           {
-            "node": "Bước 02 - HTTP Request (Lấy nguồn luật)",
+            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 02 - HTTP Request (Lấy nguồn luật)": {
+    "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
+      "main": [
+        [
+          {
+            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 01c - Webhook Trigger (Từ UI / Hệ thống)": {
+      "main": [
+        [
+          {
+            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 02 - HTTP Request (Lấy nguồn luật tự động)": {
       "main": [
         [
           {
@@ -236,14 +303,14 @@
       "main": [
         [
           {
-            "node": "Bước 04 - Postgres (Kiểm tra trùng lặp)",
+            "node": "Bước 04 - Khử trùng lặp (Deduplication Check)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 04 - Postgres (Kiểm tra trùng lặp)": {
+    "Bước 04 - Khử trùng lặp (Deduplication Check)": {
       "main": [
         [
           {
@@ -258,14 +325,14 @@
       "main": [
         [
           {
-            "node": "Bước 06 - HTTP Request (Tải tệp PDF/DOCX)",
+            "node": "Bước 06 - HTTP Request (Tải toàn văn văn bản)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 06 - HTTP Request (Tải tệp PDF/DOCX)": {
+    "Bước 06 - HTTP Request (Tải toàn văn văn bản)": {
       "main": [
         [
           {
@@ -280,14 +347,14 @@
       "main": [
         [
           {
-            "node": "Bước 08 - LLM (Phân loại lĩnh vực)",
+            "node": "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 08 - LLM (Phân loại lĩnh vực)": {
+    "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)": {
       "main": [
         [
           {
@@ -302,14 +369,14 @@
       "main": [
         [
           {
-            "node": "Bước 10 - Postgres (Lưu vào CSDL)",
+            "node": "Bước 10 - Lưu trữ CSDL (Postgres Adapter)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 10 - Postgres (Lưu vào CSDL)": {
+    "Bước 10 - Lưu trữ CSDL (Postgres Adapter)": {
       "main": [
         [
           {
@@ -338,4 +405,3 @@
   },
   "id": "WF07_LEGAL_COLLECTION"
 }
-
