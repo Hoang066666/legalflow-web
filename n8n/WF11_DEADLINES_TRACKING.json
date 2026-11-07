@@ -1,0 +1,259 @@
+{
+  "name": "WF11 - Theo dõi thời hạn hợp đồng và nghĩa vụ",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf11-node-01",
+      "name": "Bước 01 - Schedule Trigger (07:00 AM mỗi ngày)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, title, partner, type, stage, start_date, end_date, content FROM contracts\nWHERE stage IN ('signed', 'in_progress', 'draft');",
+        "options": {}
+      },
+      "id": "wf11-node-02",
+      "name": "Bước 02 - Postgres (Lấy hợp đồng đang hoạt động)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [320, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 03: Quét và bóc tách các đoạn câu chứa mốc thời gian và nghĩa vụ\nconst contracts = $input.all().map(i => i.json);\nconst results = [];\n\nconst dateRegex = /(thanh toán|tạm ứng|bàn giao|nghiệm thu|bảo hành|gia hạn|chấm dứt|trước ngày|trong vòng|đợt\\s+\\d+)[^.]*?(\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}|\\d+\\s*(?:ngày|tháng)|hàng\\s+tháng)/gi;\n\nfor (const c of contracts) {\n  const content = c.content || '';\n  const matches = [];\n  let m;\n  while ((m = dateRegex.exec(content)) !== null) {\n    matches.push({\n      rawSnippet: m[0].trim(),\n      keyword: m[1],\n      targetValue: m[2]\n    });\n    if (matches.length >= 5) break;\n  }\n  \n  if (c.end_date) {\n    matches.push({\n      rawSnippet: `Đáo hạn hợp đồng vào ngày ${c.end_date}`,\n      keyword: 'đáo hạn',\n      targetValue: c.end_date\n    });\n  }\n\n  results.push({\n    contractId: c.id,\n    contractTitle: c.title,\n    partner: c.partner,\n    startDate: c.start_date,\n    endDate: c.end_date,\n    extractedSnippets: matches\n  });\n}\n\nreturn results.map(r => ({ json: r }));"
+      },
+      "id": "wf11-node-03",
+      "name": "Bước 03 - Code / RegEx (Bóc tách mốc thời gian)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 300]
+    },
+    {
+      "parameters": {
+        "model": "gemini-1.5-flash",
+        "options": {},
+        "prompt": "=Phân loại các mốc nghĩa vụ sau vào đúng 1 trong 5 nhóm: payment (Thanh toán), deliverable (Bàn giao/Nghiệm thu), renewal (Gia hạn/Chấm dứt), warranty (Bảo hành/Bảo trì), compliance (Báo cáo tuân thủ).\n\nDữ liệu các mốc: {{ JSON.stringify($json.extractedSnippets) }}\n\nTrả về mảng JSON thuần gồm danh sách các mốc đã gán type và title chuẩn hóa."
+      },
+      "id": "wf11-node-04",
+      "name": "Bước 04 - LLM Node (Phân loại 5 nhóm nghĩa vụ)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 05: Chuẩn hóa ngày đến hạn tuyệt đối (ISO YYYY-MM-DD)\nconst contract = $('Bước 03 - Code / RegEx (Bóc tách mốc thời gian)').first().json;\nconst items = $input.all().map(i => i.json);\n\nfunction parseDateToISO(rawDateStr, baseDateStr) {\n  if (!rawDateStr) return baseDateStr || new Date().toISOString().slice(0, 10);\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDateStr)) return rawDateStr;\n  const dmy = rawDateStr.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);\n  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;\n  return baseDateStr || new Date().toISOString().slice(0, 10);\n}\n\nreturn items.map(item => ({\n  json: {\n    ...item,\n    contractId: contract.contractId,\n    contractTitle: contract.contractTitle,\n    partner: contract.partner,\n    standardDueDate: parseDateToISO(item.rawDueDate, contract.endDate)\n  }\n}));"
+      },
+      "id": "wf11-node-05",
+      "name": "Bước 05 - Code (Chuẩn hóa ngày đến hạn tuyệt đối)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "model": "gemini-1.5-flash",
+        "options": {},
+        "prompt": "=Xác định bên có nghĩa vụ thực hiện cho từng mốc: 'internal' (Bên mình) hay 'partner' (Bên đối tác {{ $json.partner }}).\n\nThông tin mốc: {{ JSON.stringify($json) }}\n\nTrả về JSON gồm responsibleParty ('internal' | 'partner') và responsiblePartyName cụ thể (ví dụ: 'Phòng Kế toán — Bên mình')."
+      },
+      "id": "wf11-node-06",
+      "name": "Bước 06 - LLM Node (Xác định bên chịu trách nhiệm)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 07: Bóc tách giá trị số tiền và căn cứ điều khoản\nconst items = $input.all().map(i => i.json);\n\nreturn items.map(item => {\n  let parsedAmount = null;\n  const rawText = item.rawSnippet || '';\n  const amountMatch = rawText.match(/(\\d+[.,\\d]*\\s*(?:vnđ|vnd|triệu|tỷ|%|đồng))/i);\n  if (amountMatch) parsedAmount = amountMatch[1];\n\n  let clauseRef = item.clauseRef || 'Điều khoản thỏa thuận hợp đồng';\n  return {\n    json: {\n      ...item,\n      amount: parsedAmount,\n      clauseRef: clauseRef\n    }\n  };\n});"
+      },
+      "id": "wf11-node-07",
+      "name": "Bước 07 - Code (Bóc tách số tiền & căn cứ điều khoản)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 08: Tính toán số ngày còn lại theo giờ Việt Nam (UTC+7) & phân loại độ khẩn\nconst now = new Date();\nconst todayVNStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);\nconst todayVN = new Date(todayVNStr + 'T00:00:00+07:00');\n\nconst items = $input.all().map(i => i.json);\n\nreturn items.map(item => {\n  const target = new Date(item.standardDueDate + 'T00:00:00+07:00');\n  const diffDays = Math.round((target.getTime() - todayVN.getTime()) / (1000 * 60 * 60 * 24));\n  \n  let urgency = 'upcoming';\n  let urgencyLabel = `Còn ${diffDays} ngày`;\n  if (diffDays < 0) {\n    urgency = 'overdue';\n    urgencyLabel = `Quá hạn ${Math.abs(diffDays)} ngày`;\n  } else if (diffDays === 0) {\n    urgency = 'due_today';\n    urgencyLabel = 'Đến hạn hôm nay';\n  } else if (diffDays <= 7) {\n    urgency = 'due_soon';\n    urgencyLabel = `Đến hạn sau ${diffDays} ngày`;\n  }\n\n  return {\n    json: {\n      ...item,\n      daysRemaining: diffDays,\n      urgency: urgency,\n      urgencyLabel: urgencyLabel,\n      evaluationDateVN: todayVNStr\n    }\n  };\n});"
+      },
+      "id": "wf11-node-08",
+      "name": "Bước 08 - Code (Tính số ngày đếm ngược giờ VN)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1640, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 09: Đánh giá nguy cơ vi phạm & phạt hợp đồng theo WF10\nconst items = $input.all().map(i => i.json);\n\nreturn items.map(item => {\n  let penaltyRisk = null;\n  if (item.urgency === 'overdue') {\n    if (item.type === 'payment') {\n      penaltyRisk = 'Nguy cơ chịu lãi chậm trả theo Điều 306 Luật Thương mại 2005';\n    } else if (item.type === 'deliverable') {\n      penaltyRisk = 'Nguy cơ kích hoạt điều khoản phạt vi phạm chậm tiến độ (tối đa 8% theo Điều 301 LTM)';\n    } else if (item.type === 'renewal') {\n      penaltyRisk = 'Hợp đồng có nguy cơ bị tự động gia hạn thêm 1 năm ngoài ý muốn';\n    }\n  }\n\n  return {\n    json: {\n      ...item,\n      penaltyRisk: penaltyRisk\n    }\n  };\n});"
+      },
+      "id": "wf11-node-09",
+      "name": "Bước 09 - Code (Đánh giá nguy cơ phạt hợp đồng)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO contract_obligations (contract_id, type, title, due_date, responsible_party, amount, clause_ref, urgency, status)\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')\nON CONFLICT (contract_id, title) DO UPDATE \nSET due_date = EXCLUDED.due_date, urgency = EXCLUDED.urgency;\n",
+        "options": {}
+      },
+      "id": "wf11-node-10",
+      "name": "Bước 10 - Postgres (Lưu contract_obligations)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2080, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-overdue-or-soon",
+              "leftValue": "={{ $json.urgency }}",
+              "rightValue": "overdue",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-due-soon",
+              "leftValue": "={{ $json.urgency }}",
+              "rightValue": "due_soon",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "wf11-node-11",
+      "name": "Bước 11 - IF (Lọc mốc khẩn cấp: Quá hạn hoặc ≤ 7 ngày)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2300, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/wf12-alert-ingestion",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "source",
+              "value": "deadline"
+            },
+            {
+              "name": "severity",
+              "value": "={{ $json.urgency === 'overdue' ? 'critical' : 'warning' }}"
+            },
+            {
+              "name": "contractId",
+              "value": "={{ $json.contractId }}"
+            },
+            {
+              "name": "contractTitle",
+              "value": "={{ $json.contractTitle }}"
+            },
+            {
+              "name": "title",
+              "value": "=Nghĩa vụ {{ $json.title }} {{ $json.urgencyLabel }}"
+            },
+            {
+              "name": "financialRisk",
+              "value": "={{ $json.amount || 'Nguy cơ phạt vi phạm hợp đồng' }}"
+            },
+            {
+              "name": "legalBasis",
+              "value": "={{ $json.clauseRef }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf11-node-12",
+      "name": "Bước 12 - HTTP Request (Bắn cảnh báo sang WF12)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2520, 200]
+    }
+  ],
+  "connections": {
+    "Bước 01 - Schedule Trigger (07:00 AM mỗi ngày)": {
+      "main": [
+        [{ "node": "Bước 02 - Postgres (Lấy hợp đồng đang hoạt động)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 02 - Postgres (Lấy hợp đồng đang hoạt động)": {
+      "main": [
+        [{ "node": "Bước 03 - Code / RegEx (Bóc tách mốc thời gian)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 03 - Code / RegEx (Bóc tách mốc thời gian)": {
+      "main": [
+        [{ "node": "Bước 04 - LLM Node (Phân loại 5 nhóm nghĩa vụ)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 04 - LLM Node (Phân loại 5 nhóm nghĩa vụ)": {
+      "main": [
+        [{ "node": "Bước 05 - Code (Chuẩn hóa ngày đến hạn tuyệt đối)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 05 - Code (Chuẩn hóa ngày đến hạn tuyệt đối)": {
+      "main": [
+        [{ "node": "Bước 06 - LLM Node (Xác định bên chịu trách nhiệm)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 06 - LLM Node (Xác định bên chịu trách nhiệm)": {
+      "main": [
+        [{ "node": "Bước 07 - Code (Bóc tách số tiền & căn cứ điều khoản)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 07 - Code (Bóc tách số tiền & căn cứ điều khoản)": {
+      "main": [
+        [{ "node": "Bước 08 - Code (Tính số ngày đếm ngược giờ VN)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 08 - Code (Tính số ngày đếm ngược giờ VN)": {
+      "main": [
+        [{ "node": "Bước 09 - Code (Đánh giá nguy cơ phạt hợp đồng)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 09 - Code (Đánh giá nguy cơ phạt hợp đồng)": {
+      "main": [
+        [{ "node": "Bước 10 - Postgres (Lưu contract_obligations)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 10 - Postgres (Lưu contract_obligations)": {
+      "main": [
+        [{ "node": "Bước 11 - IF (Lọc mốc khẩn cấp: Quá hạn hoặc ≤ 7 ngày)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bước 11 - IF (Lọc mốc khẩn cấp: Quá hạn hoặc ≤ 7 ngày)": {
+      "main": [
+        [{ "node": "Bước 12 - HTTP Request (Bắn cảnh báo sang WF12)", "type": "main", "index": 0 }]
+      ]
+    }
+  }
+}
