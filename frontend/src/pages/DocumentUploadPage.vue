@@ -8,6 +8,14 @@ const readError = ref('');
 const documentText = ref('');
 const isReading = ref(false);
 const hasRead = ref(false);
+const numberedLines = computed(() => {
+  if (!hasRead.value) return [];
+
+  return documentText.value.split(/\r\n|\n|\r/).map((text, index) => ({
+    number: index + 1,
+    text
+  }));
+});
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['TXT', 'DOCX', 'PDF'];
@@ -263,9 +271,9 @@ function extension(name) {
         rows="16"
       ></textarea>
 
-      <p class="upload-help">
-        Chưa đánh số dòng, trích xuất điều khoản hoặc phân tích rủi ro.
-      </p>
+     <h4>Văn bản có số dòng</h4>
+<p class="upload-help">{{ numberedLines.length }} dòng, kể cả dòng trống.</p>
+<pre style="max-height: 320px; overflow: auto;">{{ numberedLines.map(line => `${line.number} | ${line.text}`).join('\n') }}</pre>
     </section>
   </section>
 </template>
