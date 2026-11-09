@@ -1,0 +1,17 @@
+NGHỊ ĐỊNH VỀ BẢO VỆ DỮ LIỆU CÁ NHÂN (Số: 13/2023/NĐ-CP)
+
+Chương I: Quy định chung
+Điều 1: Phạm vi điều chỉnh
+Nghị định này quy định về bảo vệ dữ liệu cá nhân và trách nhiệm bảo vệ dữ liệu cá nhân của cơ quan, tổ chức, cá nhân có liên quan.
+
+Điều 9: Quyền của chủ thể dữ liệu
+1. Được biết về hoạt động xử lý dữ liệu cá nhân của mình.
+2. Đồng ý hoặc không đồng ý cho phép xử lý dữ liệu cá nhân của mình.
+3. Yêu cầu xem, chỉnh sửa hoặc yêu cầu xóa dữ liệu cá nhân.
+
+Điều 13: Sự đồng ý của chủ thể dữ liệu
+1. Sự đồng ý của chủ thể dữ liệu chỉ có hiệu lực khi chủ thể dữ liệu tự nguyện và biết rõ: loại dữ liệu, mục đích xử lý, tổ chức xử lý và quyền của mình.
+2. Sự đồng ý phải được thể hiện một cách rõ ràng, cụ thể bằng văn bản, giọng nói hoặc chọn vào ô đồng ý.
+
+Điều 24: Đánh giá tác động xử lý dữ liệu cá nhân (DPIA)
+Bên Kiểm soát dữ liệu cá nhân, Bên Xử lý dữ liệu cá nhân lập và lưu giữ Hồ sơ đánh giá tác động xử lý dữ liệu cá nhân của mình kể từ thời điểm bắt đầu xử lý dữ liệu cá nhân.

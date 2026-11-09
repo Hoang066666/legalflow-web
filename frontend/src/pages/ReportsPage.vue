@@ -33,6 +33,7 @@ import {
   calculateExecutiveSummary
 } from '../data/reports.js';
 import { demoObligations } from '../data/deadlines.js';
+import { demoEvaluations } from '../data/compliance.js';
 
 const props = defineProps({
   contracts: {
@@ -135,7 +136,7 @@ function runAutoAggregate() {
     obligationsList = demoObligations;
   }
 
-  const generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList);
+  const generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList, demoEvaluations);
   let addedCount = 0;
 
   generated.forEach(item => {
@@ -211,7 +212,13 @@ const filteredAlerts = computed(() => {
     if (filterSeverity.value !== 'all' && a.severity !== filterSeverity.value) return false;
     if (filterSource.value !== 'all' && a.source !== filterSource.value) return false;
     if (filterStatus.value !== 'all' && a.status !== filterStatus.value) return false;
-    if (filterContract.value !== 'all' && a.contractId !== filterContract.value) return false;
+    if (filterContract.value !== 'all') {
+      const matchC = a.contractId === filterContract.value ||
+        (filterContract.value === 'demo-1' && a.contractId === 'HD-2026-001') ||
+        (filterContract.value === 'demo-2' && a.contractId === 'HD-2026-002') ||
+        (filterContract.value === 'demo-3' && a.contractId === 'HD-2026-003');
+      if (!matchC) return false;
+    }
 
     if (searchQuery.value.trim()) {
       const q = searchQuery.value.toLowerCase();

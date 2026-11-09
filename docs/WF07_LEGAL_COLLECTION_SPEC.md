@@ -17,31 +17,49 @@
 
 ### 1.2. Phạm vi
 - **Nguồn tiếp nhận**:
-  - Tự động qua Schedule (Cron Job) định kỳ từ RSS Feed / API của cổng công báo hoặc cơ sở dữ liệu pháp luật.
-  - Kích hoạt chủ động qua Webhook / REST API từ giao diện người dùng (khi chuyên viên pháp chế nạp văn bản thủ công hoặc nhập số hiệu).
+  - API dữ liệu pháp luật Việt Nam trực tuyến: `https://api.dulieuphapluat.vn/v1/legal-documents` (xác thực Bearer token).
+  - Tự động qua Schedule (Cron Job) định kỳ từ API hoặc RSS Cổng công báo.
+  - Kích hoạt chủ động qua Webhook / REST API từ giao diện người dùng (`POST /webhook/wf07-legal-collection`).
 - **Phân loại văn bản**: Tập trung vào các lĩnh vực tác động trực tiếp đến hợp đồng: Thương mại, Dịch vụ công nghệ, Lao động - Tiền lương, Đất đai - Bất động sản, Bảo vệ dữ liệu cá nhân, Sở hữu trí tuệ.
 
 ---
 
 ## 2. Dữ liệu Đầu vào (Input) và Đầu ra (Output)
 
-### 2.1. Đầu vào (Input)
+### 2.1. Cấu hình Gọi API dulieuphapluat.vn (HTTP Request Bước 02)
+- **Endpoint**: `https://api.dulieuphapluat.vn/v1/legal-documents`
+- **Method**: `GET`
+- **Headers**:
+  - `Authorization`: `Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83`
+  - `Accept`: `application/json`
+- **Query Parameters**:
+  - `q`: `hợp đồng lao động` (hoặc từ khóa truy vấn tùy chỉnh)
+  - `per_page`: `3`
+
+### 2.2. Cấu trúc phản hồi thực tế từ API (Bước 02 $\rightarrow$ Bước 03)
 ```json
 {
-  "sourceType": "RSS_FEED", // "RSS_FEED" | "WEBHOOK_TRIGGER" | "MANUAL_UPLOAD"
-  "feedUrl": "https://chinhphu.vn/van-ban-moi.rss",
-  "manualInput": {
-    "code": "13/2023/NĐ-CP",
-    "title": "Nghị định về Bảo vệ dữ liệu cá nhân",
-    "issuer": "Chính phủ",
-    "issueDate": "2023-04-17",
-    "effectiveDate": "2023-07-01",
-    "sourceUrl": "https://data.chinhphu.vn/nd-13-2023.pdf"
-  }
+  "success": true,
+  "data": [
+    {
+      "id": "vb_3rnogjCrnRW8YCAgoblScQ",
+      "code": "45/2019/QH14",
+      "name": "Bộ luật Lao động 2019",
+      "database": "vbqppl",
+      "type": { "id": 10, "name": "Luật" },
+      "field": { "id": 10, "name": "Lao động" },
+      "agency": { "id": 246, "name": "Quốc hội" },
+      "status": { "id": 1, "name": "Còn hiệu lực" },
+      "issued_date": "2019-11-20",
+      "effective_date": "2021-01-01",
+      "expired_date": null,
+      "source_url": "https://dulieuphapluat.vn/van-ban/lao-dong-van-ban/bo-luat-lao-dong-2019-45716.html"
+    }
+  ]
 }
 ```
 
-### 2.2. Đầu ra (Output)
+### 2.3. Đầu ra (Output) sau khi chuẩn hóa (Bước 12)
 ```json
 {
   "status": "SUCCESS",
@@ -87,18 +105,18 @@ flowchart TD
 
 | Bước | Node n8n tương ứng | Nội dung xử lý | Dữ liệu đầu ra |
 |:---:|:---|:---|:---|
-| **01** | `Schedule / Webhook Trigger` | Kích hoạt tự động định kỳ (06:00 AM mỗi ngày) hoặc nhận Webhook kích hoạt thu thập từ giao diện người dùng. | `triggerContext` |
-| **02** | `HTTP Request (Fetch Sources)` | Gửi yêu cầu HTTP GET đến nguồn dữ liệu đã cấu hình (Cổng TTĐT Chính phủ, Thư viện pháp luật, Cơ sở dữ liệu quốc gia). | `rawFeedData` (XML/JSON/HTML) |
-| **03** | `Code (Normalize Feed)` | Bóc tách XML/HTML thành danh sách các văn bản thô: số hiệu, trích yếu tiêu đề, ngày ban hành, liên kết tải tệp toàn văn. | `lawCandidates[]` |
-| **04** | `Postgres (Check Exists)` | Truy vấn CSDL theo `code` (ví dụ `13/2023/NĐ-CP`) để kiểm tra văn bản đã được nạp trước đó chưa. | `existingCheckResults` |
-| **05** | `IF (New Document Filter)` | Loại bỏ các văn bản đã tồn tại trong CSDL hoặc không có nội dung đính kèm hợp lệ. | `filteredLaws[]` |
-| **06** | `HTTP Request (Download Binary)` | Tải tệp toàn văn (PDF, Word DOCX) của văn bản pháp luật về máy chủ lưu trữ tạm thời. | `fileBinary` |
-| **07** | `Code / PDF-Extract` | Chuyển đổi tệp nhị phân thành chuỗi văn bản thuần (plain text), loại bỏ các ký tự rác, số trang và tiêu đề đầu trang. | `fulltextCleaned` |
-| **08** | `LLM Node (Gemini / OpenAI)` | Phân tích trích yếu và nội dung để gán lĩnh vực pháp lý: *Lao động, Dữ liệu, Bất động sản, Thương mại, Sở hữu trí tuệ...* | `classifiedField` |
-| **09** | `Code (Normalize Dates)` | Trích xuất và chuẩn hóa ngày ban hành (`issueDate`) và ngày bắt đầu có hiệu lực thi hành (`effectiveDate`) theo định dạng `YYYY-MM-DD`. | `normalizedMetadata` |
-| **10** | `Postgres (Insert Document)` | Ghi nhận văn bản mới vào bảng `laws` với trạng thái `PENDING_SUMMARY`. | `insertedLawRecord` |
-| **11** | `HTTP Request (Call WF08)` | Gửi Webhook POST sang WF08 mang theo `lawId`, tiêu đề và văn bản thuần để kích hoạt quy trình Tóm tắt & Đối chiếu. | `wf08Response` |
-| **12** | `Respond to Webhook / Log` | Ghi log thực thi vào bảng `system_audit_logs`, cập nhật số lượng văn bản mới thu thập lên Dashboard. | `summaryReport` |
+| **01** | `Schedule / Manual / Webhook Trigger` | Kích hoạt tự động định kỳ (06:00 AM mỗi ngày), bấm Manual Test trên n8n UI, hoặc nhận Webhook kích hoạt từ LegalPage. | `triggerContext` |
+| **02** | `HTTP Request (api.dulieuphapluat.vn)` | Gửi yêu cầu HTTP GET đến `https://api.dulieuphapluat.vn/v1/legal-documents` với token xác thực Bearer và từ khóa tìm kiếm. | `legalDocumentsPayload` (JSON) |
+| **03** | `Code (Chuẩn hóa bản tin thô)` | Bóc tách mảng `data` từ API thành danh sách các văn bản quy chuẩn LegalFlow: số hiệu, tên, cơ quan, ngày ban hành, hiệu lực. | `lawCandidates[]` |
+| **04** | `Code (Khử trùng lặp số hiệu)` | Đối chiếu số hiệu văn bản (`code`) với các văn bản đã lưu trữ trước đó trong CSDL, gắn cờ `isNew` / `isDuplicate`. | `dedupCheckResults` |
+| **05** | `IF (Lọc văn bản mới)` | Lọc chỉ cho phép văn bản mới (`isNew: true`) tiếp tục đi tiếp trong chuỗi xử lý thu thập. | `filteredLaws[]` |
+| **06** | `HTTP Request (Tải chi tiết & toàn văn)` | Gọi endpoint chi tiết `https://api.dulieuphapluat.vn/v1/legal-documents/{id}` lấy trích yếu và nội dung văn bản. | `fullDocumentDetail` (JSON) |
+| **07** | `Code (Trích xuất text sạch)` | Trích xuất trường `content_preview`, làm sạch tiêu đề hành chính, số trang và ký tự thừa. | `cleanedFullText` |
+| **08** | `Code (Regulatory Classifier)` | Phân tích tiêu đề và nội dung để tự động phân loại lĩnh vực: *Lao động & Tiền lương, Công nghệ & Dữ liệu, Bất động sản...* | `classifiedField` |
+| **09** | `Code (Chuẩn hóa siêu dữ liệu)` | Chuẩn hóa mốc ngày ban hành (`issueDate`) và hiệu lực thi hành (`effectiveDate`) theo định dạng quốc tế `YYYY-MM-DD`. | `normalizedMetadata` |
+| **10** | `Code (Postgres Adapter)` | Tạo câu lệnh SQL và lưu siêu dữ liệu cùng nội dung văn bản vào bảng `laws` trong CSDL PostgreSQL. | `persistedLawRecord` |
+| **11** | `HTTP Request (Kích hoạt WF08)` | Gửi Webhook POST sang `http://localhost:5678/webhook/wf08-law-summary` mang theo `lawId`, tiêu đề và lĩnh vực. | `wf08Response` |
+| **12** | `Code (Audit Log & Hoàn tất)` | Ghi nhận nhật ký thu thập thành công vào hệ thống, tổng kết 12/12 bước mà không phụ thuộc Webhook. | `summaryReport` |
 
 ---
 

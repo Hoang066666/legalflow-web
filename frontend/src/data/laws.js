@@ -1,99 +1,102 @@
-// Dữ liệu mô phỏng văn bản pháp luật và phân tích tác động cho WF07, WF08, WF09.
+// Dữ liệu văn bản quy phạm pháp luật & Biểu mẫu hợp đồng thu thập từ Web API (api.dulieuphapluat.vn)
+// Quản trị bởi WF07 (Thu thập), WF08 (Tóm tắt & Đối chiếu), WF09 (Phân tích rủi ro hợp đồng)
 // Thành viên 3: Sang (Theo dõi pháp luật)
 
 export const demoLaws = [
   {
-    id: 'law-1',
-    code: '13/2023/NĐ-CP',
-    title: 'Nghị định về Bảo vệ dữ liệu cá nhân',
-    issuer: 'Chính phủ',
-    issueDate: '2023-04-17',
-    effectiveDate: '2023-07-01',
-    field: 'Công nghệ & Dữ liệu',
-    source: 'Cổng TTĐT Chính phủ (Thu thập tự động - WF07)',
-    status: 'Đang có hiệu lực',
+    id: "vb_3rnogjCrnRW8YCAgoblScQ",
+    code: "45/2019/QH14",
+    title: "Bộ luật Lao động 2019",
+    issuer: "Quốc hội",
+    issueDate: "2019-11-20",
+    effectiveDate: "2021-01-01",
+    field: "Lao động & Tiền lương",
+    source: "api.dulieuphapluat.vn (Thu thập tự động - WF07)",
+    sourceUrl: "https://dulieuphapluat.vn/van-ban/lao-dong-van-ban/bo-luat-lao-dong-2019-45716.html",
+    status: "Còn hiệu lực",
     // WF08: Tóm tắt & đối chiếu
-    summary: 'Quy định chi tiết quyền và nghĩa vụ của chủ thể dữ liệu, bên kiểm soát và bên xử lý dữ liệu cá nhân trong các giao dịch thương mại và dịch vụ.',
+    summary: "Bộ luật quy định tiêu chuẩn lao động, quyền và nghĩa vụ của người lao động và người sử dụng lao động, công nhận giá trị pháp lý của hợp đồng lao động điện tử và bãi bỏ hợp đồng mùa vụ.",
     keyChanges: [
       {
-        clause: 'Điều 9, 13',
-        change: 'Bắt buộc phải có sự đồng ý rõ ràng của chủ thể dữ liệu trước khi thu thập, xử lý hoặc chia sẻ với bên thứ ba.',
-        note: 'Cần cập nhật điều khoản bảo mật thông tin trong hợp đồng dịch vụ công nghệ.'
+        clause: "Điều 14 (Hình thức hợp đồng lao động)",
+        oldRule: "Quy định cũ (Bộ luật Lao động 2012) chỉ công nhận hợp đồng văn bản giấy hoặc lời nói với hợp đồng tạm thời.",
+        change: "Công nhận tính pháp lý của hợp đồng lao động ký kết bằng phương tiện điện tử thông qua thông điệp dữ liệu theo pháp luật về giao dịch điện tử.",
+        note: "Doanh nghiệp có thể áp dụng chữ ký điện tử / chữ ký số để ký kết từ xa hợp pháp."
       },
       {
-        clause: 'Điều 24',
-        change: 'Lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân và lưu giữ tại doanh nghiệp.',
-        note: 'Bổ sung nghĩa vụ phối hợp lập hồ sơ giữa bên thuê và bên cung cấp dịch vụ.'
+        clause: "Điều 20 (Các loại hợp đồng lao động)",
+        oldRule: "Tồn tại 3 loại hợp đồng: không xác định thời hạn, xác định thời hạn và hợp đồng mùa vụ dưới 12 tháng.",
+        change: "Chỉ còn 2 loại hợp đồng: Không xác định thời hạn và Xác định thời hạn (tối đa 36 tháng). Bãi bỏ hoàn toàn hợp đồng mùa vụ.",
+        note: "Cần chuyển đổi toàn bộ hợp đồng thuê ngoài nhân sự thời vụ sang hợp đồng xác định thời hạn."
       }
     ],
     // WF09: Phân tích tác động
-    impactLevel: 'high', // high | medium | low
-    affectedContractTypes: ['Dịch vụ', 'Dân sự'],
-    affectedDemoContractIds: ['demo-1', 'demo-3'],
-    impactAssessment: 'Các hợp đồng dịch vụ công nghệ (như thiết kế web) và thỏa thuận bảo mật có thu thập thông tin người dùng bắt buộc phải rà soát bổ sung điều khoản xử lý dữ liệu cá nhân.',
-    actionRequired: 'Rà soát hợp đồng demo-1 và demo-3; cập nhật phụ lục cam kết tuân thủ Nghị định 13.'
+    impactLevel: "high",
+    affectedContractTypes: ["Dịch vụ", "Dân sự"],
+    affectedDemoContractIds: ["demo-1"],
+    impactAssessment: "Ảnh hưởng trực tiếp đến các hợp đồng dịch vụ thuê ngoài nhân sự (outsourcing) và điều khoản bảo mật nhân viên.",
+    actionRequired: "Rà soát điều khoản phương thức giao kết và ký phụ lục chuẩn hóa chữ ký số cho các bên."
   },
   {
-    id: 'law-2',
-    code: '31/2024/QH15',
-    title: 'Luật Đất đai năm 2024',
-    issuer: 'Quốc hội',
-    issueDate: '2024-01-18',
-    effectiveDate: '2024-08-01',
-    field: 'Bất động sản & Đất đai',
-    source: 'Thư viện Pháp luật (Thu thập - WF07)',
-    status: 'Đang có hiệu lực',
+    id: "vb_7ZjZmYmLhoOh7yXdMBEdXg",
+    code: "16/2020/TT-BCT",
+    title: "Thông tư 16/2020/TT-BCT: Biểu mẫu Hợp đồng mua bán điện mẫu",
+    issuer: "Bộ Công thương",
+    issueDate: "2020-07-07",
+    effectiveDate: "2020-08-20",
+    field: "Biểu mẫu hợp đồng & Thương mại",
+    source: "api.dulieuphapluat.vn (Thu thập tự động - WF07)",
+    sourceUrl: "https://dulieuphapluat.vn/van-ban/thuong-mai-van-ban/thong-tu-162020tt-bct-30958.html",
+    status: "Còn hiệu lực",
     // WF08: Tóm tắt & đối chiếu
-    summary: 'Thay thế Luật Đất đai 2013, bỏ khung giá đất, quy định chi tiết về chuyển nhượng, cho thuê đất và bồi thường tái định cư.',
+    summary: "Quy định về Biểu giá chi phí tránh được và ban hành mẫu Hợp đồng mua bán điện mẫu bắt buộc áp dụng, quy định rõ cơ chế bảo đảm thực hiện hợp đồng và giải quyết tranh chấp.",
     keyChanges: [
       {
-        clause: 'Điều 159',
-        change: 'Bỏ khung giá đất định kỳ 5 năm, ban hành bảng giá đất hàng năm sát giá thị trường.',
-        note: 'Ảnh hưởng đến định giá tiền thuê đất và chi phí bồi thường trong hợp đồng dài hạn.'
+        clause: "Điều 5 & Phụ lục Biểu mẫu hợp đồng mẫu",
+        oldRule: "Áp dụng theo biểu mẫu hợp đồng cũ tại Thông tư 44/2015/TT-BCT với mức phạt vi phạm cố định.",
+        change: "Ban hành biểu mẫu hợp đồng mua bán điện mẫu cập nhật quy chuẩn đo đếm, thanh toán định kỳ và trách nhiệm bồi thường thiệt hại thực tế phát sinh.",
+        note: "Đối chiếu các hợp đồng mua bán và cung cấp thiết bị năng lượng để bảo đảm tính tương thích với hợp đồng mẫu của Bộ Công thương."
       },
       {
-        clause: 'Điều 45',
-        change: 'Quy định điều kiện chặt chẽ hơn về chuyển nhượng quyền sử dụng đất trong các dự án đầu tư.',
-        note: 'Cần thẩm định kỹ tính pháp lý quyền thuê tài sản gắn liền với đất.'
+        clause: "Điều 8 (Thỏa thuận giải quyết tranh chấp)",
+        oldRule: "Chưa quy định chi tiết quy trình thương lượng hòa giải trước khi khởi kiện.",
+        change: "Bắt buộc quy trình thông báo vi phạm bằng văn bản trong vòng 15 ngày làm việc trước khi áp dụng chế tài phạt vi phạm.",
+        note: "Bổ sung thời hạn giải quyết khiếu nại trong phụ lục hợp đồng thương mại."
       }
     ],
     // WF09: Phân tích tác động
-    impactLevel: 'medium',
-    affectedContractTypes: ['Thương mại'],
+    impactLevel: "medium",
+    affectedContractTypes: ["Thương mại"],
+    affectedDemoContractIds: ["demo-2"],
+    impactAssessment: "Tác động đến các hợp đồng cung cấp thiết bị và phụ tùng công nghiệp trong việc ràng buộc quy chuẩn biểu mẫu nghiệm thu.",
+    actionRequired: "Kiểm tra mẫu biên bản bàn giao và điều khoản bảo hành trong hợp đồng thương mại demo-2."
+  },
+  {
+    id: "vb_nGcE6BLDCUersSzz5yZraQ",
+    code: "69/2019/NĐ-CP",
+    title: "Nghị định 69/2019/NĐ-CP: Hợp đồng Xây dựng - Chuyển giao (BT)",
+    issuer: "Chính phủ",
+    issueDate: "2019-08-15",
+    effectiveDate: "2019-10-01",
+    field: "Hợp đồng đầu tư & Xây dựng",
+    source: "api.dulieuphapluat.vn (Thu thập tự động - WF07)",
+    sourceUrl: "https://dulieuphapluat.vn/van-ban/dau-tu-van-ban/nghi-dinh-692019nd-cp-50403.html",
+    status: "Còn hiệu lực",
+    // WF08: Tóm tắt & đối chiếu
+    summary: "Quy định nguyên tắc sử dụng tài sản công để thanh toán cho Nhà đầu tư khi thực hiện Dự án đầu tư xây dựng công trình theo hình thức Hợp đồng BT.",
+    keyChanges: [
+      {
+        clause: "Điều 6 (Nguyên tắc thanh toán hợp đồng)",
+        oldRule: "Thanh toán giá trị hợp đồng BT căn cứ vào dự toán phê duyệt ban đầu mà không có cơ chế đối chiếu kiểm toán.",
+        change: "Giá trị hợp đồng phải được xác định chuẩn xác qua kết quả đấu thầu hoặc kiểm toán nhà nước trước khi bàn giao tài sản hoàn vốn.",
+        note: "Ràng buộc nghĩa vụ đối soát công nợ chặt chẽ giữa các bên."
+      }
+    ],
+    // WF09: Phân tích tác động
+    impactLevel: "low",
+    affectedContractTypes: ["Dân sự", "Thương mại"],
     affectedDemoContractIds: [],
-    impactAssessment: 'Không tác động trực tiếp đến các hợp đồng mua bán thiết bị hiện tại, nhưng cần chú ý nếu mở rộng hợp đồng thuê kho bãi hoặc địa điểm.',
-    actionRequired: 'Theo dõi các thông tư hướng dẫn thi hành tiếp theo.'
-  },
-  {
-    id: 'law-3',
-    code: '45/2019/QH14',
-    title: 'Bộ luật Lao động năm 2019',
-    issuer: 'Quốc hội',
-    issueDate: '2019-11-20',
-    effectiveDate: '2021-01-01',
-    field: 'Lao động & Tiền lương',
-    source: 'Cơ sở dữ liệu Quốc gia (Thu thập - WF07)',
-    status: 'Đang có hiệu lực',
-    // WF08: Tóm tắt & đối chiếu
-    summary: 'Quy định tiêu chuẩn lao động, quyền và nghĩa vụ của người lao động và người sử dụng lao động, điều chỉnh hợp đồng lao động điện tử.',
-    keyChanges: [
-      {
-        clause: 'Điều 14',
-        change: 'Công nhận tính pháp lý của hợp đồng lao động ký kết bằng phương tiện điện tử.',
-        note: 'Áp dụng chữ ký điện tử hợp pháp để tối ưu quy trình ký kết nội bộ.'
-      },
-      {
-        clause: 'Điều 20',
-        change: 'Chỉ còn 2 loại hợp đồng lao động: không xác định thời hạn và xác định thời hạn (tối đa 36 tháng).',
-        note: 'Loại bỏ hình thức hợp đồng mùa vụ dưới 12 tháng.'
-      }
-    ],
-    // WF09: Phân tích tác động
-    impactLevel: 'low',
-    affectedContractTypes: ['Dịch vụ'],
-    affectedDemoContractIds: ['demo-1'],
-    impactAssessment: 'Cần lưu ý phân biệt hợp đồng dịch vụ thuê ngoài (outsourcing) với quan hệ lao động trá hình theo định nghĩa mới.',
-    actionRequired: 'Đảm bảo điều khoản hợp đồng dịch vụ không quy định việc quản lý, điều hành nhân sự như người lao động.'
+    impactAssessment: "Áp dụng cho các dự án hợp tác công tư hoặc các thỏa thuận liên danh nhà đầu tư.",
+    actionRequired: "Theo dõi bổ sung nếu doanh nghiệp mở rộng tham gia các dự án đấu thầu công."
   }
 ];
-

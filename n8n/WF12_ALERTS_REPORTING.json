@@ -17,7 +17,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM contract_obligations WHERE urgency IN ('overdue', 'due_soon') AND status = 'pending'\nUNION ALL\nSELECT * FROM contract_compliance_checks WHERE status IN ('fail', 'warning');",
+        "query": "SELECT contract_id, title, due_date, urgency, amount, clause_ref, notes, 'deadline' AS source FROM contract_obligations WHERE urgency IN ('overdue', 'due_soon') AND status = 'pending'\nUNION ALL\nSELECT contract_id, title, NULL::date AS due_date, status AS urgency, NULL::varchar AS amount, law_reference AS clause_ref, evidence AS notes, 'compliance' AS source FROM contract_compliance_checks WHERE status IN ('fail', 'warning');",
         "options": {}
       },
       "id": "wf12-node-02",

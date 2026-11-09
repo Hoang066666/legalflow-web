@@ -240,8 +240,12 @@ const filteredObligations = computed(() => {
   return obligations.value
     .filter(o => {
       // Lọc theo hợp đồng
-      if (selectedContractFilter.value !== 'all' && o.contractId !== selectedContractFilter.value) {
-        return false;
+      if (selectedContractFilter.value !== 'all') {
+        const matchC = o.contractId === selectedContractFilter.value ||
+          (selectedContractFilter.value === 'demo-1' && o.contractId === 'HD-2026-001') ||
+          (selectedContractFilter.value === 'demo-2' && o.contractId === 'HD-2026-002') ||
+          (selectedContractFilter.value === 'demo-3' && o.contractId === 'HD-2026-003');
+        if (!matchC) return false;
       }
       // Lọc theo loại nghĩa vụ
       if (selectedTypeFilter.value !== 'all' && o.type !== selectedTypeFilter.value) {
