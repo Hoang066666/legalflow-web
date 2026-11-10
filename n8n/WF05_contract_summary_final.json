@@ -1,0 +1,561 @@
+{
+  "name": "WF05 Tóm tắt, Phân loại & Gắn nhãn Hợp đồng",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "legalflow-wf05-summary-v2",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "edb5eeb9-7057-4e1d-a8ef-124f43a1674d",
+      "name": "01 - Webhook tiếp nhận yêu cầu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        368,
+        240
+      ],
+      "webhookId": "131a9ad0-3402-4c84-bf1c-deea3143cbf8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body ?? $json;\nreturn [{\n  json: {\n    contractId: raw.contractId || raw.contract_id || null,\n    contractType: raw.contractType || raw.contract_type || null,\n    content: (raw.content || (raw.contract && raw.contract.content) || '').trim(),\n    metadata: raw.metadata || raw.contract || {},\n    createdBy: raw.createdBy || raw.created_by || 'system'\n  }\n}];"
+      },
+      "id": "9aa6f6fe-bcb3-4615-9ab7-d43289fa4701",
+      "name": "02 - Chuẩn hóa & Trích xuất dữ liệu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-has-content-or-id",
+              "leftValue": "={{ Boolean($json.content || $json.contractId) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "59c6ce14-f943-476b-9a3d-bcf4abdfbdd0",
+      "name": "03 - Kiểm tra dữ liệu đầu vào",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        800,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    success: false,\n    statusCode: 400,\n    error: \"Dữ liệu không hợp lệ: Yêu cầu cung cấp 'content' hoặc 'contractId'.\"\n  }\n}];"
+      },
+      "id": "51c175ae-4e68-441b-9aef-8fdbbf20f892",
+      "name": "03b - Báo lỗi đầu vào (400)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-need-db",
+              "leftValue": "={{ Boolean(!$json.content && $json.contractId) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "35c5bcd2-ee76-4a50-b639-b33f251bba48",
+      "name": "04 - Cần truy vấn DB không?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, contract_type, preview_content, party_a, party_b, contract_value, currency, created_by FROM contract_drafts WHERE id = '{{ $json.contractId }}' LIMIT 1;",
+        "options": {}
+      },
+      "id": "c072653a-8149-4fcc-b264-2368932aa060",
+      "name": "05 - Truy vấn hợp đồng từ PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1280,
+        32
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('04 - Cần truy vấn DB không?').first()?.json || {};\nconst dbRow = $input.first()?.json;\n\nif (!dbRow || !dbRow.preview_content) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 404,\n      error: `Không tìm thấy nội dung hợp đồng với mã: ${prev.contractId}`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    contractId: dbRow.id,\n    contractType: dbRow.contract_type,\n    content: dbRow.preview_content,\n    metadata: {\n      partyA: dbRow.party_a,\n      partyB: dbRow.party_b,\n      contractValue: dbRow.contract_value,\n      currency: dbRow.currency\n    },\n    createdBy: dbRow.created_by\n  }\n}];"
+      },
+      "id": "2a30994b-304f-41bf-bbf1-da3eda7fe7e4",
+      "name": "06 - Ghép nội dung từ DB",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-db-valid",
+              "leftValue": "={{ $json.statusCode === 404 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "493f78ae-574a-4d77-9286-6f7238ce82ed",
+      "name": "07 - Kiểm tra kết quả truy vấn DB",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst content = (item.content || '').trim();\n\nif (content.length < 30) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 422,\n      error: 'Nội dung hợp đồng quá ngắn (tối thiểu 30 ký tự) để thực hiện tóm tắt và phân loại.'\n    }\n  }];\n}\n\n// Cắt gọn nếu vượt quá độ dài cho phép của context window\nconst safeContent = content.length > 20000 ? content.substring(0, 20000) + '\\n...(đã rút gọn do vượt quá độ dài cho phép)...' : content;\n\nconst systemPrompt = `Bạn là trợ lý pháp lý AI chuyên sâu về hợp đồng tiếng Việt. Nhiệm vụ của bạn là: Tóm tắt, Phân loại ngành/loại hợp đồng, Gắn nhãn nghiệp vụ (tags) và Đánh giá mức độ rủi ro sơ bộ. Chỉ sử dụng thông tin có trong văn bản, không suy diễn hoặc tự bịa đặt. Nếu thông tin không có, ghi chính xác: 'Không nêu trong văn bản'. Bắt buộc trả về định dạng JSON thuần theo schema sau:\n{\n  \"title\": \"string\",\n  \"classification\": \"string (ví dụ: Hợp đồng dịch vụ, Hợp đồng lao động, Hợp đồng mua bán, NDA,...)\",\n  \"tags\": [\"tag1\", \"tag2\", \"tag3\"],\n  \"risk_level\": \"LOW | MEDIUM | HIGH\",\n  \"parties\": \"string\",\n  \"purpose\": \"string\",\n  \"value_payment\": \"string\",\n  \"duration_termination\": \"string\",\n  \"obligations\": [\"nghĩa vụ 1\", \"nghĩa vụ 2\"],\n  \"notable_points\": [\"điểm lưu ý về phạt, bảo mật, bồi thường,...\"],\n  \"missing_information\": [\"thông tin quan trọng còn thiếu\"],\n  \"disclaimer\": \"Bản tóm tắt và phân loại chỉ hỗ trợ đọc nhanh, không thay thế tư vấn pháp lý chính thức.\"\n}`;\n\nconst promptPayload = {\n  contractId: item.contractId,\n  contractType: item.contractType,\n  createdBy: item.createdBy,\n  contentLength: safeContent.length,\n  request: {\n    model: 'qwen2.5:3b',\n    stream: false,\n    format: 'json',\n    options: {\n      temperature: 0\n    },\n    messages: [\n      { role: 'system', content: systemPrompt },\n      { role: 'user', content: JSON.stringify({ metadata: item.metadata, content: safeContent }) }\n    ]\n  }\n};\n\nreturn [{ json: promptPayload }];"
+      },
+      "id": "c609b437-5d67-49d2-bf55-105e40a4d16f",
+      "name": "08 - Tiền xử lý & Xây dựng Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1968,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-len-check",
+              "leftValue": "={{ $json.statusCode === 422 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f810dfcf-db91-4091-ba73-fca967cd8d4d",
+      "name": "09 - Kiểm tra tiền xử lý",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2192,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.18.0.1:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "863ac78d-5e71-420c-8b45-c25fd0d58bb1",
+      "name": "10 - Gọi Ollama AI (Tóm tắt & Phân loại)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json;\nconst promptNode = $('08 - Tiền xử lý & Xây dựng Prompt').first()?.json || {};\n\nconst contentStr = raw?.message?.content;\nif (!contentStr || typeof contentStr !== 'string') {\n  return [{\n    json: {\n      success: false,\n      statusCode: 502,\n      error: 'Ollama không trả về nội dung hợp lệ hoặc phản hồi rỗng.'\n    }\n  }];\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(contentStr);\n} catch (e) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 502,\n      error: 'Phản hồi từ AI không đúng định dạng JSON chuẩn.'\n    }\n  }];\n}\n\nconst summaryText = parsed.purpose || parsed.title || 'Đã phân tích';\nconst keyPoints = {\n  parties: parsed.parties || '',\n  value_payment: parsed.value_payment || '',\n  duration_termination: parsed.duration_termination || '',\n  obligations: Array.isArray(parsed.obligations) ? parsed.obligations : [],\n  notable_points: Array.isArray(parsed.notable_points) ? parsed.notable_points : [],\n  missing_information: Array.isArray(parsed.missing_information) ? parsed.missing_information : [],\n  disclaimer: parsed.disclaimer || ''\n};\n\nreturn [{\n  json: {\n    success: true,\n    contractId: promptNode.contractId || null,\n    contractType: parsed.classification || promptNode.contractType || 'UNKNOWN',\n    classification: parsed.classification || 'Hợp đồng thông thường',\n    tags: Array.isArray(parsed.tags) ? parsed.tags : ['Hợp đồng'],\n    riskLevel: parsed.risk_level || 'LOW',\n    summary: summaryText,\n    keyPoints: keyPoints,\n    title: parsed.title || 'Hợp đồng',\n    modelName: promptNode.request?.model || 'qwen2.5:3b',\n    createdBy: promptNode.createdBy || 'system'\n  }\n}];"
+      },
+      "id": "e3e71acc-bea6-4203-8574-bc4ee10f5dc0",
+      "name": "11 - Chuẩn hóa & Parse kết quả AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2624,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-ai-success",
+              "leftValue": "={{ Boolean($json.success) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5dec60d9-6e12-423f-b24d-ad9f71fa30d2",
+      "name": "12 - Kiểm tra kết quả AI",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2848,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO contract_summaries (\n  id,\n  contract_id,\n  contract_type,\n  summary,\n  key_points,\n  classification,\n  tags,\n  risk_level,\n  model_name,\n  created_by\n) VALUES (\n  'SUMM-' || UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 8)),\n  NULLIF('{{ $json.contractId }}', ''),\n  '{{ $json.contractType }}',\n  '{{ $json.summary.replace(/'/g, \"''\") }}',\n  '{{ JSON.stringify($json.keyPoints).replace(/'/g, \"''\") }}'::jsonb,\n  '{{ $json.classification.replace(/'/g, \"''\") }}',\n  '{{ JSON.stringify($json.tags).replace(/'/g, \"''\") }}'::jsonb,\n  '{{ $json.riskLevel }}',\n  '{{ $json.modelName }}',\n  '{{ $json.createdBy }}'\n)\nRETURNING *;",
+        "options": {}
+      },
+      "id": "c413100a-096d-4db9-afdf-f92b6f92738d",
+      "name": "13 - Lưu kết quả vào PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3072,
+        80
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nconst parsedAI = $('11 - Chuẩn hóa & Parse kết quả AI').first()?.json || {};\n\n// Nếu có lỗi từ các nhánh IF/Validate\nif (input.success === false) {\n  return [{\n    json: {\n      success: false,\n      statusCode: input.statusCode || 500,\n      error: input.error\n    }\n  }];\n}\n\n// Phản hồi thành công khi đã lưu vào DB\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      summaryId: input.id,\n      contractId: input.contract_id,\n      classification: input.classification,\n      tags: input.tags,\n      riskLevel: input.risk_level,\n      summary: input.summary,\n      keyPoints: input.key_points,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
+      },
+      "id": "3c95f576-45ed-4bb3-a8fe-0c0fa5799871",
+      "name": "14 - Chuẩn bị phản hồi cuối cùng",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode || 200 }}"
+        }
+      },
+      "id": "d923b18a-3fe0-4654-a35d-84cd3135c482",
+      "name": "15 - Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3520,
+        176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 - Webhook tiếp nhận yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "02 - Chuẩn hóa & Trích xuất dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 - Chuẩn hóa & Trích xuất dữ liệu": {
+      "main": [
+        [
+          {
+            "node": "03 - Kiểm tra dữ liệu đầu vào",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 - Kiểm tra dữ liệu đầu vào": {
+      "main": [
+        [
+          {
+            "node": "04 - Cần truy vấn DB không?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "03b - Báo lỗi đầu vào (400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03b - Báo lỗi đầu vào (400)": {
+      "main": [
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 - Cần truy vấn DB không?": {
+      "main": [
+        [
+          {
+            "node": "05 - Truy vấn hợp đồng từ PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08 - Tiền xử lý & Xây dựng Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 - Truy vấn hợp đồng từ PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "06 - Ghép nội dung từ DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 - Ghép nội dung từ DB": {
+      "main": [
+        [
+          {
+            "node": "07 - Kiểm tra kết quả truy vấn DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 - Kiểm tra kết quả truy vấn DB": {
+      "main": [
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08 - Tiền xử lý & Xây dựng Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 - Tiền xử lý & Xây dựng Prompt": {
+      "main": [
+        [
+          {
+            "node": "09 - Kiểm tra tiền xử lý",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 - Kiểm tra tiền xử lý": {
+      "main": [
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10 - Gọi Ollama AI (Tóm tắt & Phân loại)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 - Gọi Ollama AI (Tóm tắt & Phân loại)": {
+      "main": [
+        [
+          {
+            "node": "11 - Chuẩn hóa & Parse kết quả AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 - Chuẩn hóa & Parse kết quả AI": {
+      "main": [
+        [
+          {
+            "node": "12 - Kiểm tra kết quả AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 - Kiểm tra kết quả AI": {
+      "main": [
+        [
+          {
+            "node": "13 - Lưu kết quả vào PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 - Lưu kết quả vào PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 - Chuẩn bị phản hồi cuối cùng": {
+      "main": [
+        [
+          {
+            "node": "15 - Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "f95f3781-4baf-4545-8fde-3ec58c47ee24",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "88fd80a304802177c373ac89a6dfc71c4a367d99c2d506de2fcc39cb98257662"
+  },
+  "nodeGroups": [],
+  "id": "Dsq2fqaSgHQsv2sw",
+  "tags": []
+}

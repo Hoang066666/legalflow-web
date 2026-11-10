@@ -41,7 +41,7 @@
             {
               "id": "cond-has-content-or-id",
               "leftValue": "={{ Boolean($json.content || $json.contractId) }}",
-              "rightValue": "true",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
@@ -84,7 +84,7 @@
             {
               "id": "cond-need-db",
               "leftValue": "={{ Boolean(!$json.content && $json.contractId) }}",
-              "rightValue": "true",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
@@ -146,8 +146,8 @@
           "conditions": [
             {
               "id": "cond-db-valid",
-              "leftValue": "={{ Boolean($json.statusCode === 404) }}",
-              "rightValue": "true",
+              "leftValue": "={{ $json.statusCode === 404 }}",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
@@ -189,8 +189,8 @@
           "conditions": [
             {
               "id": "cond-len-check",
-              "leftValue": "={{ Boolean($json.statusCode === 422) }}",
-              "rightValue": "true",
+              "leftValue": "={{ $json.statusCode === 422 }}",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
@@ -253,7 +253,7 @@
             {
               "id": "cond-ai-success",
               "leftValue": "={{ Boolean($json.success) }}",
-              "rightValue": "true",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
