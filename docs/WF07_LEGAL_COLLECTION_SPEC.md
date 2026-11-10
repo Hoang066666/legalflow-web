@@ -1,135 +1,63 @@
-# Đặc tả quy trình WF07: Thu thập thông tin văn bản pháp luật
+# WF07: Thu thập văn bản pháp luật
 
-- **Mã workflow**: WF07
-- **Tên chức năng**: Thu thập thông tin văn bản pháp luật (Legal Information Collection & Ingestion)
-- **Thành viên phụ trách**: Sang (Thành viên 3 · Theo dõi pháp luật)
-- **Thuộc nhóm**: Theo dõi & Đối chiếu pháp luật (WF07, WF08, WF09)
-- **Nền tảng thực thi**: n8n Workflow Automation Platform kết hợp Backend (Node.js/PostgreSQL)
+- **Phụ trách:** Thành viên 3
+- **Giao diện:** `frontend/src/pages/LegalPage.vue`
+- **API và lưu trữ:** `backend/server.js` + PostgreSQL
+- **Workflow tùy chọn:** `n8n/WF07_LEGAL_COLLECTION.json`
 
----
+## Mục tiêu
 
-## 1. Mục tiêu và phạm vi
+WF07 tìm kiếm văn bản trên API `dulieuphapluat.vn`, cho người dùng chọn văn bản cần lưu, tải chi tiết nếu cần, rồi lưu văn bản đã chọn vào PostgreSQL. Không tạo dữ liệu luật mẫu, không tự chọn văn bản thay người dùng, và không dùng `localStorage` làm nguồn lưu trữ.
 
-### 1.1. Mục tiêu
-- Tự động hóa tiếp nhận và thu thập các văn bản quy phạm pháp luật mới (Luật, Nghị định, Thông tư, Nghị quyết) từ các nguồn chính thống tại Việt Nam (Cổng thông tin điện tử Chính phủ, Thư viện pháp luật, Cơ sở dữ liệu quốc gia về văn bản quy phạm pháp luật).
-- Làm sạch dữ liệu, chuẩn hóa siêu dữ liệu (metadata), trích xuất tệp toàn văn (PDF/DOCX) và phân loại lĩnh vực pháp luật áp dụng cho các giao dịch doanh nghiệp.
-- Cung cấp nguồn cấp dữ liệu chuẩn hóa làm đầu vào cho WF08 (Tóm tắt & đối chiếu luật).
+Tìm kiếm chỉ đọc dữ liệu từ nhà cung cấp. Bản ghi chỉ được tạo sau thao tác **Thu thập & Nạp vào kho**. Văn bản đã tồn tại được đánh dấu trong kết quả và không thể nạp lại từ giao diện.
 
-### 1.2. Phạm vi
-- **Nguồn tiếp nhận**:
-  - API dữ liệu pháp luật Việt Nam trực tuyến: `https://api.dulieuphapluat.vn/v1/legal-documents` (xác thực Bearer token).
-  - Tự động qua Schedule (Cron Job) định kỳ từ API hoặc RSS Cổng công báo.
-  - Kích hoạt chủ động qua Webhook / REST API từ giao diện người dùng (`POST /webhook/wf07-legal-collection`).
-- **Phân loại văn bản**: Tập trung vào các lĩnh vực tác động trực tiếp đến hợp đồng: Thương mại, Dịch vụ công nghệ, Lao động - Tiền lương, Đất đai - Bất động sản, Bảo vệ dữ liệu cá nhân, Sở hữu trí tuệ.
+## Luồng của giao diện
 
----
+1. `GET /api/laws` tải danh sách bản ghi đang lưu trong PostgreSQL.
+2. `GET /api/legal-documents?q=...&per_page=...` yêu cầu backend tìm kiếm trên API nhà cung cấp.
+3. Backend giữ `LEGAL_API_TOKEN` ở phía máy chủ, chuẩn hóa kết quả và đánh dấu `isStored` bằng cách đối chiếu `code` với PostgreSQL.
+4. Khi người dùng chọn một kết quả chưa lưu, giao diện gửi `POST /n8n-webhook/wf07-legal-collection` với `{ "apiDocId": "..." }`.
+5. Vite chuyển tiếp same-origin request đến webhook n8n `/webhook/wf07-legal-collection`.
+6. WF07 kiểm tra input, gọi backend lấy chi tiết API, kiểm tra trùng rồi dùng Tavily Extract lấy nội dung từ URL nguồn của văn bản (hoặc tìm nguồn khớp nếu API không cung cấp URL).
+7. WF07 trả trạng thái `SUCCESS` hoặc `ALREADY_STORED`; giao diện tải lại danh sách từ PostgreSQL. Cập nhật/xóa bản ghi vẫn dùng `PUT /api/laws/:id` và `DELETE /api/laws/:id`.
 
-## 2. Dữ liệu Đầu vào (Input) và Đầu ra (Output)
+Các endpoint API trả lỗi rõ ràng nếu thiếu token, nhà cung cấp từ chối xác thực, PostgreSQL lỗi hoặc văn bản đã tồn tại. Không có dữ liệu dự phòng giả lập.
 
-### 2.1. Cấu hình Gọi API dulieuphapluat.vn (HTTP Request Bước 02)
-- **Endpoint**: `https://api.dulieuphapluat.vn/v1/legal-documents`
-- **Method**: `GET`
-- **Headers**:
-  - `Authorization`: `Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83`
-  - `Accept`: `application/json`
-- **Query Parameters**:
-  - `q`: `hợp đồng lao động` (hoặc từ khóa truy vấn tùy chỉnh)
-  - `per_page`: `3`
+## API nhà cung cấp
 
-### 2.2. Cấu trúc phản hồi thực tế từ API (Bước 02 $\rightarrow$ Bước 03)
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "vb_3rnogjCrnRW8YCAgoblScQ",
-      "code": "45/2019/QH14",
-      "name": "Bộ luật Lao động 2019",
-      "database": "vbqppl",
-      "type": { "id": 10, "name": "Luật" },
-      "field": { "id": 10, "name": "Lao động" },
-      "agency": { "id": 246, "name": "Quốc hội" },
-      "status": { "id": 1, "name": "Còn hiệu lực" },
-      "issued_date": "2019-11-20",
-      "effective_date": "2021-01-01",
-      "expired_date": null,
-      "source_url": "https://dulieuphapluat.vn/van-ban/lao-dong-van-ban/bo-luat-lao-dong-2019-45716.html"
-    }
-  ]
-}
-```
+- Base URL mặc định: `https://api.dulieuphapluat.vn/v1`
+- Tìm kiếm: `GET /legal-documents?q=<từ khóa>&per_page=<số lượng>`
+- Chi tiết: `GET /legal-documents/:id`
+- Xác thực: `Authorization: Bearer <LEGAL_API_TOKEN>`
 
-### 2.3. Đầu ra (Output) sau khi chuẩn hóa (Bước 12)
-```json
-{
-  "status": "SUCCESS",
-  "lawId": "law-vn-13-2023-nd-cp",
-  "metadata": {
-    "code": "13/2023/NĐ-CP",
-    "title": "Nghị định về Bảo vệ dữ liệu cá nhân",
-    "issuer": "Chính phủ",
-    "issueDate": "2023-04-17",
-    "effectiveDate": "2023-07-01",
-    "field": "Công nghệ & Dữ liệu",
-    "validityStatus": "Đang có hiệu lực",
-    "fulltextUrl": "/storage/laws/13-2023-ND-CP.pdf",
-    "textLength": 45200
-  },
-  "ingestedAt": "2026-11-05T06:00:15Z",
-  "nextWorkflowTriggered": "WF08"
-}
-```
+Đặt token mới trong biến môi trường backend `LEGAL_API_TOKEN`. Không lưu token trong frontend, file workflow, tài liệu, hoặc Git. Token từng được chia sẻ cần được thu hồi/đổi; không tái sử dụng token đó.
 
----
+Các thuộc tính được chuẩn hóa khi API cung cấp gồm `id`, `code`, `name/title`, `agency`, `field`, `status`, `issued_date`, `effective_date`, `source_url`, `summary` và nội dung chi tiết. Trường nội dung API có thể chỉ là `content_preview` ngắn; WF07 giữ nguyên payload để tham khảo và lưu nội dung Tavily vào `laws.content` để WF08 có thể đọc sau.
 
-## 3. Đặc tả chi tiết 12 bước quy trình trên n8n (12 Processing Steps)
+## Tavily research trong WF07
 
-Quy trình xử lý của WF07 được chuẩn hóa thành 12 bước tuần tự:
+- Nếu API có URL văn bản cụ thể hợp lệ, backend gửi URL đó trực tiếp đến Tavily Extract; nếu không có URL phù hợp, Search tìm trang khớp số hiệu/tên văn bản.
+- Extract lấy nội dung trang (không yêu cầu Tavily tóm tắt hoặc chọn đoạn theo query). Khi Extract không trả nội dung, WF07 dùng raw content Tavily Search nếu có; nội dung được làm sạch cơ bản và giới hạn tối đa khoảng 5.000 từ.
+- Nội dung được lưu trong cả `laws.content` (nguồn đầu vào mà WF08 hiện đọc) và `laws.research_content`; `research_sources` giữ URL nguồn, `content_status` đánh dấu `TAVILY_EXTRACTED`. Preview ban đầu của API còn trong `api_payload`.
+- Tab WF07 có nút **Lấy nội dung trang bằng Tavily** để cập nhật bản ghi đã lưu; thao tác này tạo request Tavily mới và thay nội dung nguồn hiện tại trong database.
+- Bản ghi trùng được bỏ qua trước khi gọi Tavily. Nếu không có URL phù hợp hoặc Tavily không trích xuất được nội dung, WF07 báo lỗi và không giả thành công.
+- Cấu hình `TAVILY_API_KEY` trong `.env` ở thư mục gốc; backend nhận key qua Docker Compose. Không đặt key trong giao diện, JSON workflow hoặc Git. Sau khi thêm/cập nhật key, chạy `docker compose up -d --force-recreate backend`.
 
-```mermaid
-flowchart TD
-    S01["Bước 1: Cron / Webhook Trigger (Tiếp nhận nguồn)"] --> S02["Bước 2: HTTP Request - Quét & lấy danh sách văn bản mới"]
-    S02 --> S03["Bước 3: Code - Chuẩn hóa cấu trúc bản tin thô (Parse RSS/JSON)"]
-    S03 --> S04["Bước 4: Postgres - Kiểm tra số hiệu trùng lặp (Deduplication)"]
-    S04 --> S05["Bước 5: IF - Lọc văn bản mới & còn hiệu lực"]
-    S05 --> S06["Bước 6: HTTP Request - Tải tệp toàn văn (PDF/DOCX)"]
-    S06 --> S07["Bước 7: Code / PDF Parse - Trích xuất văn bản thuần (Text Extraction)"]
-    S07 --> S08["Bước 8: LLM Node - Nhận diện cơ quan & phân loại lĩnh vực pháp lý"]
-    S08 --> S09["Bước 9: Code - Trích xuất mốc hiệu lực & chuẩn hóa ngày VN"]
-    S09 --> S10["Bước 10: Postgres - Lưu siêu dữ liệu & văn bản vào bảng laws"]
-    S10 --> S11["Bước 11: HTTP Request - Bắn Webhook chuyển tiếp sang WF08"]
-    S11 --> S12["Bước 12: Audit Log & Trả kết quả tiếp nhận"]
-```
+## PostgreSQL
 
-### Bảng chi tiết 12 bước xử lý n8n:
+`laws` là nguồn dữ liệu bền vững cho giao diện. `content` giữ tối đa 5.000 từ trích xuất từ Tavily để dùng làm nguồn cho WF08; `research_content` và `research_sources` lưu kết quả/trang nguồn để hiển thị. Preview API vẫn nằm trong `api_payload`; các trường WF08/WF09 không bị thay đổi. `code` có ràng buộc duy nhất để ngăn lưu trùng.
 
-| Bước | Node n8n tương ứng | Nội dung xử lý | Dữ liệu đầu ra |
-|:---:|:---|:---|:---|
-| **01** | `Schedule / Manual / Webhook Trigger` | Kích hoạt tự động định kỳ (06:00 AM mỗi ngày), bấm Manual Test trên n8n UI, hoặc nhận Webhook kích hoạt từ LegalPage. | `triggerContext` |
-| **02** | `HTTP Request (api.dulieuphapluat.vn)` | Gửi yêu cầu HTTP GET đến `https://api.dulieuphapluat.vn/v1/legal-documents` với token xác thực Bearer và từ khóa tìm kiếm. | `legalDocumentsPayload` (JSON) |
-| **03** | `Code (Chuẩn hóa bản tin thô)` | Bóc tách mảng `data` từ API thành danh sách các văn bản quy chuẩn LegalFlow: số hiệu, tên, cơ quan, ngày ban hành, hiệu lực. | `lawCandidates[]` |
-| **04** | `Code (Khử trùng lặp số hiệu)` | Đối chiếu số hiệu văn bản (`code`) với các văn bản đã lưu trữ trước đó trong CSDL, gắn cờ `isNew` / `isDuplicate`. | `dedupCheckResults` |
-| **05** | `IF (Lọc văn bản mới)` | Lọc chỉ cho phép văn bản mới (`isNew: true`) tiếp tục đi tiếp trong chuỗi xử lý thu thập. | `filteredLaws[]` |
-| **06** | `HTTP Request (Tải chi tiết & toàn văn)` | Gọi endpoint chi tiết `https://api.dulieuphapluat.vn/v1/legal-documents/{id}` lấy trích yếu và nội dung văn bản. | `fullDocumentDetail` (JSON) |
-| **07** | `Code (Trích xuất text sạch)` | Trích xuất trường `content_preview`, làm sạch tiêu đề hành chính, số trang và ký tự thừa. | `cleanedFullText` |
-| **08** | `Code (Regulatory Classifier)` | Phân tích tiêu đề và nội dung để tự động phân loại lĩnh vực: *Lao động & Tiền lương, Công nghệ & Dữ liệu, Bất động sản...* | `classifiedField` |
-| **09** | `Code (Chuẩn hóa siêu dữ liệu)` | Chuẩn hóa mốc ngày ban hành (`issueDate`) và hiệu lực thi hành (`effectiveDate`) theo định dạng quốc tế `YYYY-MM-DD`. | `normalizedMetadata` |
-| **10** | `Code (Postgres Adapter)` | Tạo câu lệnh SQL và lưu siêu dữ liệu cùng nội dung văn bản vào bảng `laws` trong CSDL PostgreSQL. | `persistedLawRecord` |
-| **11** | `HTTP Request (Kích hoạt WF08)` | Gửi Webhook POST sang `http://localhost:5678/webhook/wf08-law-summary` mang theo `lawId`, tiêu đề và lĩnh vực. | `wf08Response` |
-| **12** | `Code (Audit Log & Hoàn tất)` | Ghi nhận nhật ký thu thập thành công vào hệ thống, tổng kết 12/12 bước mà không phụ thuộc Webhook. | `summaryReport` |
+## n8n
 
----
+Webhook n8n là bước bắt buộc cho thao tác thu thập từ giao diện. WF07 chỉ nhận một `apiDocId` đã được người dùng chọn, tải chi tiết, bỏ qua trùng, gọi endpoint research của backend (Tavily) và ghi PostgreSQL qua backend `http://backend:3001` trong Docker Compose. Không có trigger schedule/bulk để tự nạp nhiều kết quả và không cấu hình credential nhà cung cấp trong n8n.
 
-## 4. Xử lý lỗi và ngoại lệ (Error Handling)
-- **Nguồn cấp RSS/API bị gián đoạn**: Thực hiện thử lại tối đa 3 lần với cơ chế giãn cách thời gian (Exponential Backoff). Nếu vẫn lỗi, gửi cảnh báo qua hệ thống log.
-- **Tệp đính kèm không trích xuất được chữ (PDF scan dạng ảnh)**: Đánh dấu cờ `OCR_REQUIRED`, chuyển tệp sang hàng đợi OCR hoặc thông báo chuyên viên tải bản text.
-- **Trùng lặp số hiệu**: Không tạo bản ghi mới; chỉ cập nhật ngày quét mới nhất vào bản ghi cũ.
+Gọi webhook bằng `POST /webhook/wf07-legal-collection` với JSON `{"apiDocId":"<ID văn bản đã chọn>"}`. Nếu không tìm thấy URL phù hợp hoặc Tavily không trích xuất được nội dung thì workflow báo lỗi. Các endpoint nội bộ `backend:3001` chỉ phù hợp với Docker Compose; cần cập nhật URL và kiểm tra lại khi triển khai ở môi trường khác. Hosting phải reverse-proxy `/n8n-webhook/*` tới n8n `/webhook/*`.
 
----
+WF07 không gọi WF08; phần WF08/WF09 nằm ngoài phạm vi thay đổi này.
 
-## 5. Phương án kiểm thử (Test Plan)
-1. **Kiểm thử nguồn tự động**: Cấu hình URL RSS mẫu -> Kích hoạt WF07 -> Kiểm tra các văn bản mới được thêm vào danh sách.
-2. **Kiểm thử tệp toàn văn**: Thử nghiệm tải tệp PDF Nghị định 13/2023/NĐ-CP -> Kiểm tra văn bản trích xuất được không bị mất dấu tiếng Việt UTF-8.
-3. **Kiểm thử chống trùng**: Gửi lại cùng số hiệu văn bản 2 lần -> Kiểm tra CSDL chỉ lưu 1 bản ghi duy nhất.
-4. **Kiểm thử liên kết luồng**: Sau khi bước 10 hoàn tất, xác nhận webhook gọi sang WF08 được kích hoạt tự động với đúng mã `lawId`.
+## Vận hành và triển khai
 
+- Tạo `.env` từ `.env.example`, dùng PostgreSQL bền vững và thiết lập token đã xoay vòng.
+- Chạy `docker compose up -d --build`; frontend dev server dùng Vite proxy, còn hosting cần reverse proxy `/api/*` về backend.
+- Bảo vệ API ghi/xóa bằng xác thực và phân quyền trước khi mở ra Internet. Hiện backend chưa triển khai xác thực người dùng.
+- Không xóa volume PostgreSQL trong quá trình cập nhật; `init.sql` chỉ chạy tự động lần đầu khởi tạo volume.

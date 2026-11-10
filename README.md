@@ -1,50 +1,60 @@
 # LegalFlow Team
 
-Giao diện nền 0.1 cho đồ án quản lý hợp đồng của nhóm 4 thành viên. Vue 3 + Vite, chưa có backend, CSDL, đăng nhập, AI hoặc n8n. Các con số hợp đồng là dữ liệu demo trên trình duyệt; 12 workflow là kế hoạch, không phải chức năng đã chạy.
+LegalFlow is a Vue 3 + Vite contract-management application with an Express API, PostgreSQL, and n8n workflow definitions. Member 3 owns the legal-monitoring area: WF07 collection, WF08 legal summaries/comparison, and WF09 contract-impact analysis.
 
-## Chạy trên Ubuntu
-Cần Node.js 22 LTS hoặc phiên bản phù hợp với Vite 6, npm và Git.
+## Run locally
 
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-Mở http://localhost:5173. Dừng bằng Ctrl+C.
+Requirements: Node.js 22, npm, Docker Compose.
 
-```bash
-npm run build
-```
-Build thành công tạo thư mục frontend/dist (không commit).
+1. Copy `.env.example` to `.env`. Set the PostgreSQL password to match the configured database and set a random `N8N_ENCRYPTION_KEY`. WF07 needs `LEGAL_API_TOKEN` for provider search and `TAVILY_API_KEY` for source research and summary. Do not commit `.env` or paste credentials into source code.
+2. Start PostgreSQL, the API, and n8n:
 
-## Có thể thử ngay
-- Điều hướng Tổng quan, Hợp đồng, Chức năng & workflow, Thành viên, Cài đặt.
-- Tạo/sửa hợp đồng demo, tìm theo tên/đối tác/loại, lọc giai đoạn.
-- Kiểm tra khoảng ngày và tự tính trạng thái lịch theo ngày Việt Nam.
-- localStorage giữ hồ sơ sau khi tải lại trên cùng trình duyệt/cổng. Đây không phải lưu CSDL hoặc chia sẻ dữ liệu với thành viên khác.
-- Lọc workflow theo thành viên, xem phạm vi kế hoạch.
-- Khôi phục bộ demo trong Cài đặt (có xác nhận).
+   ```bash
+   docker compose up -d --build
+   ```
 
-## Cấu trúc
-- frontend/src/App.vue: khung ứng dụng, điều hướng, quản lý dữ liệu demo.
-- frontend/src/pages/: mỗi màn hình một file Vue.
-- frontend/src/components/: form hợp đồng và badge dùng lại.
-- frontend/src/data/: dữ liệu mẫu và danh mục phân công 12 workflow.
-- frontend/src/utils/contracts.js: ngày Việt Nam và trạng thái lịch.
-- frontend/src/style.css: giao diện và responsive.
-- backend/, n8n/: tài liệu giữ chỗ cho các giai đoạn sau.
-- docs/: cách đóng góp và luồng giao diện.
+3. Start the frontend in another terminal:
 
-## Phân công
-| Thành viên | Workflow |
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+Open http://localhost:5173. The Vite development proxy forwards `/api` requests to the API on port 3001 and `/n8n-webhook/*` to the n8n webhook endpoint. n8n is available at http://localhost:5678.
+
+The legal page loads saved records from PostgreSQL (`GET /api/laws`). WF07 searches `https://api.dulieuphapluat.vn/v1/legal-documents` through the backend, then sends the selected document ID to the active n8n webhook. After duplicate detection, n8n asks the backend to extract the selected legal-document page with Tavily, using Tavily Search raw content when Extract returns no page text. WF07 saves up to 5,000 words into `laws.content` for possible future WF08 summarization; the original API preview remains in `api_payload` and Tavily source URLs are stored separately. Tavily output is not guaranteed to be verified complete legal text. Search results are not saved until a user selects and ingests one; WF07 does not trigger WF08.
+
+If WF07 reports a missing `LEGAL_API_TOKEN` or `TAVILY_API_KEY`, configure the appropriate credential in the root `.env` and recreate the backend with `docker compose up -d --force-recreate backend`. Never reuse a token shared previously or paste credentials into chat. If Tavily or the legal provider returns an authentication/quota error, verify the key and available plan credits before retrying. WF07 does not automatically retry billable requests. A timeout does not establish whether a provider counted or completed the request, so avoid repeated submissions. The database-backed law list works without provider keys; WF07 collection needs both keys. The API intentionally does not fall back to demo laws.
+
+WF08 requires a GroqCloud API key set as `GROQ_API_KEY` in the root `.env`. Set `GROQ_MODEL=openai/gpt-oss-20b` (the model verified in GroqCloud); restart n8n after changing either value with `docker compose up -d --force-recreate n8n`. The key stays server-side and must not be added to frontend code or workflow JSON. The WF08 expression reads environment secrets, so restrict n8n access to trusted administrators; do not let untrusted users edit workflows or expose its editor publicly.
+
+## Project structure
+
+- `frontend/src/App.vue`: application shell and navigation.
+- `frontend/src/pages/`: workflow screens, including `LegalPage.vue` for WF07–WF09.
+- `frontend/src/data/`: demo data for non-legal screens and workflow ownership.
+- `backend/server.js`: Express API, upstream legal API integration, and PostgreSQL persistence.
+- `backend/database/init.sql`: PostgreSQL schema and non-legal sample contract data.
+- `n8n/`: importable WF07–WF09 workflow definitions.
+- `docs/`: workflow specifications and contribution guidance.
+
+## Deploying
+
+- Deploy PostgreSQL with persistent storage; configure `DATABASE_URL` (or `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`) in the backend environment.
+- Deploy the backend with `LEGAL_API_TOKEN` and `LEGAL_API_BASE_URL` as server-side environment variables. Do not expose the token to Vite or the browser.
+- Serve the frontend, backend, and n8n on one origin, routing `/api/*` to the backend and `/n8n-webhook/*` to n8n's `/webhook/*`. The Vite proxy is development-only.
+- Use HTTPS, managed database backups, and a secrets manager. This project does not yet include user authentication/authorization; do not expose law-write endpoints publicly until access control is added.
+- Configure n8n credentials, webhook URLs, and LLM credentials separately for the hosting environment. The JSON files are workflow definitions and still require environment-specific configuration and end-to-end testing.
+
+## Member 3 workflows
+
+| Workflow | Scope |
 |---|---|
-| Đạt — nhóm trưởng | WF01 Xử lý tài liệu; WF02 Tách điều khoản; WF03 Rà soát rủi ro |
-| Thành viên 2 | WF04 Soạn nháp; WF05 Tóm tắt/phân loại/nhãn; WF06 So sánh phiên bản |
-| Thành viên 3 | WF07 Thu thập luật; WF08 Tóm tắt/đối chiếu luật; WF09 Phân tích tác động |
-| Thành viên 4 | WF10 Checklist; WF11 Thời hạn/nghĩa vụ; WF12 Cảnh báo/báo cáo |
+| WF07 | Search, normalize, and save selected legal documents from the API |
+| WF08 | On-demand GroqCloud summaries with source-quotation checks |
+| WF09 | Analyze the impact of legal changes on stored contracts |
 
-Tên thành viên 2–4 đang là nhãn giữ chỗ. Đổi tại frontend/src/data/workflows.js.
-MAIN là điều phối chung, chưa triển khai và không tính trong 12 workflow.
-Đặc tả 12 bước cho từng workflow sẽ làm riêng ở giai đoạn chức năng.
+The UI's WF08/WF09 analysis panels are not substitutes for activated production n8n workflows. Verify their configured credentials, nodes, and database connections before relying on analysis or alerts.
 
-Xem docs/CONTRIBUTING.md trước khi làm việc nhóm.
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) before making team-wide changes.
