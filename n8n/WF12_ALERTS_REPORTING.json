@@ -5,193 +5,282 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf12-alert-ingestion",
-        "responseMode": "responseNode",
+        "authentication": "none",
+        "responseMode": "lastNode",
         "options": {}
       },
-      "id": "wf12-node-01",
-      "name": "Bước 01 - Webhook Trigger (Nhận tín hiệu từ WF10/WF11/WF09)",
+      "id": "wf12-node-01a",
+      "name": "Bước 01a - Webhook Trigger (Hub Tổng hợp UI/WF10/WF11)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 300]
+      "position": [80, 380],
+      "webhookId": "wf12-alert-ingestion"
+    },
+    {
+      "parameters": {},
+      "id": "wf12-node-01b",
+      "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [80, 180]
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT contract_id, title, due_date, urgency, amount, clause_ref, notes, 'deadline' AS source FROM contract_obligations WHERE urgency IN ('overdue', 'due_soon') AND status = 'pending'\nUNION ALL\nSELECT contract_id, title, NULL::date AS due_date, status AS urgency, NULL::varchar AS amount, law_reference AS clause_ref, evidence AS notes, 'compliance' AS source FROM contract_compliance_checks WHERE status IN ('fail', 'warning');",
-        "options": {}
+        "jsCode": "// Bước 02: Tiếp nhận dữ liệu đồng bộ từ UI (ReportsPage) hoặc webhook đơn lẻ từ WF10/WF11\nconst raw = $input.first()?.json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\nconst todayVN = body.today || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());\nconst uiContracts = Array.isArray(body.contracts) ? body.contracts : [];\nconst uiObligations = Array.isArray(body.obligations) ? body.obligations : [];\nconst uiCompliance = body.complianceResults && typeof body.complianceResults === 'object' ? body.complianceResults : {};\nconst singleWebhookAlert = (!uiContracts.length && body.title) ? body : null;\n\nreturn [{\n  json: {\n    todayVN,\n    uiContracts,\n    uiObligations,\n    uiCompliance,\n    singleWebhookAlert\n  }\n}];"
       },
       "id": "wf12-node-02",
-      "name": "Bước 02 - Postgres (Truy vấn sự kiện vi phạm & quá hạn)",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [320, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 03: Chuẩn hóa cấu trúc bản ghi thành thực thể Cảnh báo chuẩn (Alert Entity)\nconst records = $input.all().map(i => i.json);\nlet counter = 1;\n\nreturn records.map(r => {\n  const alertId = `ALT-${String(counter++).padStart(3, '0')}`;\n  const isObligation = Boolean(r.due_date);\n  \n  return {\n    json: {\n      id: alertId,\n      contractId: r.contract_id || r.contractId,\n      contractTitle: r.contract_title || r.contractTitle || 'Hợp đồng liên quan',\n      partner: r.partner || 'Đối tác',\n      source: isObligation ? 'deadline' : 'compliance',\n      rawTitle: r.title || 'Cảnh báo rủi ro hợp đồng',\n      rawDetails: r.notes || r.evidence || '',\n      clauseRef: r.clause_ref || r.law_reference || 'Quy chuẩn tuân thủ hợp đồng',\n      amount: r.amount || null,\n      urgency: r.urgency || r.status,\n      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16)\n    }\n  };\n});"
-      },
-      "id": "wf12-node-03",
-      "name": "Bước 03 - Code (Chuẩn hóa cấu trúc bản ghi Alert Entity)",
+      "name": "Bước 02 - Code (Nhận Dữ liệu UI & Webhook WF10-11)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [540, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 04: Phân loại 3 cấp độ nghiêm trọng: Critical, Warning, Info\nconst alerts = $input.all().map(i => i.json);\n\nreturn alerts.map(a => {\n  let severity = 'warning';\n  \n  if (a.urgency === 'overdue' || a.urgency === 'fail' || (a.rawTitle && a.rawTitle.includes('10%'))) {\n    severity = 'critical';\n  } else if (a.urgency === 'due_soon' || a.urgency === 'warning') {\n    severity = 'warning';\n  } else {\n    severity = 'info';\n  }\n\n  return {\n    json: {\n      ...a,\n      severity: severity\n    }\n  };\n});"
-      },
-      "id": "wf12-node-04",
-      "name": "Bước 04 - Code / IF (Phân loại cấp độ nghiêm trọng)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [760, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 05: Định lượng rủi ro tài chính (Tiền phạt vi phạm, lãi chậm trả)\nconst alerts = $input.all().map(i => i.json);\n\nreturn alerts.map(a => {\n  let financialRisk = 'Chưa xác định số tiền cụ thể';\n  \n  if (a.amount) {\n    financialRisk = `${a.amount} (Khoản thanh toán đang gặp rủi ro quá hạn / phát sinh lãi chậm trả)`;\n  } else if (a.rawTitle.includes('10%')) {\n    financialRisk = 'Khoảng 48.000.000 VNĐ (Nguy cơ điều khoản phạt bị vô hiệu khi có tranh chấp)';\n  } else if (a.severity === 'critical') {\n    financialRisk = 'Rủi ro bồi thường thiệt hại và chi phí tố tụng phát sinh';\n  }\n\n  return {\n    json: {\n      ...a,\n      financialRisk: financialRisk\n    }\n  };\n});"
-      },
-      "id": "wf12-node-05",
-      "name": "Bước 05 - Code (Định lượng rủi ro tài chính)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [980, 300]
-    },
-    {
-      "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Đối chiếu điều khoản vi phạm sau với các luật hiện hành của Việt Nam (Bộ luật Dân sự 2015, Luật Thương mại 2005, Luật SHTT) và trả về căn cứ pháp lý chính xác nhất:\n\nThông tin sự vụ: {{ JSON.stringify($json) }}\n\nTrả về chuỗi ngắn gọn ghi rõ tên Điều luật và nội dung quy định ngắn."
-      },
-      "id": "wf12-node-06",
-      "name": "Bước 06 - LLM Node (Đối chiếu căn cứ pháp lý & án lệ)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [1200, 300]
-    },
-    {
-      "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Hãy đưa ra khuyến nghị giải pháp khắc phục thực tế, khả thi cho Ban Giám đốc và chuyên viên pháp chế đối với rủi ro hợp đồng sau:\n\nSự vụ: {{ JSON.stringify($json) }}\n\nKhuyến nghị phải cụ thể (ví dụ: Ký phụ lục sửa đổi về mức 8%, chuyển tiền ngay trong ngày, gửi công văn từ chối tự động gia hạn trước hạn 30 ngày...)."
-      },
-      "id": "wf12-node-07",
-      "name": "Bước 07 - LLM Node (Sinh giải pháp khắc phục thực tế)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [1420, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 08: Phân công trách nhiệm xử lý theo phòng ban nội bộ\nconst alerts = $input.all().map(i => i.json);\n\nreturn alerts.map(a => {\n  let assignedTo = 'Hoàng (Phòng Pháp chế)';\n  \n  if (a.source === 'deadline' && a.amount) {\n    assignedTo = 'Phòng Kế toán & Hoàng (Pháp chế)';\n  } else if (a.source === 'compliance' && a.rawTitle.includes('thẩm quyền')) {\n    assignedTo = 'Ban Giám đốc & Phòng Pháp chế';\n  } else if (a.rawTitle.includes('gia hạn')) {\n    assignedTo = 'Ban Mua sắm & Khối IT';\n  }\n\n  return {\n    json: {\n      ...a,\n      assignedTo: assignedTo,\n      status: 'new'\n    }\n  };\n});"
-      },
-      "id": "wf12-node-08",
-      "name": "Bước 08 - Code (Phân công trách nhiệm phòng ban)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1640, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 09: Tính toán điểm số an toàn danh mục (Portfolio Health Scorecard)\nconst alerts = $input.all().map(i => i.json);\n\nconst criticalCount = alerts.filter(a => a.severity === 'critical').length;\nconst warningCount = alerts.filter(a => a.severity === 'warning').length;\nconst infoCount = alerts.filter(a => a.severity === 'info').length;\n\n// Điểm số: 100 - (critical * 15 + warning * 5)\nconst healthScore = Math.max(10, Math.min(100, Math.round(100 - (criticalCount * 15 + warningCount * 5))));\n\nlet healthStatus = 'An toàn cao';\nif (criticalCount > 0 || healthScore < 70) {\n  healthStatus = 'Rủi ro cao — Cần hành động khẩn cấp';\n} else if (warningCount > 0 || healthScore < 85) {\n  healthStatus = 'Cần chú ý theo dõi & rà soát';\n}\n\nreturn [{\n  json: {\n    portfolioStats: {\n      totalAlerts: alerts.length,\n      criticalCount: criticalCount,\n      warningCount: warningCount,\n      infoCount: infoCount,\n      healthScore: healthScore,\n      healthStatus: healthStatus\n    },\n    alerts: alerts\n  }\n}];"
-      },
-      "id": "wf12-node-09",
-      "name": "Bước 09 - Code (Tính điểm sức khỏe danh mục Health Score)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1860, 300]
+      "position": [300, 280]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO contract_alerts (alert_id, contract_id, source, severity, title, financial_risk, legal_basis, recommendation, assigned_to, status)\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new')\nON CONFLICT (alert_id) DO UPDATE\nSET severity = EXCLUDED.severity, financial_risk = EXCLUDED.financial_risk;\n",
+        "query": "SELECT o.contract_id, c.title AS contract_title, c.partner, o.title, to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.urgency, o.amount, o.clause_ref, o.notes, 'deadline' AS source\nFROM contract_obligations o\nJOIN contracts c ON c.id = o.contract_id\nWHERE o.urgency IN ('overdue', 'due_soon', 'due_today') AND o.status = 'pending'\nUNION ALL\nSELECT cc.contract_id, c.title AS contract_title, c.partner, cc.title, NULL::text AS due_date, cc.status AS urgency, NULL::varchar AS amount, cc.law_reference AS clause_ref, cc.evidence AS notes, 'compliance' AS source\nFROM contract_compliance_checks cc\nJOIN contracts c ON c.id = cc.contract_id\nWHERE cc.status IN ('fail', 'warning')\nLIMIT 12;",
         "options": {}
       },
-      "id": "wf12-node-10",
-      "name": "Bước 10 - Postgres (Lưu contract_alerts)",
+      "id": "wf12-node-03",
+      "name": "Bước 03 - Postgres (Truy vấn Vi phạm & Mốc khẩn)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [2080, 300]
+      "position": [520, 280],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      }
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Hãy biên soạn nội dung Báo cáo điều hành pháp chế (Executive Dossier) chuẩn văn bản hành chính doanh nghiệp gồm 3 phần:\nI. Tổng quan sức khỏe danh mục (Điểm số: {{ $json.portfolioStats.healthScore }}%, Trạng thái: {{ $json.portfolioStats.healthStatus }})\nII. Các điểm nóng rủi ro trọng điểm cần xử lý khẩn cấp\nIII. Kế hoạch hành động 30 ngày đề xuất cho Ban Giám đốc.\n\nDữ liệu cảnh báo: {{ JSON.stringify($json.alerts) }}"
+        "jsCode": "// Bước 04: Hợp nhất & Khử trùng lặp sự kiện từ UI (WF10 + WF11) và PostgreSQL\nconst input = $('Bước 02 - Code (Nhận Dữ liệu UI & Webhook WF10-11)').first().json;\nconst dbRows = $input.all().map(i => i.json).filter(r => r && r.title);\nconst contractMap = Object.fromEntries((input.uiContracts || []).map(c => [c.id, c]));\nconst todayVN = new Date(input.todayVN + 'T00:00:00+07:00');\n\nconst combined = [];\n\n// 1. Sự kiện từ webhook đơn lẻ (khi WF10/WF11 gọi sang)\nif (input.singleWebhookAlert) {\n  const s = input.singleWebhookAlert;\n  combined.push({\n    contractId: s.contractId || 'demo-1',\n    contractTitle: s.contractTitle || 'Hợp đồng liên quan',\n    partner: 'Đối tác',\n    source: s.source || 'compliance',\n    title: s.title,\n    description: s.financialRisk || '',\n    clauseRef: s.legalBasis || 'Quy chuẩn tuân thủ',\n    amount: null,\n    urgency: s.severity === 'critical' ? 'fail' : 'warning'\n  });\n}\n\n// 2. Sự kiện từ nghĩa vụ quá hạn / sắp đến hạn trên UI (WF11)\nfor (const obl of (input.uiObligations || [])) {\n  if (obl.status === 'completed' || !obl.dueDate) continue;\n  const target = new Date(obl.dueDate + 'T00:00:00+07:00');\n  const diff = Math.round((target.getTime() - todayVN.getTime()) / 86400000);\n  if (diff < 0) {\n    combined.push({\n      contractId: obl.contractId,\n      contractTitle: obl.contractTitle || contractMap[obl.contractId]?.title || 'Hợp đồng',\n      partner: obl.partner || contractMap[obl.contractId]?.partner || 'Đối tác',\n      source: 'deadline',\n      title: `Quá hạn ${Math.abs(diff)} ngày: ${obl.title}`,\n      description: obl.notes || `Mốc ${obl.title} hạn chót ${obl.dueDate}.`,\n      clauseRef: obl.clauseRef || 'Điều khoản tiến độ',\n      amount: obl.amount || null,\n      urgency: 'overdue'\n    });\n  } else if (diff <= 7) {\n    combined.push({\n      contractId: obl.contractId,\n      contractTitle: obl.contractTitle || contractMap[obl.contractId]?.title || 'Hợp đồng',\n      partner: obl.partner || contractMap[obl.contractId]?.partner || 'Đối tác',\n      source: 'deadline',\n      title: `Sắp đến hạn (còn ${diff} ngày): ${obl.title}`,\n      description: obl.notes || `Hạn hoàn thành ngày ${obl.dueDate}.`,\n      clauseRef: obl.clauseRef || 'Điều khoản tiến độ',\n      amount: obl.amount || null,\n      urgency: 'due_soon'\n    });\n  }\n}\n\n// 3. Sự kiện từ checklist tuân thủ trên UI (WF10)\nfor (const [cid, evalObj] of Object.entries(input.uiCompliance || {})) {\n  const cInfo = contractMap[cid] || {};\n  const results = evalObj?.results || {};\n  for (const [critId, val] of Object.entries(results)) {\n    if (val?.status === 'fail' || val?.status === 'warning') {\n      combined.push({\n        contractId: cid,\n        contractTitle: cInfo.title || `Hợp đồng ${cid}`,\n        partner: cInfo.partner || 'Đối tác',\n        source: 'compliance',\n        title: `Checklist ${critId} (${val.status === 'fail' ? 'Vi phạm' : 'Cần lưu ý'})`,\n        description: val.evidence || 'Cần kiểm tra lại điều khoản.',\n        clauseRef: 'Bộ tiêu chí tuân thủ WF10',\n        amount: null,\n        urgency: val.status\n      });\n    }\n  }\n}\n\n// 4. Sự kiện từ PostgreSQL\nfor (const r of dbRows) {\n  combined.push({\n    contractId: r.contract_id || 'demo-1',\n    contractTitle: r.contract_title || 'Hợp đồng',\n    partner: r.partner || 'Đối tác',\n    source: r.source || 'compliance',\n    title: r.title,\n    description: r.notes || '',\n    clauseRef: r.clause_ref || 'Quy chuẩn pháp lý',\n    amount: r.amount || null,\n    urgency: r.urgency || 'warning'\n  });\n}\n\n// Khử trùng lặp theo contractId + title chuẩn hóa\nconst seen = new Set();\nconst deduped = [];\nlet idx = 1;\nfor (const item of combined) {\n  const key = `${item.contractId}::${String(item.title).toLowerCase().trim()}`;\n  if (seen.has(key)) continue;\n  seen.add(key);\n  deduped.push({\n    id: `ALT-AUTO-${String(idx++).padStart(3, '0')}`,\n    ...item,\n    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16)\n  });\n  if (deduped.length >= 12) break;\n}\n\nreturn [{ json: { alerts: deduped, totalContracts: Math.max(input.uiContracts.length, 3) } }];"
       },
-      "id": "wf12-node-11",
-      "name": "Bước 11 - LLM Node (Biên soạn Báo cáo điều hành)",
+      "id": "wf12-node-04",
+      "name": "Bước 04 - Code (Hợp nhất & Khử trùng UI + DB)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 05: Phân loại mức độ (Critical/Warning/Info) & Định lượng Rủi ro Tài chính\nconst { alerts, totalContracts } = $input.first().json;\n\nconst scored = alerts.map(a => {\n  const txt = `${a.title || ''} ${a.description || ''}`.toLowerCase();\n  let severity = 'warning';\n  if (a.urgency === 'overdue' || a.urgency === 'fail' || txt.includes('10%') || txt.includes('vượt trần') || txt.includes('vi phạm')) {\n    severity = 'critical';\n  } else if (a.urgency === 'due_soon' || a.urgency === 'due_today' || a.urgency === 'warning') {\n    severity = 'warning';\n  } else {\n    severity = 'info';\n  }\n\n  let financialRisk = 'Rủi ro pháp lý / chậm tiến độ cần rà soát';\n  if (a.amount) {\n    financialRisk = `${a.amount} (Khoản thanh toán có nguy cơ quá hạn / lãi chậm trả)`;\n  } else if (txt.includes('10%') || txt.includes('trần')) {\n    financialRisk = 'Nguy cơ điều khoản phạt vượt trần 8% bị vô hiệu theo Điều 301 LTM';\n  } else if (severity === 'critical') {\n    financialRisk = 'Nguy cơ bồi thường thiệt hại hoặc tranh chấp hợp đồng';\n  }\n\n  return { ...a, severity, financialRisk };\n});\n\nconst hasCritical = scored.some(a => a.severity === 'critical');\nreturn [{ json: { alerts: scored, totalContracts, hasCritical } }];"
+      },
+      "id": "wf12-node-05",
+      "name": "Bước 05 - Code (Phân cấp & Định lượng Rủi ro)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-critical",
+              "leftValue": "={{ $json.hasCritical }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf12-node-06",
+      "name": "Bước 06 - IF (Có sự vụ Khẩn cấp Critical?)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1180, 280]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bạn là Giám đốc Pháp chế. Đối với danh sách cảnh báo sau, hãy bổ sung căn cứ pháp luật Việt Nam (BLDS 2015, Luật Thương mại 2005, Nghị định 123/2020...) và đề xuất hành động khắc phục ngắn gọn (1 câu/mục):\n\n{{ JSON.stringify($json.alerts.map(a => ({ id: a.id, contractTitle: a.contractTitle, title: a.title, severity: a.severity, description: a.description }))) }}\n\nChỉ trả về duy nhất mảng JSON:\n[{\"id\":\"ALT-AUTO-001\",\"legalBasis\":\"Điều ... Luật ...\",\"recommendation\":\"...\"}]"
+      },
+      "id": "wf12-node-06a",
+      "name": "Bước 06a - LLM Node (AI Phân tích Pháp lý & Khuyến nghị Khẩn)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.5,
-      "position": [2300, 300]
+      "position": [1440, 160],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "options": {},
-        "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($json) }}"
+        "jsCode": "// Bước 06b (Nhánh tiêu chuẩn khi không có Critical): Áp dụng khuyến nghị chuẩn nhanh\nconst { alerts } = $input.first().json;\nconst mapped = alerts.map(a => ({\n  id: a.id,\n  legalBasis: a.clauseRef || 'Bộ luật Dân sự 2015 & Luật Thương mại 2005',\n  recommendation: 'Theo dõi định kỳ và rà soát phụ lục bổ sung trước hạn.'\n}));\nreturn [{ json: { text: JSON.stringify(mapped) } }];"
+      },
+      "id": "wf12-node-06b",
+      "name": "Bước 06b - Code (Chuẩn hóa Khuyến nghị Tiêu chuẩn)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 07: Ghép kết quả pháp lý, phân công phòng ban & tính Portfolio Health Score\nconst base = $('Bước 05 - Code (Phân cấp & Định lượng Rủi ro)').first().json;\nconst rawText = $input.first()?.json?.text || '';\n\nfunction extractArray(raw) {\n  if (!raw || typeof raw !== 'string') return [];\n  try {\n    const clean = raw.replace(/```json\\s*|```/gi, '').trim();\n    const match = clean.match(/\\[[\\s\\S]*\\]/);\n    const parsed = match ? JSON.parse(match[0]) : JSON.parse(clean);\n    return Array.isArray(parsed) ? parsed : [];\n  } catch {\n    return [];\n  }\n}\n\nconst aiMap = Object.fromEntries(extractArray(rawText).map(x => [x.id, x]));\n\nconst finalAlerts = base.alerts.map(a => {\n  const ai = aiMap[a.id] || {};\n  const t = (a.title || '').toLowerCase();\n  let assignedTo = 'Hoàng (Phòng Pháp chế)';\n  if (a.source === 'deadline' && a.amount) assignedTo = 'Phòng Kế toán & Hoàng (Pháp chế)';\n  else if (t.includes('gia hạn') || t.includes('đáo hạn')) assignedTo = 'Ban Mua sắm & Khối IT';\n  else if (t.includes('thẩm quyền') || t.includes('c01') || t.includes('c02')) assignedTo = 'Ban Giám đốc & Pháp chế';\n\n  return {\n    id: a.id,\n    contractId: a.contractId,\n    contractTitle: a.contractTitle,\n    partner: a.partner,\n    source: a.source,\n    severity: a.severity,\n    title: a.title,\n    description: a.description || a.title,\n    legalBasis: ai.legalBasis || a.clauseRef || 'Bộ luật Dân sự 2015 & Luật Thương mại 2005',\n    financialRisk: a.financialRisk,\n    recommendation: ai.recommendation || 'Phối hợp phòng ban liên quan rà soát và xử lý theo quy định.',\n    status: 'new',\n    createdAt: a.createdAt,\n    assignedTo\n  };\n});\n\nconst criticalCount = finalAlerts.filter(a => a.severity === 'critical').length;\nconst warningCount = finalAlerts.filter(a => a.severity === 'warning').length;\nconst infoCount = finalAlerts.filter(a => a.severity === 'info').length;\nconst healthScore = Math.max(10, Math.min(100, Math.round(100 - (criticalCount * 15 + warningCount * 5))));\nconst healthStatus = (criticalCount > 0 || healthScore < 70) ? 'Rủi ro cao — Cần hành động khẩn cấp' : (warningCount > 0 ? 'Cần chú ý theo dõi & rà soát' : 'An toàn cao');\n\nconst dbPayload = finalAlerts.map(a => ({\n  alert_id: a.id,\n  contract_id: a.contractId,\n  source: a.source,\n  severity: a.severity,\n  title: a.title.slice(0, 250),\n  financial_risk: a.financialRisk,\n  legal_basis: a.legalBasis,\n  recommendation: a.recommendation,\n  assigned_to: a.assignedTo,\n  status: a.status\n}));\n\nreturn [{\n  json: {\n    portfolioStats: { totalContracts: base.totalContracts, totalAlerts: finalAlerts.length, criticalCount, warningCount, infoCount, healthScore, healthStatus },\n    alerts: finalAlerts,\n    dbPayloadJson: JSON.stringify(dbPayload)\n  }\n}];"
+      },
+      "id": "wf12-node-07",
+      "name": "Bước 07 - Code (Phân công & Tính Health Score)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1720, 280]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upserted AS (\n  INSERT INTO contract_alerts (alert_id, contract_id, source, severity, title, financial_risk, legal_basis, recommendation, assigned_to, status)\n  SELECT x.alert_id, c.id, x.source, x.severity, LEFT(x.title, 250), x.financial_risk, x.legal_basis, x.recommendation, LEFT(x.assigned_to, 95), x.status\n  FROM jsonb_to_recordset($1::jsonb) AS x(\n    alert_id VARCHAR(64), contract_id VARCHAR(64), source VARCHAR(50), severity VARCHAR(20), title TEXT, financial_risk TEXT, legal_basis TEXT, recommendation TEXT, assigned_to TEXT, status VARCHAR(50)\n  )\n  JOIN contracts c ON c.id = x.contract_id\n  ON CONFLICT (alert_id) DO UPDATE\n  SET contract_id = EXCLUDED.contract_id,\n      source = EXCLUDED.source,\n      severity = EXCLUDED.severity,\n      title = EXCLUDED.title,\n      financial_risk = EXCLUDED.financial_risk,\n      legal_basis = EXCLUDED.legal_basis,\n      recommendation = EXCLUDED.recommendation,\n      assigned_to = EXCLUDED.assigned_to\n  RETURNING alert_id\n)\nSELECT count(*)::int AS persisted_count FROM upserted;",
+        "options": {
+          "queryReplacement": "={{ [$json.dbPayloadJson] }}"
+        }
+      },
+      "id": "wf12-node-08",
+      "name": "Bước 08 - Postgres (Lưu contract_alerts)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1940, 280],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Biên soạn tóm tắt Báo cáo điều hành pháp chế và Kế hoạch hành động 30 ngày cho Ban Giám đốc dựa trên dữ liệu thực tế:\n- Điểm sức khỏe danh mục: {{ $('Bước 07 - Code (Phân công & Tính Health Score)').first().json.portfolioStats.healthScore }}/100 ({{ $('Bước 07 - Code (Phân công & Tính Health Score)').first().json.portfolioStats.healthStatus }})\n- Cảnh báo: {{ JSON.stringify($('Bước 07 - Code (Phân công & Tính Health Score)').first().json.alerts.slice(0, 6)) }}\n\nChỉ trả về duy nhất JSON thuần:\n{\"executiveSummary\":\"Tóm tắt 2-3 câu về hiện trạng danh mục...\",\"actionPlan30Days\":[{\"title\":\"Tiêu đề việc cần làm\",\"detail\":\"Mô tả hành động cụ thể...\"}]}"
+      },
+      "id": "wf12-node-09",
+      "name": "Bước 09 - LLM Node (AI Soạn Kế hoạch 30 ngày & Dossier)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [2160, 280],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 10: Parse Kế hoạch 30 ngày & chuẩn bị bản ghi Audit Log\nconst summary = $('Bước 07 - Code (Phân công & Tính Health Score)').first().json;\nconst persistedCount = $('Bước 08 - Postgres (Lưu contract_alerts)').first()?.json?.persisted_count || 0;\nconst rawText = $input.first()?.json?.text || '';\n\nlet parsed = {};\ntry {\n  const clean = rawText.replace(/```json\\s*|```/gi, '').trim();\n  const match = clean.match(/\\{[\\s\\S]*\\}/);\n  if (match) parsed = JSON.parse(match[0]);\n} catch {}\n\nconst actionPlan30Days = Array.isArray(parsed.actionPlan30Days) && parsed.actionPlan30Days.length\n  ? parsed.actionPlan30Days.slice(0, 4)\n  : summary.alerts.slice(0, 3).map(a => ({\n      title: `Xử lý sự vụ: ${a.title}`,\n      detail: a.recommendation\n    }));\n\nconst executiveSummary = parsed.executiveSummary || `Danh mục đạt điểm an toàn ${summary.portfolioStats.healthScore}/100 (${summary.portfolioStats.healthStatus}) với ${summary.portfolioStats.criticalCount} cảnh báo khẩn cấp và ${summary.portfolioStats.warningCount} cảnh báo cần rà soát.`;\n\nreturn [{\n  json: {\n    portfolioStats: summary.portfolioStats,\n    alerts: summary.alerts,\n    persistedCount,\n    executiveSummary,\n    actionPlan30Days,\n    auditMessage: `WF12 tổng hợp ${summary.alerts.length} cảnh báo (HealthScore: ${summary.portfolioStats.healthScore}%)`,\n    auditPayloadJson: JSON.stringify({ portfolioStats: summary.portfolioStats, persistedCount })\n  }\n}];"
+      },
+      "id": "wf12-node-10",
+      "name": "Bước 10 - Code (Chuẩn hóa Báo cáo & Kế hoạch 30 ngày)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2400, 280]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)\nVALUES ('WF12', 'AGGREGATE_AND_REPORT', 'SUCCESS', $1, $2::jsonb)\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.auditMessage, $json.auditPayloadJson] }}"
+        }
+      },
+      "id": "wf12-node-11",
+      "name": "Bước 11 - Postgres (Ghi Nhật ký system_audit_logs)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2620, 280],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 12: Trả toàn bộ cảnh báo & Báo cáo điều hành về ReportsPage.vue\nconst res = $('Bước 10 - Code (Chuẩn hóa Báo cáo & Kế hoạch 30 ngày)').first().json;\nconst auditId = $input.first()?.json?.id || null;\n\nreturn [{\n  json: {\n    status: 'SUCCESS',\n    engine: 'n8n-wf12 + gemini-3.5-flash-lite + postgres',\n    auditLogId: auditId,\n    persistedAlertCount: res.persistedCount,\n    portfolioStats: res.portfolioStats,\n    alerts: res.alerts,\n    executiveSummary: res.executiveSummary,\n    actionPlan30Days: res.actionPlan30Days,\n    completedAt: new Date().toISOString()\n  }\n}];"
       },
       "id": "wf12-node-12",
-      "name": "Bước 12 - Respond to Webhook (Xuất bản báo cáo lên UI)",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [2520, 300]
+      "name": "Bước 12 - Code (Xuất Cảnh báo & Báo cáo về UI)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2840, 280]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 4096
+        }
+      },
+      "id": "wf12-node-gemini-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [1800, 560],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "legalflow-gemini-cred",
+          "name": "LegalFlow Gemini API"
+        }
+      }
     }
   ],
   "connections": {
-    "Bước 01 - Webhook Trigger (Nhận tín hiệu từ WF10/WF11/WF09)": {
+    "Bước 01a - Webhook Trigger (Hub Tổng hợp UI/WF10/WF11)": {
+      "main": [[{ "node": "Bước 02 - Code (Nhận Dữ liệu UI & Webhook WF10-11)", "type": "main", "index": 0 }]]
+    },
+    "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
+      "main": [[{ "node": "Bước 02 - Code (Nhận Dữ liệu UI & Webhook WF10-11)", "type": "main", "index": 0 }]]
+    },
+    "Bước 02 - Code (Nhận Dữ liệu UI & Webhook WF10-11)": {
+      "main": [[{ "node": "Bước 03 - Postgres (Truy vấn Vi phạm & Mốc khẩn)", "type": "main", "index": 0 }]]
+    },
+    "Bước 03 - Postgres (Truy vấn Vi phạm & Mốc khẩn)": {
+      "main": [[{ "node": "Bước 04 - Code (Hợp nhất & Khử trùng UI + DB)", "type": "main", "index": 0 }]]
+    },
+    "Bước 04 - Code (Hợp nhất & Khử trùng UI + DB)": {
+      "main": [[{ "node": "Bước 05 - Code (Phân cấp & Định lượng Rủi ro)", "type": "main", "index": 0 }]]
+    },
+    "Bước 05 - Code (Phân cấp & Định lượng Rủi ro)": {
+      "main": [[{ "node": "Bước 06 - IF (Có sự vụ Khẩn cấp Critical?)", "type": "main", "index": 0 }]]
+    },
+    "Bước 06 - IF (Có sự vụ Khẩn cấp Critical?)": {
       "main": [
-        [{ "node": "Bước 02 - Postgres (Truy vấn sự kiện vi phạm & quá hạn)", "type": "main", "index": 0 }]
+        [{ "node": "Bước 06a - LLM Node (AI Phân tích Pháp lý & Khuyến nghị Khẩn)", "type": "main", "index": 0 }],
+        [{ "node": "Bước 06b - Code (Chuẩn hóa Khuyến nghị Tiêu chuẩn)", "type": "main", "index": 0 }]
       ]
     },
-    "Bước 02 - Postgres (Truy vấn sự kiện vi phạm & quá hạn)": {
-      "main": [
-        [{ "node": "Bước 03 - Code (Chuẩn hóa cấu trúc bản ghi Alert Entity)", "type": "main", "index": 0 }]
-      ]
+    "Bước 06a - LLM Node (AI Phân tích Pháp lý & Khuyến nghị Khẩn)": {
+      "main": [[{ "node": "Bước 07 - Code (Phân công & Tính Health Score)", "type": "main", "index": 0 }]]
     },
-    "Bước 03 - Code (Chuẩn hóa cấu trúc bản ghi Alert Entity)": {
-      "main": [
-        [{ "node": "Bước 04 - Code / IF (Phân loại cấp độ nghiêm trọng)", "type": "main", "index": 0 }]
-      ]
+    "Bước 06b - Code (Chuẩn hóa Khuyến nghị Tiêu chuẩn)": {
+      "main": [[{ "node": "Bước 07 - Code (Phân công & Tính Health Score)", "type": "main", "index": 0 }]]
     },
-    "Bước 04 - Code / IF (Phân loại cấp độ nghiêm trọng)": {
-      "main": [
-        [{ "node": "Bước 05 - Code (Định lượng rủi ro tài chính)", "type": "main", "index": 0 }]
-      ]
+    "Bước 07 - Code (Phân công & Tính Health Score)": {
+      "main": [[{ "node": "Bước 08 - Postgres (Lưu contract_alerts)", "type": "main", "index": 0 }]]
     },
-    "Bước 05 - Code (Định lượng rủi ro tài chính)": {
-      "main": [
-        [{ "node": "Bước 06 - LLM Node (Đối chiếu căn cứ pháp lý & án lệ)", "type": "main", "index": 0 }]
-      ]
+    "Bước 08 - Postgres (Lưu contract_alerts)": {
+      "main": [[{ "node": "Bước 09 - LLM Node (AI Soạn Kế hoạch 30 ngày & Dossier)", "type": "main", "index": 0 }]]
     },
-    "Bước 06 - LLM Node (Đối chiếu căn cứ pháp lý & án lệ)": {
-      "main": [
-        [{ "node": "Bước 07 - LLM Node (Sinh giải pháp khắc phục thực tế)", "type": "main", "index": 0 }]
-      ]
+    "Bước 09 - LLM Node (AI Soạn Kế hoạch 30 ngày & Dossier)": {
+      "main": [[{ "node": "Bước 10 - Code (Chuẩn hóa Báo cáo & Kế hoạch 30 ngày)", "type": "main", "index": 0 }]]
     },
-    "Bước 07 - LLM Node (Sinh giải pháp khắc phục thực tế)": {
-      "main": [
-        [{ "node": "Bước 08 - Code (Phân công trách nhiệm phòng ban)", "type": "main", "index": 0 }]
-      ]
+    "Bước 10 - Code (Chuẩn hóa Báo cáo & Kế hoạch 30 ngày)": {
+      "main": [[{ "node": "Bước 11 - Postgres (Ghi Nhật ký system_audit_logs)", "type": "main", "index": 0 }]]
     },
-    "Bước 08 - Code (Phân công trách nhiệm phòng ban)": {
-      "main": [
-        [{ "node": "Bước 09 - Code (Tính điểm sức khỏe danh mục Health Score)", "type": "main", "index": 0 }]
-      ]
+    "Bước 11 - Postgres (Ghi Nhật ký system_audit_logs)": {
+      "main": [[{ "node": "Bước 12 - Code (Xuất Cảnh báo & Báo cáo về UI)", "type": "main", "index": 0 }]]
     },
-    "Bước 09 - Code (Tính điểm sức khỏe danh mục Health Score)": {
-      "main": [
-        [{ "node": "Bước 10 - Postgres (Lưu contract_alerts)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 10 - Postgres (Lưu contract_alerts)": {
-      "main": [
-        [{ "node": "Bước 11 - LLM Node (Biên soạn Báo cáo điều hành)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 11 - LLM Node (Biên soạn Báo cáo điều hành)": {
-      "main": [
-        [{ "node": "Bước 12 - Respond to Webhook (Xuất bản báo cáo lên UI)", "type": "main", "index": 0 }]
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          { "node": "Bước 06a - LLM Node (AI Phân tích Pháp lý & Khuyến nghị Khẩn)", "type": "ai_languageModel", "index": 0 },
+          { "node": "Bước 09 - LLM Node (AI Soạn Kế hoạch 30 ngày & Dossier)", "type": "ai_languageModel", "index": 0 }
+        ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1"
   }
 }

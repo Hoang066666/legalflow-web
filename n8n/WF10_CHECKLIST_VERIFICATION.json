@@ -5,124 +5,177 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf10-compliance-check",
-        "responseMode": "responseNode",
+        "authentication": "none",
+        "responseMode": "lastNode",
         "options": {}
       },
-      "id": "wf10-node-01",
-      "name": "Bước 01 - Webhook Trigger (Nhận yêu cầu kiểm tra)",
+      "id": "wf10-node-01a",
+      "name": "Bước 01a - Webhook Trigger (Từ UI WF10)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 300]
+      "position": [80, 380],
+      "webhookId": "wf10-compliance-check"
+    },
+    {
+      "parameters": {},
+      "id": "wf10-node-01b",
+      "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [80, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 02: Chuẩn hóa dữ liệu hợp đồng gửi từ giao diện hoặc mặc định 'demo-1'\nconst raw = $input.first()?.json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\nconst contractId = String(body.contractId || body.id || 'demo-1').trim();\nconst hasPayload = Boolean(body.title || body.content);\n\nreturn [{\n  json: {\n    contractId,\n    title: String(body.title || ''),\n    partner: String(body.partner || 'Đối tác'),\n    type: String(body.type || 'Dịch vụ'),\n    stage: String(body.stage || 'draft'),\n    startDate: String(body.start || body.start_date || ''),\n    endDate: String(body.end || body.end_date || ''),\n    content: String(body.content || ''),\n    customCriteria: Array.isArray(body.criteria) ? body.criteria : [],\n    hasPayload\n  }\n}];"
+      },
+      "id": "wf10-node-02",
+      "name": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [300, 280]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, title, partner, type, stage, content FROM contracts WHERE id = $1;",
-        "options": {}
-      },
-      "id": "wf10-node-02",
-      "name": "Bước 02 - Postgres (Lấy hợp đồng cần rà soát)",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [320, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 03: Nạp danh mục tiêu chí kiểm tra từ cấu hình checklist chuẩn\nconst defaultCriteria = [\n  { id: 'C01', title: 'Tư cách pháp lý và thông tin doanh nghiệp', lawRef: 'Điều 74, 92 BLDS 2015', category: 'authority' },\n  { id: 'C02', title: 'Thẩm quyền của người ký hợp đồng', lawRef: 'Điều 137, 138 BLDS 2015', category: 'authority' },\n  { id: 'C03', title: 'Phạm vi công việc và sản phẩm bàn giao rõ ràng', lawRef: 'Điều 513 BLDS 2015', category: 'scope' },\n  { id: 'C04', title: 'Quy trình và tiêu chuẩn nghiệm thu công việc', lawRef: 'Điều 517 BLDS 2015', category: 'scope' },\n  { id: 'C05', title: 'Đơn vị tiền tệ thanh toán hợp lệ (VNĐ)', lawRef: 'Điều 22 Pháp lệnh Ngoại hối', category: 'finance' },\n  { id: 'C06', title: 'Tiến độ thanh toán và hóa đơn GTGT', lawRef: 'Nghị định 123/2020/NĐ-CP', category: 'finance' },\n  { id: 'C07', title: 'Mức phạt vi phạm không vượt quá trần luật định (8%)', lawRef: 'Điều 301 Luật Thương mại 2005', category: 'penalty' },\n  { id: 'C08', title: 'Điều khoản bồi thường thiệt hại thực tế phát sinh', lawRef: 'Điều 302 Luật Thương mại 2005', category: 'penalty' },\n  { id: 'C09', title: 'Bảo mật thông tin và bí mật kinh doanh (NDA)', lawRef: 'Điều 387 BLDS 2015', category: 'confidentiality' },\n  { id: 'C10', title: 'Quyền sở hữu trí tuệ đối với sản phẩm tạo ra', lawRef: 'Luật Sở hữu trí tuệ 2005 (sđ 2022)', category: 'confidentiality' },\n  { id: 'C11', title: 'Sự kiện bất khả kháng và thủ tục thông báo', lawRef: 'Điều 156 BLDS & Điều 294 LTM', category: 'dispute' },\n  { id: 'C12', title: 'Cơ chế giải quyết tranh chấp hợp pháp', lawRef: 'Luật Trọng tài thương mại 2010', category: 'dispute' }\n];\n\nconst contract = $input.first().json;\n\nreturn [{\n  json: {\n    contract: contract,\n    criteriaList: defaultCriteria\n  }\n}];"
+        "query": "WITH upserted AS (\n  INSERT INTO contracts (id, title, partner, type, stage, start_date, end_date, content)\n  SELECT $1, $2, $3, $4, $5, NULLIF($6, '')::date, NULLIF($7, '')::date, $8\n  WHERE $9::boolean = true\n  ON CONFLICT (id) DO UPDATE\n  SET title = EXCLUDED.title,\n      partner = EXCLUDED.partner,\n      type = EXCLUDED.type,\n      stage = EXCLUDED.stage,\n      start_date = COALESCE(EXCLUDED.start_date, contracts.start_date),\n      end_date = COALESCE(EXCLUDED.end_date, contracts.end_date),\n      content = CASE WHEN LENGTH(COALESCE(EXCLUDED.content, '')) > 0 THEN EXCLUDED.content ELSE contracts.content END\n  RETURNING id, title, partner, type, stage, content\n)\nSELECT id, title, partner, type, stage, content FROM upserted\nUNION ALL\nSELECT id, title, partner, type, stage, content FROM contracts WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM upserted);",
+        "options": {
+          "queryReplacement": "={{ [$json.contractId, $json.title, $json.partner, $json.type, $json.stage, $json.startDate, $json.endDate, $json.content, $json.hasPayload] }}"
+        }
       },
       "id": "wf10-node-03",
-      "name": "Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [540, 300]
+      "name": "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [520, 280],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "// Bước 04: Tokenize & trích xuất đoạn văn bản từ khóa đối chiếu\nconst data = $input.first().json;\nconst content = (data.contract.content || '').toLowerCase();\n\nconst keywordsMap = {\n  'authority': ['đăng ký kinh doanh', 'mã số thuế', 'mst', 'đại diện', 'ủy quyền'],\n  'scope': ['phạm vi', 'dịch vụ', 'nghiệm thu', 'bàn giao'],\n  'finance': ['vnđ', 'vnd', 'thanh toán', 'hóa đơn', 'gtgt'],\n  'penalty': ['phạt vi phạm', 'phạt hợp đồng', 'bồi thường', '%'],\n  'confidentiality': ['bảo mật', 'bí mật kinh doanh', 'sở hữu trí tuệ', 'bản quyền'],\n  'dispute': ['bất khả kháng', 'tranh chấp', 'trọng tài', 'tòa án', 'viac']\n};\n\nconst extractedSnippets = {};\nfor (const [cat, kws] of Object.entries(keywordsMap)) {\n  const matches = kws.filter(k => content.includes(k));\n  extractedSnippets[cat] = matches;\n}\n\nreturn [{\n  json: {\n    ...data,\n    extractedSnippets: extractedSnippets\n  }\n}];"
+        "jsCode": "// Bước 04: Nạp bộ tiêu chí checklist (C01-C12 + tiêu chí tùy chỉnh từ UI) & tách từ khóa\nconst req = $('Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)').first().json;\nconst dbContract = $input.first()?.json || {};\nconst contract = dbContract.id ? dbContract : {\n  id: req.contractId,\n  title: req.title || 'Hợp đồng kiểm tra',\n  partner: req.partner,\n  type: req.type,\n  stage: req.stage,\n  content: req.content\n};\n\nconst defaultCriteria = [\n  { id: 'C01', title: 'Tư cách pháp lý và thông tin doanh nghiệp', lawReference: 'Điều 74, 92 BLDS 2015', categoryId: 'authority', keywords: ['đăng ký kinh doanh', 'mã số thuế', 'mst', 'địa chỉ trụ sở', 'đại diện'] },\n  { id: 'C02', title: 'Thẩm quyền của người ký hợp đồng', lawReference: 'Điều 137, 138 BLDS 2015', categoryId: 'authority', keywords: ['đại diện theo pháp luật', 'giấy ủy quyền', 'giám đốc', 'ký tên'] },\n  { id: 'C03', title: 'Phạm vi công việc và sản phẩm bàn giao rõ ràng', lawReference: 'Điều 513, 514 BLDS 2015', categoryId: 'scope', keywords: ['phạm vi', 'mô tả công việc', 'dịch vụ', 'bàn giao', 'sản phẩm'] },\n  { id: 'C04', title: 'Quy trình và tiêu chuẩn nghiệm thu công việc', lawReference: 'Điều 517 BLDS 2015', categoryId: 'scope', keywords: ['nghiệm thu', 'biên bản nghiệm thu', 'đạt yêu cầu', 'thời hạn nghiệm thu'] },\n  { id: 'C05', title: 'Đơn vị tiền tệ thanh toán hợp lệ (VNĐ)', lawReference: 'Điều 22 Pháp lệnh Ngoại hối', categoryId: 'finance', keywords: ['vnđ', 'vnd', 'đồng việt nam', 'việt nam đồng'] },\n  { id: 'C06', title: 'Tiến độ thanh toán và hóa đơn GTGT', lawReference: 'Nghị định 123/2020/NĐ-CP', categoryId: 'finance', keywords: ['thanh toán', 'đợt', 'hóa đơn', 'gtgt', 'vat', 'chuyển khoản'] },\n  { id: 'C07', title: 'Mức phạt vi phạm không vượt quá trần luật định (8%)', lawReference: 'Điều 301 Luật Thương mại 2005', categoryId: 'penalty', keywords: ['phạt vi phạm', 'phạt hợp đồng', 'mức phạt', '8%'] },\n  { id: 'C08', title: 'Điều khoản bồi thường thiệt hại thực tế phát sinh', lawReference: 'Điều 302, 303 Luật Thương mại 2005', categoryId: 'penalty', keywords: ['bồi thường', 'thiệt hại thực tế', 'tổn thất'] },\n  { id: 'C09', title: 'Bảo mật thông tin và bí mật kinh doanh (NDA)', lawReference: 'Điều 387 BLDS 2015', categoryId: 'confidentiality', keywords: ['bảo mật', 'bí mật kinh doanh', 'tiết lộ thông tin', 'thông tin mật'] },\n  { id: 'C10', title: 'Quyền sở hữu trí tuệ đối với sản phẩm tạo ra', lawReference: 'Luật Sở hữu trí tuệ 2005 (sđ 2022)', categoryId: 'confidentiality', keywords: ['sở hữu trí tuệ', 'bản quyền', 'quyền tác giả', 'mã nguồn'] },\n  { id: 'C11', title: 'Sự kiện bất khả kháng và thủ tục thông báo', lawReference: 'Điều 156 BLDS & Điều 294 LTM', categoryId: 'dispute', keywords: ['bất khả kháng', 'thiên tai', 'dịch bệnh', 'thông báo bằng văn bản'] },\n  { id: 'C12', title: 'Cơ chế giải quyết tranh chấp hợp pháp', lawReference: 'Luật Trọng tài thương mại 2010', categoryId: 'dispute', keywords: ['tranh chấp', 'thương lượng', 'hòa giải', 'trọng tài', 'tòa án', 'viac'] }\n];\n\nconst criteriaList = req.customCriteria.length ? req.customCriteria : defaultCriteria;\nconst contentLower = (contract.content || '').toLowerCase();\nconst keywordHits = Object.fromEntries(criteriaList.map(c => [\n  c.id,\n  (c.keywords || []).filter(kw => contentLower.includes(String(kw).toLowerCase()))\n]));\n\nreturn [{ json: { contract, criteriaList, keywordHits } }];"
       },
       "id": "wf10-node-04",
-      "name": "Bước 04 - Code (Tokenize & trích xuất từ khóa)",
+      "name": "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [760, 300]
+      "position": [740, 280]
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Kiểm tra tiêu chí C01 và C02 (Chủ thể & Thẩm quyền ký kết) trong hợp đồng sau:\n\nHợp đồng: {{ $json.contract.title }} - Đối tác: {{ $json.contract.partner }}\nNội dung văn bản: {{ $json.contract.content }}\n\nĐánh giá trạng thái (pass | warning | fail) và dẫn chứng cụ thể."
+        "jsCode": "// Bước 05 (Nhánh Luật định): Kiểm tra Tiền tệ VNĐ & Tiến độ thanh toán (C05, C06)\nconst { contract, keywordHits } = $input.first().json;\nconst content = (contract.content || '').toLowerCase();\n\nlet c05 = { status: 'warning', evidence: 'Chưa ghi nhận rõ đồng tiền thanh toán là Đồng Việt Nam (VNĐ) — cần xác minh để tuân thủ Pháp lệnh Ngoại hối.' };\nif (content.includes('vnđ') || content.includes('vnd') || content.includes('đồng việt nam') || content.includes('usd') === false && (keywordHits.C05 || []).length > 0) {\n  if ((keywordHits.C05 || []).length > 0) {\n    c05 = { status: 'pass', evidence: `Đơn vị tiền tệ hợp lệ (${keywordHits.C05.join(', ').toUpperCase()}), tuân thủ Điều 22 Pháp lệnh Ngoại hối.` };\n  }\n}\nif (content.includes('usd') || content.includes('ngoại tệ')) {\n  c05 = { status: 'fail', evidence: 'Phát hiện ghi giá/thanh toán bằng ngoại tệ — có nguy cơ vi phạm hạn chế ngoại hối tại Điều 22 Pháp lệnh Ngoại hối.' };\n}\n\nlet c06 = { status: 'warning', evidence: 'Chưa nêu đủ điều kiện chứng từ / hóa đơn GTGT đi kèm tiến độ thanh toán.' };\nif (content.includes('thanh toán') && (content.includes('hóa đơn') || content.includes('gtgt') || content.includes('vat') || content.includes('đợt'))) {\n  c06 = { status: 'pass', evidence: 'Có quy định lịch trình thanh toán theo đợt / nghiệm thu.' };\n}\n\nreturn [{ json: { C05: c05, C06: c06 } }];"
       },
       "id": "wf10-node-05",
-      "name": "Bước 05 - LLM Node (Kiểm tra chủ thể & thẩm quyền)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [980, 300]
+      "name": "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 140]
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Rà soát tiêu chí C03 và C04 (Đối tượng & Quy trình nghiệm thu) trong hợp đồng:\n\nNội dung: {{ $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract.content }}\n\nĐánh giá rõ ràng: phạm vi có định lượng được không, thời hạn nghiệm thu có quy định cụ thể không. Trả về trạng thái (pass | warning | fail)."
+        "jsCode": "// Bước 06 (Nhánh Luật định): Đối chiếu trần phạt 8% & Bồi thường thiệt hại (C07, C08)\nconst { contract } = $('Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)').first().json;\nconst prev = $input.first().json;\nconst content = (contract.content || '').toLowerCase();\n\nlet c07 = { status: 'warning', evidence: 'Chưa thấy điều khoản quy định rõ mức phạt vi phạm hợp đồng.' };\nconst penaltyMatch = content.match(/phạt\\s*(?:vi\\s*phạm|hợp\\s*đồng)?[^\\d\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*%/i);\nif (penaltyMatch) {\n  const pct = parseFloat(penaltyMatch[1].replace(',', '.'));\n  if (pct > 8) {\n    c07 = { status: 'fail', evidence: `Phát hiện mức phạt vi phạm ${pct}% vượt trần tối đa 8% theo Điều 301 Luật Thương mại 2005. Phần vượt quá có nguy cơ bị tuyên vô hiệu.` };\n  } else {\n    c07 = { status: 'pass', evidence: `Mức phạt vi phạm ${pct}% nằm trong giới hạn tối đa 8% theo Điều 301 Luật Thương mại 2005.` };\n  }\n} else if (content.includes('phạt vi phạm')) {\n  c07 = { status: 'pass', evidence: 'Có điều khoản phạt vi phạm và không ghi tỷ lệ vượt trần 8%.' };\n}\n\nlet c08 = { status: 'warning', evidence: 'Chưa quy định rõ nguyên tắc bồi thường thiệt hại thực tế trực tiếp theo Điều 302 Luật Thương mại 2005.' };\nif (content.includes('bồi thường') && (content.includes('thiệt hại') || content.includes('tổn thất'))) {\n  c08 = { status: 'pass', evidence: 'Có quy định trách nhiệm bồi thường thiệt hại phát sinh theo Điều 302 LTM 2005.' };\n}\n\nreturn [{ json: { ruleResults: { ...prev, C07: c07, C08: c08 } } }];"
       },
       "id": "wf10-node-06",
-      "name": "Bước 06 - LLM Node (Rà soát đối tượng & nghiệm thu)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [1200, 300]
+      "name": "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1220, 140]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 07: Kiểm tra đơn vị tiền tệ VNĐ và hóa đơn GTGT (C05, C06)\nconst contract = $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract;\nconst content = (contract.content || '').toLowerCase();\n\nlet c05Status = 'warning';\nlet c05Evidence = 'Chưa phát hiện rõ đồng tiền thanh toán là VNĐ.';\nif (content.includes('vnđ') || content.includes('vnd') || content.includes('đồng việt nam')) {\n  c05Status = 'pass';\n  c05Evidence = 'Đơn vị tiền tệ ghi nhận là Đồng Việt Nam (VNĐ), tuân thủ Pháp lệnh Ngoại hối.';\n}\n\nlet c06Status = 'pass';\nlet c06Evidence = 'Hợp đồng quy định thanh toán theo tiến độ và xuất hóa đơn GTGT hợp lệ.';\n\nreturn [{\n  json: {\n    c05: { status: c05Status, evidence: c05Evidence },\n    c06: { status: c06Status, evidence: c06Evidence }\n  }\n}];"
+        "promptType": "define",
+        "text": "=Bạn là chuyên viên pháp chế. Đánh giá 4 tiêu chí đầu cho hợp đồng sau:\n- C01: Tư cách pháp lý & thông tin doanh nghiệp (tên công ty, MST, địa chỉ)\n- C02: Thẩm quyền người ký (Đại diện pháp luật / Ủy quyền)\n- C03: Phạm vi công việc & sản phẩm bàn giao rõ ràng\n- C04: Quy trình, thời hạn & tiêu chuẩn nghiệm thu\n\nHợp đồng: {{ $json.contract.title }} (Đối tác: {{ $json.contract.partner }})\nNội dung:\n{{ $json.contract.content }}\n\nChỉ trả về JSON thuần đúng cấu trúc:\n{\"C01\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C02\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C03\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C04\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"}}"
       },
       "id": "wf10-node-07",
-      "name": "Bước 07 - Code (Kiểm tra tiền tệ VNĐ & thanh toán)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1420, 300]
+      "name": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [980, 420],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 08: Đối chiếu trần phạt vi phạm 8% theo Điều 301 Luật Thương mại (C07, C08)\nconst contract = $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract;\nconst content = (contract.content || '').toLowerCase();\n\nlet c07Status = 'pass';\nlet c07Evidence = 'Mức phạt vi phạm thỏa thuận trong trần luật định (≤ 8%).';\n\n// Bắt cụm phạt vi phạm trên 8%\nconst penaltyMatch = content.match(/phạt\\s*(?:vi\\s*phạm)?\\s*(\\d+)%/i);\nif (penaltyMatch) {\n  const pct = parseInt(penaltyMatch[1], 10);\n  if (pct > 8) {\n    c07Status = 'fail';\n    c07Evidence = `Phát hiện mức phạt vi phạm ${pct}% vượt quá trần 8% theo Điều 301 Luật Thương mại 2005. Nguy cơ phần vượt quá bị vô hiệu.`;\n  }\n}\n\nreturn [{\n  json: {\n    c07: { status: c07Status, evidence: c07Evidence },\n    c08: { status: 'pass', evidence: 'Bồi thường căn cứ vào tổn thất thực tế trực tiếp theo Điều 302 LTM.' }\n  }\n}];"
+        "promptType": "define",
+        "text": "=Bạn là chuyên viên pháp chế. Đánh giá 4 tiêu chí sau cho hợp đồng:\n- C09: Bảo mật thông tin & bí mật kinh doanh (NDA)\n- C10: Quyền sở hữu trí tuệ đối với sản phẩm / mã nguồn tạo ra\n- C11: Sự kiện bất khả kháng & thời hạn thông báo\n- C12: Cơ chế giải quyết tranh chấp (Thương lượng, Trọng tài VIAC / Tòa án)\n\nHợp đồng: {{ $('Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)').first().json.contract.title }}\nNội dung:\n{{ $('Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)').first().json.contract.content }}\n\nChỉ trả về JSON thuần đúng cấu trúc:\n{\"C09\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C10\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C11\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"},\"C12\":{\"status\":\"pass|warning|fail\",\"evidence\":\"...\"}}"
       },
       "id": "wf10-node-08",
-      "name": "Bước 08 - Code (Đối chiếu trần phạt 8% theo Điều 301 LTM)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1640, 300]
+      "name": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [1240, 420],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Rà soát tiêu chí C09 (Bảo mật thông tin NDA) và C10 (Quyền sở hữu trí tuệ):\n\nNội dung: {{ $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract.content }}\n\nĐánh giá thời hạn bảo mật và quyền sở hữu mã nguồn/sản phẩm tạo ra. Trả về JSON."
+        "mode": "append",
+        "numberInputs": 2
       },
       "id": "wf10-node-09",
-      "name": "Bước 09 - LLM Node (Rà soát bảo mật NDA & SHTT)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [1860, 300]
+      "name": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1500, 280]
     },
     {
       "parameters": {
-        "model": "gemini-1.5-flash",
-        "options": {},
-        "prompt": "=Rà soát tiêu chí C11 (Sự kiện bất khả kháng) và C12 (Cơ quan giải quyết tranh chấp Trọng tài / Tòa án):\n\nNội dung: {{ $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract.content }}\n\nĐánh giá thời hạn thông báo bất khả kháng (48h) và thỏa thuận trọng tài VIAC/Tòa án thẩm quyền."
+        "jsCode": "// Bước 10: Tổng hợp điểm Compliance Score % & chuẩn hóa toàn bộ checklist (gồm tiêu chí tùy chỉnh)\nconst ctx = $('Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)').first().json;\nconst contract = ctx.contract;\nconst criteriaList = ctx.criteriaList;\nconst keywordHits = ctx.keywordHits;\nconst ruleResults = $('Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)').first()?.json?.ruleResults || {};\n\nfunction parseAiJson(raw) {\n  if (!raw || typeof raw !== 'string') return {};\n  try {\n    const clean = raw.replace(/```json\\s*|```/gi, '').trim();\n    const match = clean.match(/\\{[\\s\\S]*\\}/);\n    return match ? JSON.parse(match[0]) : {};\n  } catch {\n    return {};\n  }\n}\n\nconst ai1 = parseAiJson($('Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)').first()?.json?.text);\nconst ai2 = parseAiJson($('Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)').first()?.json?.text);\n\nconst mergedAi = { ...ai1, ...ai2, ...ruleResults };\nconst evaluations = {};\nconst dbRows = [];\n\nfor (const c of criteriaList) {\n  const found = mergedAi[c.id];\n  let status = found?.status;\n  let evidence = found?.evidence;\n\n  if (!['pass', 'warning', 'fail', 'pending'].includes(status)) {\n    const hits = keywordHits[c.id] || [];\n    if (hits.length >= 2) {\n      status = 'pass';\n      evidence = `Tìm thấy từ khóa phù hợp: ${hits.join(', ')}.`;\n    } else if (hits.length === 1) {\n      status = 'warning';\n      evidence = `Mới đề cập sơ bộ (${hits[0]}), cần làm rõ điều khoản chi tiết.`;\n    } else {\n      status = c.importance === 'Bắt buộc' ? 'fail' : 'warning';\n      evidence = 'Chưa tìm thấy nội dung đáp ứng tiêu chí này trong văn bản.';\n    }\n  }\n\n  evaluations[c.id] = { status, evidence: String(evidence || '') };\n  dbRows.push({\n    contract_id: contract.id,\n    criteria_id: c.id,\n    category: c.categoryId || 'general',\n    title: c.title,\n    status,\n    evidence: String(evidence || ''),\n    law_reference: c.lawReference || '',\n    notes: 'Rà soát tự động WF10 (n8n + Gemini)'\n  });\n}\n\nconst values = Object.values(evaluations);\nconst passCount = values.filter(v => v.status === 'pass').length;\nconst warningCount = values.filter(v => v.status === 'warning').length;\nconst failCount = values.filter(v => v.status === 'fail').length;\nconst total = criteriaList.length || 12;\nconst complianceScore = Math.round(((passCount * 1 + warningCount * 0.5) / total) * 100);\n\nlet complianceStatus = 'Tuân thủ tốt — Đủ điều kiện ký kết';\nif (failCount > 0) complianceStatus = 'Có vi phạm / thiếu yếu tố cốt lõi cần sửa';\nelse if (complianceScore < 80) complianceStatus = 'Cần rà soát bổ sung điều khoản';\n\nreturn [{\n  json: {\n    contractId: contract.id,\n    contractTitle: contract.title,\n    partner: contract.partner,\n    complianceScore,\n    complianceStatus,\n    passCount,\n    warningCount,\n    failCount,\n    hasRisk: failCount > 0 || warningCount > 0,\n    hasCriticalViolation: failCount > 0,\n    c07Detail: evaluations.C07 || { status: 'warning', evidence: '' },\n    evaluations,\n    dbRowsJson: JSON.stringify(dbRows),\n    checkedAt: new Date().toISOString()\n  }\n}];"
       },
       "id": "wf10-node-10",
-      "name": "Bước 10 - LLM Node (Rà soát bất khả kháng & tranh chấp)",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.5,
-      "position": [2080, 300]
+      "name": "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1740, 280]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 11: Tổng hợp điểm tuân thủ (Compliance Score) và phân loại rủi ro\nconst contract = $('Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)').first().json.contract;\nconst c07Result = $('Bước 08 - Code (Đối chiếu trần phạt 8% theo Điều 301 LTM)').first().json.c07;\n\n// Giả lập tổng kết 12 tiêu chí\nlet passCount = 10;\nlet warningCount = 1;\nlet failCount = c07Result.status === 'fail' ? 1 : 0;\n\nconst total = 12;\nconst score = Math.round(((passCount * 1 + warningCount * 0.5) / total) * 100);\n\nlet statusText = 'Tuân thủ tốt — Đủ điều kiện';\nif (failCount > 0) {\n  statusText = 'Có vi phạm pháp lý cần sửa đổi';\n} else if (score < 80) {\n  statusText = 'Cần lưu ý bổ sung điều khoản';\n}\n\nreturn [{\n  json: {\n    contractId: contract.id,\n    contractTitle: contract.title,\n    complianceScore: score,\n    complianceStatus: statusText,\n    passCount: passCount,\n    warningCount: warningCount,\n    failCount: failCount,\n    hasCriticalViolation: failCount > 0,\n    c07Detail: c07Result,\n    checkedAt: new Date().toISOString()\n  }\n}];"
+        "operation": "executeQuery",
+        "query": "WITH upserted AS (\n  INSERT INTO contract_compliance_checks (contract_id, criteria_id, category, title, status, evidence, law_reference, notes)\n  SELECT x.contract_id, x.criteria_id, x.category, LEFT(x.title, 250), x.status, x.evidence, LEFT(x.law_reference, 250), x.notes\n  FROM jsonb_to_recordset($1::jsonb) AS x(\n    contract_id VARCHAR(64),\n    criteria_id VARCHAR(50),\n    category VARCHAR(50),\n    title TEXT,\n    status VARCHAR(50),\n    evidence TEXT,\n    law_reference TEXT,\n    notes TEXT\n  )\n  ON CONFLICT (contract_id, criteria_id) DO UPDATE\n  SET category = EXCLUDED.category,\n      title = EXCLUDED.title,\n      status = EXCLUDED.status,\n      evidence = EXCLUDED.evidence,\n      law_reference = EXCLUDED.law_reference,\n      notes = EXCLUDED.notes\n  RETURNING criteria_id, status\n)\nSELECT count(*)::int AS saved_count FROM upserted;",
+        "options": {
+          "queryReplacement": "={{ [$json.dbRowsJson] }}"
+        }
       },
       "id": "wf10-node-11",
-      "name": "Bước 11 - Code (Tính điểm Compliance Score %)",
-      "type": "n8n-nodes-base.code",
+      "name": "Bước 11 - Postgres (Lưu contract_compliance_checks)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1960, 280],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-risk",
+              "leftValue": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.hasRisk }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf10-node-12a",
+      "name": "Bước 12a - IF (Có vi phạm / cảnh báo?)",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [2300, 300]
+      "position": [2180, 280]
     },
     {
       "parameters": {
@@ -131,100 +184,116 @@
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
-            {
-              "name": "source",
-              "value": "compliance"
-            },
-            {
-              "name": "severity",
-              "value": "={{ $json.hasCriticalViolation ? 'critical' : 'warning' }}"
-            },
-            {
-              "name": "contractId",
-              "value": "={{ $json.contractId }}"
-            },
-            {
-              "name": "contractTitle",
-              "value": "={{ $json.contractTitle }}"
-            },
-            {
-              "name": "title",
-              "value": "=Rà soát tuân thủ: {{ $json.complianceStatus }} (Điểm: {{ $json.complianceScore }}%)"
-            },
-            {
-              "name": "financialRisk",
-              "value": "={{ $json.c07Detail.evidence }}"
-            },
-            {
-              "name": "legalBasis",
-              "value": "Điều 301 Luật Thương mại 2005"
-            }
+            { "name": "source", "value": "compliance" },
+            { "name": "severity", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.hasCriticalViolation ? 'critical' : 'warning' }}" },
+            { "name": "contractId", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractId }}" },
+            { "name": "contractTitle", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractTitle }}" },
+            { "name": "title", "value": "=Rà soát WF10: {{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceStatus }} ({{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceScore }}%)" },
+            { "name": "financialRisk", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.c07Detail.evidence }}" },
+            { "name": "legalBasis", "value": "Bộ tiêu chí tuân thủ pháp lý WF10" }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 8000
+        }
       },
-      "id": "wf10-node-12",
-      "name": "Bước 12 - HTTP Request (Bắn cảnh báo sang WF12)",
+      "id": "wf10-node-12b",
+      "name": "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2520, 300]
+      "position": [2420, 180],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bước 12c: Đóng gói kết quả kiểm tra tuân thủ trả trực tiếp cho CompliancePage.vue\nconst res = $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json;\nconst saved = $('Bước 11 - Postgres (Lưu contract_compliance_checks)').first()?.json?.saved_count || 0;\n\nreturn [{\n  json: {\n    status: 'SUCCESS',\n    engine: 'n8n-wf10 + gemini-3.5-flash-lite + postgres',\n    contractId: res.contractId,\n    contractTitle: res.contractTitle,\n    complianceScore: res.complianceScore,\n    complianceStatus: res.complianceStatus,\n    passCount: res.passCount,\n    warningCount: res.warningCount,\n    failCount: res.failCount,\n    savedChecksCount: saved,\n    wf12Notified: res.hasRisk,\n    evaluations: res.evaluations,\n    checkedAt: res.checkedAt\n  }\n}];"
+      },
+      "id": "wf10-node-12c",
+      "name": "Bước 12c - Code (Trả kết quả Checklist về UI)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2660, 280]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 4096
+        }
+      },
+      "id": "wf10-node-gemini-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [1110, 620],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "legalflow-gemini-cred",
+          "name": "LegalFlow Gemini API"
+        }
+      }
     }
   ],
   "connections": {
-    "Bước 01 - Webhook Trigger (Nhận yêu cầu kiểm tra)": {
+    "Bước 01a - Webhook Trigger (Từ UI WF10)": {
+      "main": [[{ "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)", "type": "main", "index": 0 }]]
+    },
+    "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
+      "main": [[{ "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)", "type": "main", "index": 0 }]]
+    },
+    "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)": {
+      "main": [[{ "node": "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)", "type": "main", "index": 0 }]]
+    },
+    "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)": {
+      "main": [[{ "node": "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)", "type": "main", "index": 0 }]]
+    },
+    "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)": {
+      "main": [[
+        { "node": "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)", "type": "main", "index": 0 },
+        { "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)": {
+      "main": [[{ "node": "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)", "type": "main", "index": 0 }]]
+    },
+    "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)": {
+      "main": [[{ "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)", "type": "main", "index": 0 }]]
+    },
+    "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)": {
+      "main": [[{ "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)", "type": "main", "index": 0 }]]
+    },
+    "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)": {
+      "main": [[{ "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)", "type": "main", "index": 1 }]]
+    },
+    "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)": {
+      "main": [[{ "node": "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)", "type": "main", "index": 0 }]]
+    },
+    "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)": {
+      "main": [[{ "node": "Bước 11 - Postgres (Lưu contract_compliance_checks)", "type": "main", "index": 0 }]]
+    },
+    "Bước 11 - Postgres (Lưu contract_compliance_checks)": {
+      "main": [[{ "node": "Bước 12a - IF (Có vi phạm / cảnh báo?)", "type": "main", "index": 0 }]]
+    },
+    "Bước 12a - IF (Có vi phạm / cảnh báo?)": {
       "main": [
-        [{ "node": "Bước 02 - Postgres (Lấy hợp đồng cần rà soát)", "type": "main", "index": 0 }]
+        [{ "node": "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)", "type": "main", "index": 0 }],
+        [{ "node": "Bước 12c - Code (Trả kết quả Checklist về UI)", "type": "main", "index": 0 }]
       ]
     },
-    "Bước 02 - Postgres (Lấy hợp đồng cần rà soát)": {
-      "main": [
-        [{ "node": "Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)", "type": "main", "index": 0 }]
-      ]
+    "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)": {
+      "main": [[{ "node": "Bước 12c - Code (Trả kết quả Checklist về UI)", "type": "main", "index": 0 }]]
     },
-    "Bước 03 - Code (Nạp bộ tiêu chí checklist chuẩn)": {
-      "main": [
-        [{ "node": "Bước 04 - Code (Tokenize & trích xuất từ khóa)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 04 - Code (Tokenize & trích xuất từ khóa)": {
-      "main": [
-        [{ "node": "Bước 05 - LLM Node (Kiểm tra chủ thể & thẩm quyền)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 05 - LLM Node (Kiểm tra chủ thể & thẩm quyền)": {
-      "main": [
-        [{ "node": "Bước 06 - LLM Node (Rà soát đối tượng & nghiệm thu)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 06 - LLM Node (Rà soát đối tượng & nghiệm thu)": {
-      "main": [
-        [{ "node": "Bước 07 - Code (Kiểm tra tiền tệ VNĐ & thanh toán)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 07 - Code (Kiểm tra tiền tệ VNĐ & thanh toán)": {
-      "main": [
-        [{ "node": "Bước 08 - Code (Đối chiếu trần phạt 8% theo Điều 301 LTM)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 08 - Code (Đối chiếu trần phạt 8% theo Điều 301 LTM)": {
-      "main": [
-        [{ "node": "Bước 09 - LLM Node (Rà soát bảo mật NDA & SHTT)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 09 - LLM Node (Rà soát bảo mật NDA & SHTT)": {
-      "main": [
-        [{ "node": "Bước 10 - LLM Node (Rà soát bất khả kháng & tranh chấp)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 10 - LLM Node (Rà soát bất khả kháng & tranh chấp)": {
-      "main": [
-        [{ "node": "Bước 11 - Code (Tính điểm Compliance Score %)", "type": "main", "index": 0 }]
-      ]
-    },
-    "Bước 11 - Code (Tính điểm Compliance Score %)": {
-      "main": [
-        [{ "node": "Bước 12 - HTTP Request (Bắn cảnh báo sang WF12)", "type": "main", "index": 0 }]
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          { "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)", "type": "ai_languageModel", "index": 0 },
+          { "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)", "type": "ai_languageModel", "index": 0 }
+        ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1"
   }
 }
