@@ -29,6 +29,7 @@ import {
   evaluateObligationUrgency,
   autoExtractObligationsFromContract
 } from '../data/deadlines.js';
+import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
 
 const props = defineProps({
   contracts: {
@@ -72,6 +73,7 @@ const searchQuery = ref('');
 const addModalOpen = ref(false);
 const exportModalOpen = ref(false);
 const autoExtractNotice = ref('');
+const isExtracting = ref(false);
 
 // Form thêm nghĩa vụ mới
 const newObligation = ref({
@@ -125,28 +127,81 @@ function resetObligations() {
   }
 }
 
-// Tự động quét và trích xuất mốc hạn từ hợp đồng (WF11 Auto-Extract Demo)
-function runAutoExtract() {
-  let addedCount = 0;
-  props.contracts.forEach(contract => {
-    const extractedList = autoExtractObligationsFromContract(contract);
-    extractedList.forEach(item => {
-      // Tránh trùng lặp tiêu đề đã có
-      const exists = obligations.value.some(o => o.contractId === item.contractId && o.title === item.title);
+// Tự động quét và trích xuất mốc hạn qua n8n WF11 (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
+async function runAutoExtract() {
+  if (isExtracting.value) return;
+  isExtracting.value = true;
+  autoExtractNotice.value = 'Đang gửi danh sách hợp đồng sang n8n (WF11) & Gemini AI để bóc tách mốc hạn...';
+
+  let extractedAll = [];
+  let usedN8n = false;
+
+  try {
+    const res = await callN8nWebhook('wf11-deadlines-extract', {
+      contracts: props.contracts,
+      today: props.today
+    });
+    if (res && Array.isArray(res.obligations)) {
+      extractedAll = res.obligations;
+      usedN8n = true;
+    } else {
+      throw new Error('Phản hồi WF11 chưa hợp lệ');
+    }
+  } catch (err) {
+    props.contracts.forEach(contract => {
+      extractedAll.push(...autoExtractObligationsFromContract(contract));
+    });
+    autoExtractNotice.value = `Không kết nối được n8n (${err.message}); đang đối soát cục bộ.`;
+  } finally {
+    let addedCount = 0;
+    extractedAll.forEach(item => {
+      const exists = obligations.value.some(
+        o => o.contractId === item.contractId && o.title.toLowerCase() === String(item.title || '').toLowerCase()
+      );
       if (!exists) {
         obligations.value.unshift(item);
         addedCount++;
       }
     });
-  });
 
-  persistObligations();
-  if (addedCount > 0) {
-    autoExtractNotice.value = `Đã phân tích văn bản và bóc tách thêm ${addedCount} mốc hạn / nghĩa vụ mới!`;
-  } else {
-    autoExtractNotice.value = 'Đã đối soát xong: Toàn bộ mốc hạn trong văn bản hợp đồng đã có trong danh sách!';
+    persistObligations();
+    isExtracting.value = false;
+
+    if (usedN8n) {
+      autoExtractNotice.value = addedCount > 0
+        ? `WF11 (n8n + Gemini + PostgreSQL) đã bóc tách và lưu thêm ${addedCount} mốc thời hạn mới!`
+        : `WF11 (n8n + Gemini + PostgreSQL) đã đồng bộ xong ${extractedAll.length} mốc hạn (toàn bộ đã có trên giao diện).`;
+    } else if (addedCount > 0) {
+      autoExtractNotice.value = `Đã đối soát cục bộ và bóc tách thêm ${addedCount} mốc hạn / nghĩa vụ mới!`;
+    } else {
+      autoExtractNotice.value = 'Đã đối soát xong: Toàn bộ mốc hạn trong văn bản hợp đồng đã có trong danh sách!';
+    }
+    setTimeout(() => autoExtractNotice.value = '', 7000);
   }
-  setTimeout(() => autoExtractNotice.value = '', 5000);
+}
+
+function downloadScheduleCsv() {
+  const header = ['Ma', 'HopDong', 'DoiTac', 'LoaiNghiaVu', 'TieuDe', 'HanChot', 'BenThucHien', 'SoTien', 'TrangThai'];
+  const rows = upcomingThirtyDays.value.map(o => [
+    o.id,
+    o.contractTitle,
+    o.partner,
+    o.type,
+    o.title,
+    o.dueDate,
+    o.responsiblePartyName,
+    o.amount || '',
+    evaluateObligationUrgency(o, props.today).label
+  ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+
+  downloadTextFile(
+    `lich-nhac-han-${props.today}.csv`,
+    '\uFEFF' + [header.join(','), ...rows].join('\n'),
+    'text/csv;charset=utf-8'
+  );
+  exportModalOpen.value = false;
+  autoExtractNotice.value = 'Đã tải xuống file lịch nhắc hạn (.CSV)!';
+  setTimeout(() => autoExtractNotice.value = '', 4000);
 }
 
 // Thêm mốc nghĩa vụ mới
@@ -316,8 +371,8 @@ const upcomingThirtyDays = computed(() => {
           </p>
         </div>
         <div class="wf-actions">
-          <button class="button secondary" @click="runAutoExtract">
-            <Sparkles :size="16" /> Bóc tách mốc hạn tự động (Auto-Extract)
+          <button class="button secondary" @click="runAutoExtract" :disabled="isExtracting">
+            <Sparkles :size="16" /> {{ isExtracting ? 'Đang chạy WF11 (n8n + AI)...' : 'Bóc tách mốc hạn tự động (Auto-Extract)' }}
           </button>
           <button class="button primary" @click="exportModalOpen = true">
             <Download :size="16" /> Xuất lịch nhắc hạn
@@ -705,8 +760,8 @@ const upcomingThirtyDays = computed(() => {
 
         <div class="form-actions">
           <button class="button secondary" @click="exportModalOpen = false">Đóng</button>
-          <button class="button primary" @click="alert('Đã tải xuống lịch nhắc hạn hợp đồng!')">
-            <Download :size="16" /> Tải lịch (.ICS / CSV)
+          <button class="button primary" @click="downloadScheduleCsv">
+            <Download :size="16" /> Tải lịch (.CSV)
           </button>
         </div>
       </div>

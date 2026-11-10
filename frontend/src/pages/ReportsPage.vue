@@ -34,6 +34,7 @@ import {
 } from '../data/reports.js';
 import { demoObligations } from '../data/deadlines.js';
 import { demoEvaluations } from '../data/compliance.js';
+import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
 
 const props = defineProps({
   contracts: {
@@ -77,6 +78,21 @@ const searchQuery = ref('');
 // Modal state
 const addModalOpen = ref(false);
 const autoNotice = ref('');
+const isAggregating = ref(false);
+const aiSummaryStorageKey = 'legalflow-team-report-ai-v1';
+
+function loadAiDossier() {
+  try {
+    const raw = localStorage.getItem(aiSummaryStorageKey);
+    return raw ? JSON.parse(raw) : { executiveSummary: '', actionPlan30Days: [] };
+  } catch {
+    return { executiveSummary: '', actionPlan30Days: [] };
+  }
+}
+
+const initialAi = loadAiDossier();
+const aiExecutiveSummary = ref(initialAi.executiveSummary || '');
+const aiActionPlan = ref(Array.isArray(initialAi.actionPlan30Days) ? initialAi.actionPlan30Days : []);
 
 // Form thêm cảnh báo mới
 const newAlert = ref({
@@ -124,36 +140,106 @@ function resetAlerts() {
   }
 }
 
-// Tự động tổng hợp cảnh báo từ WF10 & WF11 (WF12 Auto-Aggregation Engine)
-function runAutoAggregate() {
-  // Lấy danh sách nghĩa vụ từ localStorage (WF11)
+// Tự động tổng hợp cảnh báo & biên soạn báo cáo qua n8n WF12 (Gemini AI + PostgreSQL)
+async function runAutoAggregate() {
+  if (isAggregating.value) return;
+  isAggregating.value = true;
+  autoNotice.value = 'Đang kết nối n8n (WF12) & Gemini AI tổng hợp rủi ro từ WF10 + WF11 và PostgreSQL...';
+
   let obligationsList = [];
   try {
     const savedObl = localStorage.getItem('legalflow-team-obligations-v1');
-    if (savedObl) obligationsList = JSON.parse(savedObl);
-    else obligationsList = demoObligations;
+    obligationsList = savedObl ? JSON.parse(savedObl) : demoObligations;
   } catch {
     obligationsList = demoObligations;
   }
 
-  const generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList, demoEvaluations);
-  let addedCount = 0;
-
-  generated.forEach(item => {
-    const exists = alerts.value.some(a => a.contractId === item.contractId && a.title === item.title);
-    if (!exists) {
-      alerts.value.unshift(item);
-      addedCount++;
-    }
+  const complianceResults = { ...demoEvaluations };
+  props.contracts.forEach(c => {
+    try {
+      const saved = localStorage.getItem(`compliance_eval_${c.id}`);
+      if (saved) complianceResults[c.id] = JSON.parse(saved);
+    } catch {}
   });
 
-  persistAlerts();
-  if (addedCount > 0) {
-    autoNotice.value = `Đã tự động tổng hợp thêm ${addedCount} cảnh báo mới từ luồng WF10 (Tuân thủ) và WF11 (Thời hạn)!`;
-  } else {
-    autoNotice.value = 'Đã quét xong: Toàn bộ rủi ro và mốc hạn hiện tại đã được đồng bộ đầy đủ vào bảng cảnh báo!';
+  let generated = [];
+  let usedN8n = false;
+
+  try {
+    const res = await callN8nWebhook('wf12-alert-ingestion', {
+      contracts: props.contracts,
+      obligations: obligationsList,
+      complianceResults,
+      today: props.today
+    });
+    if (res && Array.isArray(res.alerts)) {
+      generated = res.alerts;
+      usedN8n = true;
+      if (res.executiveSummary || Array.isArray(res.actionPlan30Days)) {
+        aiExecutiveSummary.value = res.executiveSummary || '';
+        aiActionPlan.value = Array.isArray(res.actionPlan30Days) ? res.actionPlan30Days : [];
+        localStorage.setItem(aiSummaryStorageKey, JSON.stringify({
+          executiveSummary: aiExecutiveSummary.value,
+          actionPlan30Days: aiActionPlan.value
+        }));
+      }
+    } else {
+      throw new Error('Phản hồi WF12 chưa hợp lệ');
+    }
+  } catch (err) {
+    generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList, complianceResults);
+    autoNotice.value = `Không kết nối được n8n (${err.message}); đang tổng hợp cục bộ.`;
+  } finally {
+    let addedCount = 0;
+    generated.forEach(item => {
+      const exists = alerts.value.some(
+        a => a.contractId === item.contractId && a.title.toLowerCase() === String(item.title || '').toLowerCase()
+      );
+      if (!exists) {
+        alerts.value.unshift(item);
+        addedCount++;
+      }
+    });
+
+    persistAlerts();
+    isAggregating.value = false;
+
+    if (usedN8n) {
+      autoNotice.value = addedCount > 0
+        ? `WF12 (n8n + Gemini + PostgreSQL) đã tổng hợp thêm ${addedCount} cảnh báo & cập nhật Báo cáo điều hành!`
+        : `WF12 (n8n + Gemini + PostgreSQL) đã đồng bộ ${generated.length} sự vụ & cập nhật Báo cáo điều hành!`;
+    } else if (addedCount > 0) {
+      autoNotice.value = `Đã tổng hợp cục bộ thêm ${addedCount} cảnh báo mới từ WF10 và WF11!`;
+    } else {
+      autoNotice.value = 'Đã quét xong: Toàn bộ rủi ro và mốc hạn hiện tại đã được đồng bộ đầy đủ vào bảng cảnh báo!';
+    }
+    setTimeout(() => autoNotice.value = '', 7000);
   }
-  setTimeout(() => autoNotice.value = '', 5000);
+}
+
+function downloadAlertsCsv() {
+  const header = ['Ma', 'HopDong', 'DoiTac', 'Nguon', 'MucDo', 'TieuDe', 'CanCuPhapLy', 'RuiRoTaiChinh', 'KhuyenNghi', 'PhanCong', 'TrangThai'];
+  const rows = alerts.value.map(a => [
+    a.id,
+    a.contractTitle,
+    a.partner,
+    a.source,
+    a.severity,
+    a.title,
+    a.legalBasis,
+    a.financialRisk,
+    a.recommendation,
+    a.assignedTo,
+    a.status
+  ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+
+  downloadTextFile(
+    `bao-cao-canh-bao-${props.today}.csv`,
+    '\uFEFF' + [header.join(','), ...rows].join('\n'),
+    'text/csv;charset=utf-8'
+  );
+  autoNotice.value = 'Đã tải xuống báo cáo cảnh báo (.CSV)!';
+  setTimeout(() => autoNotice.value = '', 4000);
 }
 
 // Thêm cảnh báo mới thủ công
@@ -255,8 +341,8 @@ function printReport() {
           </p>
         </div>
         <div class="wf-actions">
-          <button class="button secondary" @click="runAutoAggregate">
-            <Sparkles :size="16" /> Tự động tổng hợp cảnh báo (WF10 + WF11)
+          <button class="button secondary" @click="runAutoAggregate" :disabled="isAggregating">
+            <Sparkles :size="16" /> {{ isAggregating ? 'Đang chạy WF12 (n8n + AI)...' : 'Tự động tổng hợp cảnh báo (WF10 + WF11)' }}
           </button>
           <button
             class="button"
@@ -505,7 +591,7 @@ function printReport() {
         <button class="button primary" @click="printReport">
           <Printer :size="16" /> In báo cáo / Xuất PDF
         </button>
-        <button class="button secondary" @click="alert('Đã tải xuống file báo cáo định dạng JSON & CSV!')">
+        <button class="button secondary" @click="downloadAlertsCsv">
           <Download :size="16" /> Tải dữ liệu báo cáo (.CSV)
         </button>
       </div>
@@ -538,7 +624,7 @@ function printReport() {
         <section class="dossier-section">
           <h3 class="section-heading">I. TỔNG QUAN SỨC KHỎE PHÁP LÝ DANH MỤC HỢP ĐỒNG</h3>
           <p class="dossier-p">
-            Căn cứ kết quả đối chiếu dữ liệu tự động từ các mô-đun rà soát checklist tuân thủ (WF10) và hệ thống giám sát tiến độ thời hạn & nghĩa vụ (WF11), Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:
+            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ các mô-đun rà soát checklist tuân thủ (WF10) và hệ thống giám sát tiến độ thời hạn & nghĩa vụ (WF11), Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
           </p>
 
           <div class="dossier-summary-box">
@@ -607,7 +693,12 @@ function printReport() {
         <!-- Phần III: Kế hoạch hành động kiến nghị Ban Giám đốc -->
         <section class="dossier-section">
           <h3 class="section-heading">III. ĐỀ XUẤT KẾ HOẠCH HÀNH ĐỘNG TRONG 30 NGÀY TỚI</h3>
-          <ol class="action-plan-list">
+          <ol v-if="aiActionPlan.length" class="action-plan-list">
+            <li v-for="(plan, idx) in aiActionPlan" :key="idx">
+              <b>{{ plan.title }}:</b> {{ plan.detail }}
+            </li>
+          </ol>
+          <ol v-else class="action-plan-list">
             <li>
               <b>Đàm phán sửa đổi điều khoản phạt vi phạm (Hợp đồng Alpha):</b> Khẩn trương làm việc với Công ty CP Công nghệ Alpha để ký Phụ lục sửa đổi mức phạt hợp đồng từ 10% xuống 8% theo đúng Điều 301 Luật Thương mại 2005.
             </li>
