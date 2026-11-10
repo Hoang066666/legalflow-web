@@ -1,5 +1,5 @@
 {
-  "name": "WF08 - Tóm tắt & đối chiếu luật",
+  "name": "WF08 - Tóm tắt văn bản bằng GroqCloud",
   "nodes": [
     {
       "parameters": {
@@ -10,257 +10,507 @@
         "options": {}
       },
       "id": "wf08-node-01-webhook",
-      "name": "Bước 01a - Webhook Trigger (Không cần Auth Key)",
+      "name": "01 - Webhook (Yêu cầu tóm tắt)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 320]
-    },
-    {
-      "parameters": {},
-      "id": "wf08-node-01-manual",
-      "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [100, 160]
+      "position": [
+        100,
+        300
+      ],
+      "webhookId": "wf08-law-summary"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 02: Truy vấn CSDL toàn văn luật (Postgres Database Adapter)\nlet inputLaw = null;\n\ntry {\n  const rawBody = $input.first()?.json?.body;\n  if (rawBody && rawBody.code) {\n    inputLaw = rawBody;\n  }\n} catch (e) {}\n\nif (!inputLaw) {\n  // Dữ liệu mẫu tương đương câu lệnh: SELECT * FROM laws WHERE code = '13/2023/NĐ-CP'\n  inputLaw = {\n    id: 'law-1',\n    code: '13/2023/NĐ-CP',\n    title: 'Nghị định về Bảo vệ dữ liệu cá nhân',\n    field: 'Công nghệ & Dữ liệu',\n    issuer: 'Chính phủ',\n    effectiveDate: '2023-07-01',\n    content: 'NGHỊ ĐỊNH VỀ BẢO VỆ DỮ LIỆU CÁ NHÂN\\n\\nĐiều 1: Phạm vi điều chỉnh\\nNghị định này quy định về bảo vệ dữ liệu cá nhân và trách nhiệm của cơ quan, tổ chức, doanh nghiệp.\\n\\nĐiều 9: Quyền của chủ thể dữ liệu\\nChủ thể dữ liệu có quyền được biết, đồng ý, truy cập và yêu cầu xóa dữ liệu của mình.\\n\\nĐiều 13: Sự đồng ý của chủ thể dữ liệu\\nSự đồng ý chỉ có hiệu lực khi chủ thể dữ liệu tự nguyện và biết rõ loại dữ liệu, mục đích xử lý.\\n\\nĐiều 24: Đánh giá tác động xử lý dữ liệu cá nhân\\nBên Kiểm soát dữ liệu phải lập Hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA) và lưu giữ tại doanh nghiệp.'\n  };\n}\n\nreturn [{\n  json: {\n    ...inputLaw,\n    sqlExecuted: `SELECT * FROM laws WHERE code = '${inputLaw.code}'`\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json || {};\nconst body = input.body || input;\nconst lawId = typeof body.lawId === 'string' ? body.lawId.trim() : '';\nreturn [{ json: {\n  lawId,\n  inputValid: Boolean(lawId),\n  errorCode: lawId ? '' : 'LAW_ID_REQUIRED',\n  errorMessage: lawId ? '' : 'Thiếu lawId. Hãy mở một văn bản đã lưu rồi chạy WF08.',\n} }];"
       },
-      "id": "wf08-node-02",
-      "name": "Bước 02 - Đọc toàn văn luật (Postgres Adapter)",
+      "id": "wf08-node-02-validate",
+      "name": "02 - Kiểm tra yêu cầu và cấu hình Groq",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [360, 240]
+      "position": [
+        320,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 03: Bóc tách cấu trúc Chương / Điều / Khoản bằng Regex\nconst item = $input.first().json;\nconst fulltext = item.content || '';\n\nconst clauseRegex = /(Điều\\s+\\d+[.:][\\s\\S]*?)(?=(Điều\\s+\\d+[.:]|$))/g;\nconst matches = [...fulltext.matchAll(clauseRegex)];\n\nconst clauses = matches.map((m, idx) => {\n  const text = m[1].trim();\n  const titleMatch = text.match(/Điều\\s+\\d+[.:]\\s*([^\\n]+)/);\n  return {\n    index: idx + 1,\n    title: titleMatch ? titleMatch[0].trim() : `Điều ${idx + 1}`,\n    content: text\n  };\n});\n\nreturn [{\n  json: {\n    ...item,\n    totalClauses: clauses.length,\n    clauses: clauses\n  }\n}];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf08-input-valid",
+              "leftValue": "={{ $json.inputValid && Boolean($env.GROQ_API_KEY) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
       },
-      "id": "wf08-node-03",
-      "name": "Bước 03 - Code (Bóc tách điều khoản)",
-      "type": "n8n-nodes-base.code",
+      "id": "wf08-node-03-input-if",
+      "name": "03 - IF (Đầu vào và Groq hợp lệ)",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [580, 240]
+      "position": [
+        540,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 04: Tra cứu quy định pháp luật tiền nhiệm tương ứng\nconst item = $input.first().json;\n\nconst precedingLaw = {\n  code: 'Luật An toàn thông tin mạng 2015 / BLDS 2015',\n  title: 'Các quy định bảo vệ thông tin cá nhân phân tán trước đây',\n  status: 'Đã được bổ sung chi tiết bởi NĐ 13/2023'\n};\n\nreturn [{\n  json: {\n    ...item,\n    precedingLaw: precedingLaw\n  }\n}];"
+        "url": "={{ 'http://backend:3001/api/laws/' + encodeURIComponent($json.lawId) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
       },
-      "id": "wf08-node-04",
-      "name": "Bước 04 - Tra cứu luật tiền nhiệm (Search Engine)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [800, 240]
+      "id": "wf08-node-04-fetch-law",
+      "name": "04 - Lấy văn bản đã lưu từ backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        220
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 05: Ghép cặp điều khoản đối ứng giữa luật mới và quy định cũ\nconst item = $input.first().json;\n\nconst pairs = [\n  {\n    clause: 'Điều 9, 13',\n    newTitle: 'Sự đồng ý rõ ràng và quyền của chủ thể dữ liệu',\n    oldTitle: 'Chưa có quy định bắt buộc mẫu chấp thuận độc lập trong hợp đồng dịch vụ công nghệ',\n    impactDomain: 'Hợp đồng công nghệ, thu thập biểu mẫu người dùng'\n  },\n  {\n    clause: 'Điều 24',\n    newTitle: 'Bắt buộc lập hồ sơ đánh giá tác động DPIA',\n    oldTitle: 'Không có nghĩa vụ lập hồ sơ đánh giá tác động đối với doanh nghiệp thông thường',\n    impactDomain: 'Hợp đồng xử lý dữ liệu và dịch vụ đám mây'\n  }\n];\n\nreturn [{\n  json: {\n    ...item,\n    pairedClauses: pairs\n  }\n}];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf08-source-available",
+              "leftValue": "={{ ['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data?.contentStatus) && Boolean($json.data?.researchContent && $json.data.researchContent.trim().length >= 300) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
       },
-      "id": "wf08-node-05",
-      "name": "Bước 05 - Ghép cặp điều khoản đối ứng (Code)",
-      "type": "n8n-nodes-base.code",
+      "id": "wf08-node-05-content-if",
+      "name": "05 - IF (Đủ nội dung nguồn)",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1020, 240]
+      "position": [
+        980,
+        220
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 06: Tạo bản tóm tắt quản trị cho Ban Giám đốc (Executive Summary Engine)\nconst item = $input.first().json;\n\nconst summaryText = `Nghị định 13/2023/NĐ-CP đặt ra khuôn khổ pháp lý toàn diện, nghiêm ngặt về bảo vệ dữ liệu cá nhân tại Việt Nam. Văn bản bắt buộc doanh nghiệp phải có sự chấp thuận rõ ràng của chủ thể dữ liệu trước khi xử lý, đồng thời quy định nghĩa vụ lập hồ sơ đánh giá tác động DPIA. Tác động cốt lõi: Yêu cầu rà soát toàn bộ điều khoản bảo mật và xử lý dữ liệu trong các hợp đồng dịch vụ trực tuyến.`;\n\nreturn [{\n  json: {\n    ...item,\n    executiveSummary: summaryText\n  }\n}];"
+        "jsCode": "const law = $input.first()?.json?.data;\nif (!law?.id || !['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) || typeof law.researchContent !== 'string' || law.researchContent.trim().length < 300) {\n  throw new Error('Chưa có nội dung Tavily hợp lệ từ WF07. Hãy trích xuất và lưu nội dung bằng WF07 trước khi chạy WF08.');\n}\nconst text = law.researchContent.replace(/\\r\\n?/g, '\\n').replace(/[\\t ]+\\n/g, '\\n').trim();\nconst maxChars = 8000;\nconst chunks = [];\nlet offset = 0;\nwhile (offset < text.length) {\n  let end = Math.min(offset + maxChars, text.length);\n  if (end < text.length) {\n    const boundary = Math.max(text.lastIndexOf('\\n', end), text.lastIndexOf(' ', end));\n    if (boundary > offset + Math.floor(maxChars * 0.6)) end = boundary;\n  }\n  const contentChunk = text.slice(offset, end).trim();\n  if (contentChunk) chunks.push(contentChunk);\n  offset = end;\n  while (offset < text.length && /\\s/.test(text[offset])) offset++;\n}\nif (!chunks.length) throw new Error('Không có nội dung Tavily để phân tích.');\nreturn chunks.map((contentChunk, index) => ({ json: {\n  lawId: law.id,\n  lawCode: law.code,\n  lawTitle: law.title,\n  field: law.field || '',\n  sourceUrl: law.sourceUrl || '',\n  chunkIndex: index + 1,\n  chunkCount: chunks.length,\n  contentChunk,\n} }));"
       },
-      "id": "wf08-node-06",
-      "name": "Bước 06 - Sinh tóm tắt Executive Summary (AI Engine)",
+      "id": "wf08-node-06-chunk",
+      "name": "06 - Chuẩn hóa và chia văn bản",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1240, 240]
+      "position": [
+        1200,
+        120
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 07: Phân tích đối chiếu điểm mới từng điều khoản theo chuẩn Regulatory Diff\nconst item = $input.first().json;\n\nconst detailedChanges = [\n  {\n    clause: 'Điều 9, 13',\n    oldRule: 'Chưa có quy định bắt buộc về mẫu chấp thuận xử lý dữ liệu độc lập trong các hợp đồng dịch vụ công nghệ.',\n    change: 'Bắt buộc phải có sự đồng ý rõ ràng, tự nguyện của chủ thể dữ liệu trước khi thu thập, xử lý hoặc chia sẻ cho bên thứ ba.',\n    note: 'Cần cập nhật điều khoản bảo mật thông tin trong hợp đồng dịch vụ công nghệ.'\n  },\n  {\n    clause: 'Điều 24',\n    oldRule: 'Doanh nghiệp không có nghĩa vụ lập hồ sơ đánh giá tác động bảo vệ dữ liệu (DPIA).',\n    change: 'Lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA) và lưu giữ tại doanh nghiệp sẵn sàng phục vụ thanh kiểm tra.',\n    note: 'Bổ sung nghĩa vụ phối hợp lập hồ sơ giữa bên thuê và bên cung cấp dịch vụ.'\n  }\n];\n\nreturn [{\n  json: {\n    ...item,\n    rawKeyChanges: detailedChanges\n  }\n}];"
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.GROQ_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Bạn là trợ lý tóm tắt văn bản pháp luật Việt Nam. Chỉ dựa trên nội dung trong đoạn nguồn; không suy đoán, không tư vấn kết luận pháp lý, không tạo quy định cũ. Trả duy nhất JSON hợp lệ với dạng {\"summary\":\"...\",\"observations\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt đoạn bằng tiếng Việt. Mỗi citation phải là trích dẫn nguyên văn, liên tục từ đoạn nguồn; clause chỉ nêu số điều/khoản nếu nội dung thực sự có. Tối đa 5 observations trong một đoạn; nếu không có điểm đáng chú ý, trả mảng rỗng.' }, { role: 'user', content: 'Văn bản: ' + $json.lawCode + ' — ' + $json.lawTitle + '\\nĐoạn ' + $json.chunkIndex + '/' + $json.chunkCount + ':\\n' + $json.contentChunk }] } }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 6000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 120000
+        }
       },
-      "id": "wf08-node-07",
-      "name": "Bước 07 - Đối chiếu điểm mới (Regulatory Diff)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1460, 240]
+      "id": "wf08-node-07-groq-chunks",
+      "name": "07 - GroqCloud tóm tắt từng đoạn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 08: Định dạng mảng JSON keyChanges chuẩn hóa\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    lawId: item.id,\n    lawCode: item.code,\n    lawTitle: item.title,\n    field: item.field,\n    summary: item.executiveSummary,\n    keyChanges: item.rawKeyChanges,\n    regulatoryStandard: 'VIETNAMESE_LEGAL_COMPLIANCE_2026',\n    formattedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const law = $('04 - Lấy văn bản đã lưu từ backend').first().json.data;\nconst sourceChunks = $('06 - Chuẩn hóa và chia văn bản').all().map(item => item.json);\nconst responses = $input.all().map(item => item.json);\nconst failedResponse = responses.find(item => item.error);\nif (failedResponse) throw new Error(failedResponse.error.message || 'GroqCloud không xử lý được một đoạn văn bản; không lưu kết quả từng phần.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst parseModelJson = value => {\n  const text = String(value || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  try { return JSON.parse(text); } catch { throw new Error('GroqCloud trả nội dung không phải JSON hợp lệ.'); }\n};\nconst chunkSummaries = [];\nconst verifiedEvidence = [];\nfor (let i = 0; i < responses.length; i++) {\n  const answer = parseModelJson(responses[i].choices?.[0]?.message?.content);\n  if (typeof answer.summary === 'string' && answer.summary.trim()) chunkSummaries.push(answer.summary.trim());\n  const source = normalize(sourceChunks[i]?.contentChunk);\n  for (const point of Array.isArray(answer.observations) ? answer.observations.slice(0, 5) : []) {\n    const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n    if (!citation || citation.length < 10 || !source.includes(normalize(citation))) continue;\n    verifiedEvidence.push({\n      clause: String(point.clause || 'Chưa xác định điều khoản').trim().slice(0, 160),\n      change: String(point.change || '').trim().slice(0, 2000),\n      note: String(point.note || '').trim().slice(0, 2000),\n      citation,\n    });\n  }\n}\nif (!chunkSummaries.length) throw new Error('GroqCloud không tạo được tóm tắt từ các đoạn nguồn.');\nif (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) || typeof law.researchContent !== 'string') throw new Error('Nguồn Tavily của WF07 không còn hợp lệ.');\nreturn [{ json: {\n  lawId: law.id,\n  lawCode: law.code,\n  lawTitle: law.title,\n  field: law.field || '',\n  sourceUrl: law.sourceUrl || '',\n  fullText: law.researchContent,\n  chunkSummaries,\n  verifiedEvidence: verifiedEvidence.slice(0, 40),\n          model: 'GroqCloud',\n} }];"
       },
-      "id": "wf08-node-08",
-      "name": "Bước 08 - Code (Định dạng keyChanges)",
+      "id": "wf08-node-08-aggregate",
+      "name": "08 - Tổng hợp tóm tắt và dẫn chứng",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, 240]
+      "position": [
+        1640,
+        120
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 09: Chống ảo giác AI - Kiểm tra xác thực tính tồn tại của điều khoản\nconst item = $input.first().json;\nconst validated = (item.keyChanges || []).filter(kc => kc.clause && kc.change);\n\nreturn [{\n  json: {\n    ...item,\n    keyChanges: validated,\n    hallucinationVerified: true\n  }\n}];"
+        "amount": 6,
+        "unit": "seconds"
       },
-      "id": "wf08-node-09",
-      "name": "Bước 09 - Code (Chống ảo giác AI)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1900, 240]
+      "id": "wf08-node-08-wait-groq",
+      "name": "08b - Chờ giới hạn tốc độ Groq",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1740,
+        120
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 10: Cập nhật tóm tắt vào CSDL PostgreSQL (Postgres Update Adapter)\nconst item = $input.first().json;\n\n// Mô phỏng: UPDATE laws SET summary = $1, key_changes = $2, status = 'SUMMARIZED' WHERE id = $3;\nreturn [{\n  json: {\n    status: 'SUMMARIZED',\n    lawId: item.lawId,\n    lawCode: item.lawCode,\n    lawTitle: item.lawTitle,\n    summary: item.summary,\n    keyChanges: item.keyChanges,\n    sqlExecuted: `UPDATE laws SET summary = '${item.summary.slice(0, 50)}...', status = 'SUMMARIZED' WHERE id = '${item.lawId}'`,\n    updatedAt: new Date().toISOString()\n  }\n}];"
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.GROQ_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Tạo bản tóm tắt quản trị bằng tiếng Việt chỉ từ dữ liệu đã cung cấp. Trả duy nhất JSON hợp lệ: {\"summary\":\"...\",\"keyChanges\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt 2-4 câu. Tối đa 12 điểm đáng chú ý. Mỗi citation phải được sao chép nguyên văn từ một citation trong verifiedEvidence, tuyệt đối không viết lại citation. Không suy diễn quy định cũ, chế tài, ngày hiệu lực hoặc nghĩa vụ không có trong dữ liệu. Nếu không đủ căn cứ, bỏ qua nhận định.' }, { role: 'user', content: JSON.stringify({ lawCode: $json.lawCode, title: $json.lawTitle, field: $json.field, sourceUrl: $json.sourceUrl, chunkSummaries: $json.chunkSummaries, verifiedEvidence: $json.verifiedEvidence }) }] } }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 6000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 120000
+        }
       },
-      "id": "wf08-node-10",
-      "name": "Bước 10 - Cập nhật tóm tắt CSDL (Postgres Adapter)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [2120, 240]
+      "id": "wf08-node-09-groq-final",
+      "name": "09 - GroqCloud tạo tóm tắt cuối",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1860,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 11: Kích hoạt WF09 (Phân tích tác động hợp đồng)\nconst item = $input.first().json;\n\nconst dispatchPayload = {\n  event: 'LAW_SUMMARY_READY',\n  sourceWorkflow: 'WF08',\n  targetWorkflow: 'WF09',\n  lawId: item.lawId,\n  lawCode: item.lawCode,\n  lawTitle: item.lawTitle,\n  field: 'Công nghệ & Dữ liệu',\n  keyChanges: item.keyChanges,\n  webhookTarget: 'http://localhost:5678/webhook/wf09-impact-analysis',\n  dispatchedAt: new Date().toISOString()\n};\n\nreturn [{\n  json: {\n    ...item,\n    wf09TriggerPayload: dispatchPayload,\n    wf09Triggered: true\n  }\n}];"
+        "jsCode": "const response = $input.first()?.json || {};\nconst context = $('08 - Tổng hợp tóm tắt và dẫn chứng').first().json;\nconst raw = response.choices?.[0]?.message?.content;\nconst text = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\nlet result;\ntry { result = JSON.parse(text); } catch { throw new Error('GroqCloud trả kết quả cuối không phải JSON hợp lệ.'); }\nconst summary = typeof result.summary === 'string' ? result.summary.trim() : '';\nif (summary.length < 50 || summary.length > 12000) throw new Error('Tóm tắt GroqCloud thiếu nội dung hoặc vượt giới hạn cho phép.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst source = normalize(context.fullText);\nconst keyChanges = (Array.isArray(result.keyChanges) ? result.keyChanges : []).slice(0, 12).map((point, index) => {\n  const clause = typeof point.clause === 'string' ? point.clause.trim() : '';\n  const change = typeof point.change === 'string' ? point.change.trim() : '';\n  const note = typeof point.note === 'string' ? point.note.trim() : '';\n  const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n  if (!clause || !change || citation.length < 10 || !source.includes(normalize(citation))) {\n    throw new Error('Không xác minh được trích dẫn nguồn ở điểm đáng chú ý ' + (index + 1) + '. Kết quả không được lưu.');\n  }\n  return { clause: clause.slice(0, 160), change: change.slice(0, 2000), note: note.slice(0, 2000), citation: citation.slice(0, 1200) };\n});\nreturn [{ json: {\n  lawId: context.lawId,\n  lawCode: context.lawCode,\n  summary,\n  keyChanges,\n          model: String(response.model || 'GroqCloud').slice(0, 100),\n  citationCheck: 'VERBATIM_MATCH',\n} }];"
       },
-      "id": "wf08-node-11",
-      "name": "Bước 11 - Kích hoạt WF09 (Event Dispatcher)",
+      "id": "wf08-node-10-verify",
+      "name": "10 - Kiểm tra JSON và trích dẫn nguồn",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2340, 240]
+      "position": [
+        2080,
+        120
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 12: Audit Log & Tổng kết kết quả tóm tắt đối chiếu luật\nconst prev = $input.first()?.json || {};\n\nreturn [{\n  json: {\n    status: \"SUCCESS\",\n    message: \"Tóm tắt và đối chiếu văn bản pháp luật hoàn tất 12/12 bước\",\n    regulatoryCompliance: true,\n    lawId: prev.lawId || 'law-1',\n    lawCode: prev.lawCode || '13/2023/NĐ-CP',\n    summary: prev.summary || '',\n    nextWorkflow: \"WF09\",\n    completedAt: new Date().toISOString()\n  }\n}];"
+        "method": "PUT",
+        "url": "={{ 'http://backend:3001/api/laws/' + encodeURIComponent($json.lawId) + '/wf08-summary' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { summary: $json.summary, keyChanges: $json.keyChanges, model: $json.model } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
       },
-      "id": "wf08-node-12",
-      "name": "Bước 12 - Phản hồi & Hoàn tất",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [2560, 240]
+      "id": "wf08-node-11-save",
+      "name": "11 - Lưu kết quả và audit vào PostgreSQL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        120
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.error ? { status: 'ERROR', code: $json.error.code || 'WF08_PROCESSING_FAILED', message: $json.error.message || 'WF08 không thể hoàn tất. Kiểm tra execution trong n8n.' } : ($json.inputValid === false ? { status: 'ERROR', code: $json.errorCode, message: $json.errorMessage } : (!$env.GROQ_API_KEY ? { status: 'ERROR', code: 'GROQ_API_NOT_CONFIGURED', message: 'Chưa cấu hình GROQ_API_KEY cho n8n. Thêm khóa vào .env rồi khởi động lại n8n.' } : ($json.data?.content !== undefined && String($json.data.content || '').trim().length < 300 ? { status: 'ERROR', code: 'INSUFFICIENT_SOURCE_CONTENT', message: 'Văn bản chưa có đủ nội dung nguồn (tối thiểu 300 ký tự) để phân tích. WF08 không gọi AI và không lưu tóm tắt.' } : ($json.id ? { status: 'SUCCESS', lawId: $json.id, lawCode: $json.code, summary: $json.summary, summaryStatus: $json.summaryStatus, summaryUpdatedAt: $json.summaryUpdatedAt } : { status: 'ERROR', code: 'WF08_PROCESSING_FAILED', message: 'WF08 không thể hoàn tất. Kiểm tra execution trong n8n.' })))) }}",
+        "options": {
+          "responseCode": "={{ $json.inputValid === false ? 400 : (!$env.GROQ_API_KEY ? 503 : ($json.data?.content !== undefined && String($json.data.content || '').trim().length < 300 ? 422 : ($json.error ? 502 : 200))) }}"
+        }
+      },
+      "id": "wf08-node-12-respond",
+      "name": "12 - Trả kết quả WF08 về giao diện",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2540,
+        300
+      ]
     }
   ],
   "connections": {
-    "Bước 01a - Webhook Trigger (Không cần Auth Key)": {
+    "01 - Webhook (Yêu cầu tóm tắt)": {
       "main": [
         [
           {
-            "node": "Bước 02 - Đọc toàn văn luật (Postgres Adapter)",
+            "node": "02 - Kiểm tra yêu cầu và cấu hình Groq",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
+    "02 - Kiểm tra yêu cầu và cấu hình Groq": {
       "main": [
         [
           {
-            "node": "Bước 02 - Đọc toàn văn luật (Postgres Adapter)",
+            "node": "03 - IF (Đầu vào và Groq hợp lệ)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 02 - Đọc toàn văn luật (Postgres Adapter)": {
+    "03 - IF (Đầu vào và Groq hợp lệ)": {
       "main": [
         [
           {
-            "node": "Bước 03 - Code (Bóc tách điều khoản)",
+            "node": "04 - Lấy văn bản đã lưu từ backend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 03 - Code (Bóc tách điều khoản)": {
+    "04 - Lấy văn bản đã lưu từ backend": {
       "main": [
         [
           {
-            "node": "Bước 04 - Tra cứu luật tiền nhiệm (Search Engine)",
+            "node": "05 - IF (Đủ nội dung nguồn)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 04 - Tra cứu luật tiền nhiệm (Search Engine)": {
+    "05 - IF (Đủ nội dung nguồn)": {
       "main": [
         [
           {
-            "node": "Bước 05 - Ghép cặp điều khoản đối ứng (Code)",
+            "node": "06 - Chuẩn hóa và chia văn bản",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 05 - Ghép cặp điều khoản đối ứng (Code)": {
+    "06 - Chuẩn hóa và chia văn bản": {
       "main": [
         [
           {
-            "node": "Bước 06 - Sinh tóm tắt Executive Summary (AI Engine)",
+            "node": "07 - GroqCloud tóm tắt từng đoạn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 06 - Sinh tóm tắt Executive Summary (AI Engine)": {
+    "07 - GroqCloud tóm tắt từng đoạn": {
       "main": [
         [
           {
-            "node": "Bước 07 - Đối chiếu điểm mới (Regulatory Diff)",
+            "node": "08 - Tổng hợp tóm tắt và dẫn chứng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 07 - Đối chiếu điểm mới (Regulatory Diff)": {
+    "08 - Tổng hợp tóm tắt và dẫn chứng": {
       "main": [
         [
           {
-            "node": "Bước 08 - Code (Định dạng keyChanges)",
+            "node": "08b - Chờ giới hạn tốc độ Groq",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 08 - Code (Định dạng keyChanges)": {
+    "08b - Chờ giới hạn tốc độ Groq": {
       "main": [
         [
           {
-            "node": "Bước 09 - Code (Chống ảo giác AI)",
+            "node": "09 - GroqCloud tạo tóm tắt cuối",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 09 - Code (Chống ảo giác AI)": {
+    "09 - GroqCloud tạo tóm tắt cuối": {
       "main": [
         [
           {
-            "node": "Bước 10 - Cập nhật tóm tắt CSDL (Postgres Adapter)",
+            "node": "10 - Kiểm tra JSON và trích dẫn nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 10 - Cập nhật tóm tắt CSDL (Postgres Adapter)": {
+    "10 - Kiểm tra JSON và trích dẫn nguồn": {
       "main": [
         [
           {
-            "node": "Bước 11 - Kích hoạt WF09 (Event Dispatcher)",
+            "node": "11 - Lưu kết quả và audit vào PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 11 - Kích hoạt WF09 (Event Dispatcher)": {
+    "11 - Lưu kết quả và audit vào PostgreSQL": {
       "main": [
         [
           {
-            "node": "Bước 12 - Phản hồi & Hoàn tất",
+            "node": "12 - Trả kết quả WF08 về giao diện",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12 - Trả kết quả WF08 về giao diện",
             "type": "main",
             "index": 0
           }
@@ -268,9 +518,9 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1"
   },
-  "id": "WF08_LAW_SUMMARY"
+  "id": "z9iZqG30FyMvkBEG"
 }
