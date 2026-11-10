@@ -1,0 +1,893 @@
+{
+  "name": "WF04 - Soạn bản nháp hợp đồng",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nreturn [{\n  json: {\n    ...d,\n    ok: false,\n    statusCode: 503,\n    error: {\n      code: 'DRAFT_CREATION_NOT_CONFIGURED',\n      message: 'Chưa tích hợp dịch vụ tạo DOCX/PDF '\n        + 'và lưu bản nháp vào PostgreSQL.',\n      documentGeneration: {performed:false},\n      persistence: {performed:false}\n    }\n  }\n}];"
+      },
+      "id": "2fa0e49f-41b3-474d-b688-327ee9358cff",
+      "name": "14 - Kiểm tra điều kiện tạo bản nháp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3824,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2fe54bfd-bd33-4cc2-84f1-8c08ef4ebc40",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b91d8ac-9d28-4e45-bb4f-9e8dbfd61a80",
+      "name": "17 - IF Payload hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "65982bfb-0693-41e0-9821-7b88781db99a",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "80a12048-aa61-45d3-ab86-081af562a56f",
+      "name": "18 - IF Đủ trường bắt buộc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dab4d331-d246-4270-81fb-c114bd84cb8a",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3c591f38-469a-4242-81c6-65df27d4363f",
+      "name": "19 - IF Ngày hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1712,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fa3b3bd0-f883-4bff-ac48-0a024f5e255d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7feba2be-27fc-4091-9384-d686f08bbd3f",
+      "name": "20 - IF Quy tắc nghiệp vụ hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2208,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "68905038-b9d1-4a9f-98ee-ce9bb3531d1d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3f6440e-3e03-4c67-84ae-3c668a863f50",
+      "name": "21 - IF Loại hợp đồng được hỗ trợ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2704,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d64f6cf5-f906-46d5-bea4-9a3ea2f83eb3",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b650d051-f021-4614-837f-e7392199da13",
+      "name": "22 - IF Nguồn mẫu hợp đồng hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2832,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "07d57ec8-6496-410e-ae0f-84cd212c548d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e31d3a21-76b5-446c-8417-a037d3637b03",
+      "name": "23 - IF Mẫu đã được phê duyệt",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "94a09ad6-46f3-496a-8f3e-b2a92848113c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7b675717-ea63-4770-ba7d-77a9855518bb",
+      "name": "24 - IF Placeholder đầy đủ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wf04-contract-draft-v2",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9e15376d-434e-4c42-842c-1851d1f9a7d9",
+      "name": "01 - Webhook nhận yêu cầu1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        736,
+        -96
+      ],
+      "webhookId": "029dd75d-1689-49a7-ac37-ad150dd7b521"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst payload = raw.body ?? raw;\nreturn [{json:{ok:true, statusCode:200, payload}}];"
+      },
+      "id": "f1e31c2d-ce6e-4015-9dbd-ca5614f5f447",
+      "name": "02 - Trích xuất payload1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nif(!d.ok) return [{json:d}];\nconst p=d.payload;\nif(!p || typeof p!=='object' || Array.isArray(p)) return [{json:{ok:false,statusCode:400,error:{code:'INVALID_PAYLOAD',message:'Payload phải là một JSON object.'}}}];\nreturn [{json:{...d,payload:p}}];"
+      },
+      "id": "04b3d91d-d1c8-4a8f-911a-3f8dbf85bba2",
+      "name": "03 - Kiểm tra cấu trúc dữ liệu1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nif(!d.ok) return [{json:d}];\nconst p=d.payload;\nconst required=['contractType','partyA','partyB','startDate'];\nconst missing=required.filter(k=>p[k]===undefined||p[k]===null||String(p[k]).trim()==='');\nconst badParties=['partyA','partyB'].filter(k=>!p[k]||typeof p[k]!=='object'||!String(p[k].name??'').trim());\nif(missing.length||badParties.length) return [{json:{...d,ok:false,statusCode:422,error:{code:'REQUIRED_FIELDS_MISSING',message:'Thiếu trường bắt buộc hoặc tên bên A/B.',missingFields:[...new Set([...missing,...badParties])]}}}];\nreturn [{json:d}];"
+      },
+      "id": "2403536a-3561-4283-bb21-ab0573eb6a7d",
+      "name": "04 - Kiểm tra trường bắt buộc1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst p = d.payload;\nconst rawValue = p.contractValue;\n\nconst contractValue =\n  rawValue === undefined ||\n  rawValue === null ||\n  String(rawValue).trim() === ''\n    ? null\n    : Number(rawValue);\n\nconst contract = {\n  contractType: String(p.contractType).trim().toUpperCase(),\n  partyA: {\n    name: String(p.partyA.name).trim(),\n    representative: String(p.partyA.representative ?? '').trim(),\n    address: String(p.partyA.address ?? '').trim()\n  },\n  partyB: {\n    name: String(p.partyB.name).trim(),\n    representative: String(p.partyB.representative ?? '').trim(),\n    address: String(p.partyB.address ?? '').trim()\n  },\n  startDate: String(p.startDate).trim(),\n  endDate: String(p.endDate ?? '').trim(),\n  contractValue,\n  currency: String(p.currency ?? 'VND').trim().toUpperCase(),\n  createdBy: String(p.createdBy ?? '').trim(),\n  supplementalTerms: Array.isArray(p.supplementalTerms)\n    ? p.supplementalTerms\n    : []\n};\n\nreturn [{json:{...d,contract}}];"
+      },
+      "id": "dd16667a-b81e-4c24-9657-a4023125eac8",
+      "name": "05 - Chuẩn hóa dữ liệu đầu vào1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nif(!d.ok) return [{json:d}];\nconst validDate=s=>/^\\d{4}-\\d{2}-\\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;\nif(!validDate(d.contract.startDate)||(d.contract.endDate&&!validDate(d.contract.endDate))) return [{json:{...d,ok:false,statusCode:422,error:{code:'INVALID_DATE_FORMAT',message:'Ngày phải đúng định dạng YYYY-MM-DD và tồn tại.'}}}];\nreturn [{json:d}];"
+      },
+      "id": "50057e84-23ac-465f-a6ec-2f4798cbe0db",
+      "name": "06 - Kiểm tra định dạng ngày1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nif(!d.ok) return [{json:d}];\nconst c=d.contract;\nif(c.contractValue!==null&&(!Number.isFinite(c.contractValue)||c.contractValue<0)) return [{json:{...d,ok:false,statusCode:422,error:{code:'INVALID_CONTRACT_VALUE',message:'Giá trị hợp đồng phải là số không âm.'}}}];\nif(c.endDate&&c.endDate<c.startDate) return [{json:{...d,ok:false,statusCode:422,error:{code:'INVALID_CONTRACT_TERM',message:'Ngày kết thúc không được trước ngày bắt đầu.'}}}];\nif(c.partyA.name.toLowerCase()===c.partyB.name.toLowerCase()) return [{json:{...d,ok:false,statusCode:422,error:{code:'DUPLICATE_PARTIES',message:'Bên A và bên B không được trùng tên.'}}}];\nreturn [{json:d}];"
+      },
+      "id": "f5d4e47d-5ad5-46a1-b924-c9b65fe6aeb0",
+      "name": "07 - Kiểm tra quy tắc nghiệp vụ1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst allowed = ['SERVICE','SALE','NDA'];\n\nif (!allowed.includes(d.contract.contractType)) {\n  return [{\n    json: {\n      ...d,\n      ok: false,\n      statusCode: 422,\n      error: {\n        code: 'UNSUPPORTED_CONTRACT_TYPE',\n        message: 'Loại hợp đồng chưa được hỗ trợ.',\n        supportedTypes: allowed\n      }\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...d,\n    contractCategory: d.contract.contractType\n  }\n}];"
+      },
+      "id": "19ef0b43-76f0-4a67-8d4f-0e18609ad58b",
+      "name": "08 - Phân loại loại hợp đồng1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst template = d.template;\n\nif (!template || typeof template !== 'object') {\n  return [{\n    json: {\n      ...d,\n      ok: false,\n      statusCode: 404,\n      error: {\n        code: 'TEMPLATE_NOT_FOUND',\n        message: 'Không tìm thấy mẫu hợp đồng.'\n      }\n    }\n  }];\n}\n\nif (\n  !template.id ||\n  !template.version ||\n  template.status !== 'APPROVED' ||\n  !Array.isArray(template.placeholders)\n) {\n  return [{\n    json: {\n      ...d,\n      ok: false,\n      statusCode: 409,\n      error: {\n        code: 'TEMPLATE_NOT_APPROVED_OR_INVALID',\n        message: 'Mẫu chưa được phê duyệt hoặc thiếu thông tin hợp lệ.'\n      }\n    }\n  }];\n}\n\nreturn [{json:d}];"
+      },
+      "id": "fb074445-d3b2-43c7-8348-9ac6f808207e",
+      "name": "10 - Kiểm tra trạng thái và phiên bản mẫu1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3376,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst c = d.contract;\n\nconst values = {\n  PARTY_A_NAME: c.partyA.name,\n  PARTY_B_NAME: c.partyB.name,\n  START_DATE: c.startDate,\n  END_DATE: c.endDate,\n  CONTRACT_VALUE: c.contractValue === null\n    ? ''\n    : String(c.contractValue),\n  CURRENCY: c.currency,\n  PARTY_A_REPRESENTATIVE: c.partyA.representative,\n  PARTY_B_REPRESENTATIVE: c.partyB.representative,\n  PARTY_A_ADDRESS: c.partyA.address,\n  PARTY_B_ADDRESS: c.partyB.address\n};\n\nreturn [{json:{...d,placeholderValues:values}}];"
+      },
+      "id": "759a7650-2c5e-4606-a5ee-055c55f3515f",
+      "name": "11 - Ánh xạ dữ liệu vào placeholder1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3792,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst placeholders = d.template?.placeholders;\n\nif (!Array.isArray(placeholders)) {\n  return [{\n    json: {\n      ...d,\n      ok: false,\n      statusCode: 409,\n      error: {\n        code: 'INVALID_TEMPLATE_PLACEHOLDERS',\n        message: 'Danh sách placeholder không hợp lệ.'\n      }\n    }\n  }];\n}\n\nconst missing = placeholders.filter(key => {\n  const value = d.placeholderValues?.[key];\n  return value === undefined ||\n    value === null ||\n    String(value).trim() === '';\n});\n\nif (missing.length) {\n  return [{\n    json: {\n      ...d,\n      ok: false,\n      statusCode: 422,\n      error: {\n        code: 'UNRESOLVED_PLACEHOLDERS',\n        message: 'Một số placeholder chưa có dữ liệu.',\n        missing\n      }\n    }\n  }];\n}\n\nreturn [{json:d}];"
+      },
+      "id": "de943208-69b1-4994-8304-791f969f3d58",
+      "name": "12 - Kiểm tra placeholder chưa ánh xạ1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (!d.ok) return [{json:d}];\n\nconst c = d.contract;\nconst v = d.placeholderValues;\n\nconst preview = [\n  'BẢN XEM TRƯỚC - THÔNG TIN HỢP ĐỒNG',\n  '',\n  'LOẠI HỢP ĐỒNG: ' + c.contractType,\n  'BÊN A: ' + v.PARTY_A_NAME,\n  'BÊN B: ' + v.PARTY_B_NAME,\n  'NGÀY BẮT ĐẦU: ' + v.START_DATE,\n  c.endDate ? 'NGÀY KẾT THÚC: ' + c.endDate : '',\n  c.contractValue !== null\n    ? 'GIÁ TRỊ: ' + c.contractValue + ' ' + c.currency\n    : '',\n  '',\n  'LƯU Ý: Đây chỉ là nội dung xem trước từ dữ liệu đầu vào.',\n  'Không phải hợp đồng pháp lý hoàn chỉnh.'\n].filter(Boolean).join('\\n');\n\nreturn [{json:{...d,preview}}];"
+      },
+      "id": "adbfa1b5-5d98-44c6-92b6-54cb2b6b2899",
+      "name": "13 - Tạo nội dung xem trước1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3424,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputData = $input.first()?.json || {};\n\n// Nếu có lỗi từ các nhánh IF/Validate\nif (inputData.ok === false) {\n  return [{\n    json: {\n      success: false,\n      statusCode: inputData.statusCode || 400,\n      error: inputData.error\n    }\n  }];\n}\n\n// Khi tạo và lưu bản nháp thành công từ Postgres\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      draftId: inputData.id,\n      templateId: inputData.template_id,\n      contractType: inputData.contract_type,\n      status: inputData.status,\n      contractValue: inputData.contract_value,\n      currency: inputData.currency,\n      partyA: inputData.party_a,\n      partyB: inputData.party_b,\n      createdAt: inputData.created_at\n    }\n  }\n}];"
+      },
+      "id": "0aee1cb8-be63-4b10-8665-96f2542bac66",
+      "name": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3408,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode || 200 }}"
+        }
+      },
+      "id": "ab9b4edd-9f0f-404c-998a-6ef188d67977",
+      "name": "16 - Respond to Webhook1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4176,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  id, \n  contract_type AS \"contractType\", \n  version, \n  status, \n  placeholders \nFROM contract_templates \nWHERE contract_type = '{{ $json.contract.contractType }}' \n  AND status = 'APPROVED' \nORDER BY created_at DESC \nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1648,
+        80
+      ],
+      "id": "ce298814-f0d8-4b2f-b573-6614820b0239",
+      "name": "09 - Tra cứu mẫu hợp đồng từ PostgreSQL",
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const template = $input.first()?.json;\n// Trỏ đúng tên node có số 1 ở đuôi\nconst prevData = $('08 - Phân loại loại hợp đồng1').first().json;\n\nif (!template || !template.id) {\n  return [{\n    json: {\n      ...prevData,\n      ok: false,\n      statusCode: 404,\n      error: {\n        code: 'TEMPLATE_NOT_FOUND',\n        message: 'Không tìm thấy mẫu hợp đồng phù hợp trong cơ sở dữ liệu.'\n      }\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...prevData,\n    ok: true,\n    template: {\n      id: template.id,\n      version: template.version,\n      status: template.status,\n      placeholders: typeof template.placeholders === 'string' \n        ? JSON.parse(template.placeholders) \n        : template.placeholders\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        80
+      ],
+      "id": "466298cf-8168-49c7-97da-29925a368f9b",
+      "name": "09.1 - Ghép dữ liệu mẫu vào luồng"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO contract_drafts (\n  id,\n  template_id,\n  contract_type,\n  party_a,\n  party_b,\n  start_date,\n  end_date,\n  contract_value,\n  currency,\n  preview_content,\n  status,\n  created_by\n) VALUES (\n  'DRAFT-' || UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 8)),\n  '{{ $json.template.id }}',\n  '{{ $json.contract.contractType }}',\n  '{{ JSON.stringify($json.contract.partyA) }}'::jsonb,\n  '{{ JSON.stringify($json.contract.partyB) }}'::jsonb,\n  '{{ $json.contract.startDate }}'::date,\n  '{{ $json.contract.endDate }}'::date,\n  {{ $json.contract.contractValue }},\n  '{{ $json.contract.currency }}',\n  '{{ $json.previewContent ? $json.previewContent.replace(/'/g, \"''\") : \"\" }}',\n  'DRAFT',\n  '{{ $json.contract.createdBy || \"system\" }}'\n)\nRETURNING *;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        3648,
+        -112
+      ],
+      "id": "0fb09e84-1ecd-48f1-aad8-23cdd60a87f2",
+      "name": "14 - Lưu bản nháp vào PostgreSQL",
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "14 - Kiểm tra điều kiện tạo bản nháp": {
+      "main": [
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "17 - IF Payload hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "04 - Kiểm tra trường bắt buộc1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "18 - IF Đủ trường bắt buộc": {
+      "main": [
+        [
+          {
+            "node": "05 - Chuẩn hóa dữ liệu đầu vào1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "19 - IF Ngày hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "07 - Kiểm tra quy tắc nghiệp vụ1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "20 - IF Quy tắc nghiệp vụ hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "08 - Phân loại loại hợp đồng1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "21 - IF Loại hợp đồng được hỗ trợ": {
+      "main": [
+        [
+          {
+            "node": "09 - Tra cứu mẫu hợp đồng từ PostgreSQL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "22 - IF Nguồn mẫu hợp đồng hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "22 - IF Nguồn mẫu hợp đồng hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "10 - Kiểm tra trạng thái và phiên bản mẫu1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23 - IF Mẫu đã được phê duyệt": {
+      "main": [
+        [
+          {
+            "node": "11 - Ánh xạ dữ liệu vào placeholder1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24 - IF Placeholder đầy đủ": {
+      "main": [
+        [
+          {
+            "node": "13 - Tạo nội dung xem trước1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01 - Webhook nhận yêu cầu1": {
+      "main": [
+        [
+          {
+            "node": "02 - Trích xuất payload1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 - Trích xuất payload1": {
+      "main": [
+        [
+          {
+            "node": "03 - Kiểm tra cấu trúc dữ liệu1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 - Kiểm tra cấu trúc dữ liệu1": {
+      "main": [
+        [
+          {
+            "node": "17 - IF Payload hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 - Kiểm tra trường bắt buộc1": {
+      "main": [
+        [
+          {
+            "node": "18 - IF Đủ trường bắt buộc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 - Chuẩn hóa dữ liệu đầu vào1": {
+      "main": [
+        [
+          {
+            "node": "06 - Kiểm tra định dạng ngày1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 - Kiểm tra định dạng ngày1": {
+      "main": [
+        [
+          {
+            "node": "19 - IF Ngày hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 - Kiểm tra quy tắc nghiệp vụ1": {
+      "main": [
+        [
+          {
+            "node": "20 - IF Quy tắc nghiệp vụ hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 - Phân loại loại hợp đồng1": {
+      "main": [
+        [
+          {
+            "node": "21 - IF Loại hợp đồng được hỗ trợ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 - Kiểm tra trạng thái và phiên bản mẫu1": {
+      "main": [
+        [
+          {
+            "node": "23 - IF Mẫu đã được phê duyệt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 - Ánh xạ dữ liệu vào placeholder1": {
+      "main": [
+        [
+          {
+            "node": "12 - Kiểm tra placeholder chưa ánh xạ1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 - Kiểm tra placeholder chưa ánh xạ1": {
+      "main": [
+        [
+          {
+            "node": "24 - IF Placeholder đầy đủ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 - Tạo nội dung xem trước1": {
+      "main": [
+        [
+          {
+            "node": "14 - Lưu bản nháp vào PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 - Chuẩn bị phản hồi thành công/lỗi1": {
+      "main": [
+        [
+          {
+            "node": "16 - Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 - Tra cứu mẫu hợp đồng từ PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "09.1 - Ghép dữ liệu mẫu vào luồng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09.1 - Ghép dữ liệu mẫu vào luồng": {
+      "main": [
+        [
+          {
+            "node": "22 - IF Nguồn mẫu hợp đồng hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 - Lưu bản nháp vào PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "14 - Kiểm tra điều kiện tạo bản nháp",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "15 - Chuẩn bị phản hồi thành công/lỗi1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "d783716f-5ff2-4812-9cb7-e568c88a45c6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "88fd80a304802177c373ac89a6dfc71c4a367d99c2d506de2fcc39cb98257662"
+  },
+  "nodeGroups": [],
+  "id": "PVKOvAV4R9Xj6yLe",
+  "tags": []
+}
