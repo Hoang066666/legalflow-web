@@ -10,7 +10,7 @@ export const workflows = [
  ['Trích xuất điều khoản','Chia nội dung theo cấu trúc và giữ vị trí dẫn chứng.',1],
  ['Rà soát rủi ro hợp đồng','Phân tích nội dung và kiểm chứng dẫn chứng AI.',1],
  ['Soạn bản nháp hợp đồng','Tạo bản nháp từ thông tin và yêu cầu người dùng.',2],
- ['Tóm tắt, phân loại & gắn nhãn','Giúp đọc nhanh và tổ chức hợp đồng.',2],
+ ['Tóm tắt, phân loại 'Tóm tắt, phân loại & gắn nhãn','Giúp đọc nhanh và tổ chức hợp đồng.',2 gắn nhãn','Tóm tắt nội dung, phân loại loại hình và tự động gắn nhãn rủi ro bằng AI.',2],
  ['So sánh phiên bản','Theo dõi những điểm thay đổi giữa hai phiên bản.',2],
  ['Thu thập thông tin pháp luật','Tiếp nhận thông tin từ nguồn được cấu hình.',3],
  ['Tóm tắt & đối chiếu luật','Hỗ trợ xem xét nội dung và thay đổi pháp luật.',3],
