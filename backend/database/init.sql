@@ -41,10 +41,23 @@ CREATE TABLE IF NOT EXISTS laws (
     effective_date DATE,
     field VARCHAR(100),                      -- 'Công nghệ & Dữ liệu', 'Bất động sản & Đất đai', 'Lao động & Tiền lương'
     source VARCHAR(255),                     -- Nguồn thu thập từ WF07
+    source_url TEXT,
     status VARCHAR(50) DEFAULT 'Đang có hiệu lực',
     summary TEXT,                            -- Tóm tắt Executive Summary từ WF08
     key_changes JSONB DEFAULT '[]'::jsonb,   -- Mảng các điểm mới & đối chiếu quy định cũ
+    summary_status VARCHAR(30) NOT NULL DEFAULT 'NOT_SUMMARIZED',
+    summary_updated_at TIMESTAMP WITH TIME ZONE,
+    research_summary TEXT,                   -- Tóm tắt tra cứu từ Tavily (WF07)
+    research_content TEXT,                   -- Nội dung trích xuất từ các nguồn Tavily
+    research_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+    content_status VARCHAR(30) NOT NULL DEFAULT 'PREVIEW_ONLY',
     content TEXT,                            -- Toàn văn văn bản sạch
+    impact_level VARCHAR(20) DEFAULT 'unassessed',
+    action_required TEXT,
+    affected_contract_types JSONB DEFAULT '[]'::jsonb,
+    affected_demo_contract_ids JSONB DEFAULT '[]'::jsonb,
+    impact_assessment TEXT,
+    api_payload JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -153,43 +166,6 @@ VALUES
 ('demo-2', 'Điều 1', 'Đối tượng hợp đồng', 'Bên B bàn giao máy chủ và thiết bị phần cứng theo danh mục phê duyệt.'),
 ('demo-3', 'Điều 1', 'Phạm vi bảo mật', 'Thông tin kỹ thuật, bí mật kinh doanh và danh sách khách hàng của các bên.')
 ON CONFLICT DO NOTHING;
-
--- Seed văn bản luật
-INSERT INTO laws (id, code, title, issuer, issue_date, effective_date, field, source, summary, key_changes, content)
-VALUES
-('law-1', '13/2023/NĐ-CP', 'Nghị định về Bảo vệ dữ liệu cá nhân', 'Chính phủ', '2023-04-17', '2023-07-01',
- 'Công nghệ & Dữ liệu', 'Cổng TTĐT Chính phủ (Thu thập tự động - WF07)',
- 'Quy định chi tiết quyền và nghĩa vụ của chủ thể dữ liệu, bên kiểm soát và bên xử lý dữ liệu cá nhân trong các giao dịch thương mại và dịch vụ.',
- '[{"clause":"Điều 9, 13","oldRule":"Chưa có quy định bắt buộc về mẫu chấp thuận xử lý dữ liệu độc lập.","change":"Bắt buộc phải có sự đồng ý rõ ràng, tự nguyện của chủ thể dữ liệu trước khi thu thập, xử lý hoặc chia sẻ với bên thứ ba.","note":"Cần cập nhật điều khoản bảo mật thông tin trong hợp đồng dịch vụ công nghệ."},{"clause":"Điều 24","oldRule":"Doanh nghiệp không có nghĩa vụ lập hồ sơ DPIA.","change":"Lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA) và lưu giữ tại doanh nghiệp.","note":"Bổ sung nghĩa vụ phối hợp lập hồ sơ giữa bên thuê và bên cung cấp dịch vụ."}]'::jsonb,
- 'TOÀN VĂN NGHỊ ĐỊNH 13/2023/NĐ-CP VỀ BẢO VỆ DỮ LIỆU CÁ NHÂN...'),
-
-('law-2', '31/2024/QH15', 'Luật Đất đai năm 2024', 'Quốc hội', '2024-01-18', '2024-08-01',
- 'Bất động sản & Đất đai', 'Thư viện Pháp luật (Thu thập - WF07)',
- 'Thay thế Luật Đất đai 2013, bỏ khung giá đất, ban hành bảng giá đất hàng năm sát giá thị trường.',
- '[{"clause":"Điều 159","oldRule":"Áp dụng khung giá đất cố định định kỳ 5 năm một lần.","change":"Bỏ khung giá đất định kỳ 5 năm, ban hành bảng giá đất hàng năm sát giá thị trường.","note":"Ảnh hưởng đến định giá tiền thuê đất và chi phí bồi thường trong hợp đồng dài hạn."}]'::jsonb,
- 'TOÀN VĂN LUẬT ĐẤT ĐAI SỐ 31/2024/QH15...'),
-
-('law-3', '45/2019/QH14', 'Bộ luật Lao động năm 2019', 'Quốc hội', '2019-11-20', '2021-01-01',
- 'Lao động & Tiền lương', 'Cơ sở dữ liệu Quốc gia (Thu thập - WF07)',
- 'Quy định tiêu chuẩn lao động, quyền và nghĩa vụ các bên, công nhận tính pháp lý của hợp đồng lao động điện tử.',
- '[{"clause":"Điều 14","oldRule":"Chưa có khung pháp lý công nhận hợp đồng lao động điện tử.","change":"Công nhận tính pháp lý của hợp đồng lao động ký kết bằng phương tiện điện tử.","note":"Áp dụng chữ ký điện tử hợp pháp để tối ưu quy trình ký kết."}]'::jsonb,
- 'TOÀN VĂN BỘ LUẬT LAO ĐỘNG SỐ 45/2019/QH14...')
-ON CONFLICT (code) DO UPDATE
-SET summary = EXCLUDED.summary, key_changes = EXCLUDED.key_changes;
-
--- Seed kết quả phân tích tác động ban đầu (WF09)
-INSERT INTO contract_law_impacts (law_id, contract_id, risk_level, matched_clause, impact_assessment, action_required, addendum_sample)
-VALUES
-('law-1', 'demo-1', 'HIGH', 'Điều 1: Phạm vi công việc',
- 'Hợp đồng có xử lý biểu mẫu người dùng nhưng thiếu điều khoản bảo vệ dữ liệu cá nhân theo Nghị định 13.',
- 'Ký phụ lục hợp đồng bổ sung cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.',
- 'Điều bổ sung: Các bên cam kết tuân thủ nghiêm ngặt quy định về bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.'),
-
-('law-1', 'demo-3', 'HIGH', 'Điều 1: Phạm vi thông tin bảo mật',
- 'Thỏa thuận bảo mật chỉ quy định bí mật kinh doanh, chưa quy định cơ chế bảo vệ dữ liệu cá nhân nhạy cảm.',
- 'Rà soát danh mục thông tin bảo mật để bổ sung mục dữ liệu cá nhân.',
- 'Điều bổ sung: Dữ liệu cá nhân của các bên được quản lý theo cấp độ bảo vệ bí mật kinh doanh cao nhất.')
-ON CONFLICT (law_id, contract_id) DO NOTHING;
 
 -- Seed kết quả kiểm tra tuân thủ checklist (WF10)
 INSERT INTO contract_compliance_checks (contract_id, criteria_id, category, title, status, evidence, law_reference, notes)

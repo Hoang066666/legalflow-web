@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import {
   BookOpen,
   Search,
@@ -22,7 +22,6 @@ import {
   Download,
   Trash2,
 } from "lucide-vue-next";
-import { demoLaws } from "../data/laws.js";
 
 const props = defineProps({
   contracts: {
@@ -33,40 +32,194 @@ const props = defineProps({
 
 const emit = defineEmits(["open-contract"]);
 
-const lawsStorageKey = "legalflow-team-laws-api-v2";
+const editingLawId = ref(null);
 
-function initialLaws() {
-  try {
-    const saved = localStorage.getItem(lawsStorageKey);
-    if (!saved) return structuredClone(demoLaws);
-    const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) && parsed.length
-      ? parsed
-      : structuredClone(demoLaws);
-  } catch {
-    return structuredClone(demoLaws);
-  }
+function defaultManualForm() {
+  return {
+    code: "",
+    title: "",
+    issuer: "Chính phủ",
+    issueDate: "",
+    effectiveDate: "",
+    field: "",
+    sourceUrl: "",
+    status: "Chưa xác định",
+    summary: "",
+    researchSummary: "",
+    researchContent: "",
+    researchSources: [],
+    contentStatus: "PREVIEW_ONLY",
+    impactLevel: "unassessed",
+    actionRequired: "",
+    content: "",
+  };
 }
 
-const laws = ref(initialLaws());
+function normalizeLawRecord(record) {
+  return {
+    id: record.id || `law-${crypto.randomUUID()}`,
+    code: record.code || "",
+    title: record.title || "",
+    issuer: record.issuer || "",
+    issueDate: record.issueDate || "",
+    effectiveDate: record.effectiveDate || "",
+    field: record.field || "",
+    source: record.source || "",
+    sourceUrl: record.sourceUrl || "",
+    status: record.status || "Chưa xác định",
+    summary: record.summary || "",
+    researchSummary: record.researchSummary || "",
+    researchContent: record.researchContent || "",
+    researchSources: Array.isArray(record.researchSources) ? record.researchSources : [],
+    contentStatus: record.contentStatus || "PREVIEW_ONLY",
+    summaryStatus: record.summaryStatus || "NOT_SUMMARIZED",
+    summaryUpdatedAt: record.summaryUpdatedAt || null,
+    keyChanges: Array.isArray(record.keyChanges) ? record.keyChanges : [],
+    impactLevel: record.impactLevel || "unassessed",
+    affectedContractTypes: Array.isArray(record.affectedContractTypes)
+      ? record.affectedContractTypes
+      : [],
+    affectedDemoContractIds: Array.isArray(record.affectedDemoContractIds)
+      ? record.affectedDemoContractIds
+      : [],
+    impactAssessment: record.impactAssessment || "",
+    actionRequired: record.actionRequired || "",
+    content: record.content || record.fullText || record.text || "",
+    apiPayload: record.apiPayload || null,
+    ingestedAt: record.ingestedAt || new Date().toISOString(),
+  };
+}
+
+const laws = ref([]);
+const isLoadingLaws = ref(true);
+const lawsError = ref("");
 const query = ref("");
 const impactFilter = ref("all");
 const fieldFilter = ref("all");
 const selectedLaw = ref(null);
-const activeDetailTab = ref("summary"); // 'summary' | 'diff' | 'impact'
+const activeDetailTab = ref("research");
 const toastMessage = ref("");
 const isCopied = ref(false);
 const isScanning = ref(false);
 const scanResults = ref(null);
 const showAddModal = ref(false);
-const addMode = ref("api"); // 'api' | 'manual'
-
-// === WF07: Tìm kiếm văn bản pháp luật trực tiếp từ API dulieuphapluat.vn ===
 const apiSearchQuery = ref("hợp đồng lao động");
 const apiSearchResults = ref([]);
 const apiSelectedIndex = ref(-1);
 const isApiSearching = ref(false);
+const isApiIngesting = ref(false);
 const apiError = ref("");
+const isWf08Running = ref(false);
+const wf08Error = ref("");
+const isWf07ResearchRunning = ref(false);
+const wf07ResearchError = ref("");
+
+async function loadLaws() {
+  isLoadingLaws.value = true;
+  lawsError.value = "";
+  try {
+    const response = await fetch("/api/laws", {
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(payload?.message || `HTTP ${response.status}`);
+    }
+    if (!Array.isArray(payload)) throw new Error("Backend trả dữ liệu không hợp lệ.");
+    laws.value = payload.map((law) => normalizeLawRecord(law));
+  } catch (error) {
+    lawsError.value = `Không tải được dữ liệu từ database: ${error.message}`;
+  } finally {
+    isLoadingLaws.value = false;
+  }
+}
+
+onMounted(loadLaws);
+
+async function runWf08Summary(law) {
+  if (isWf08Running.value) return;
+  isWf08Running.value = true;
+  wf08Error.value = "";
+
+  try {
+    const response = await fetch("/n8n-webhook/wf08-law-summary", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lawId: law.id }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.status !== "SUCCESS") {
+      throw new Error(payload?.message || `WF08 trả HTTP ${response.status}`);
+    }
+
+    await loadLaws();
+    const refreshedLaw = laws.value.find((item) => item.id === law.id);
+    if (!refreshedLaw || refreshedLaw.summaryStatus !== "SUMMARIZED") {
+      throw new Error("WF08 đã trả thành công nhưng không tải lại được kết quả đã lưu từ PostgreSQL.");
+    }
+    selectedLaw.value = refreshedLaw;
+    activeDetailTab.value = "summary";
+    showToast(`WF08 đã tạo tóm tắt có dẫn chứng cho ${law.code}.`);
+  } catch (error) {
+    wf08Error.value = error.message;
+  } finally {
+    isWf08Running.value = false;
+  }
+}
+
+async function refreshWf07Research(law) {
+  if (isWf07ResearchRunning.value) return;
+  isWf07ResearchRunning.value = true;
+  wf07ResearchError.value = "";
+
+  try {
+    const researchResponse = await fetch("/api/legal-research", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ code: law.code, title: law.title, issuer: law.issuer, sourceUrl: law.sourceUrl }),
+    });
+    const researchPayload = await researchResponse.json().catch(() => null);
+    if (!researchResponse.ok || !researchPayload?.success || !researchPayload?.data?.researchContent) {
+      throw new Error(researchPayload?.message || `Tavily trả HTTP ${researchResponse.status}`);
+    }
+
+    const research = researchPayload.data;
+    const saveResponse = await fetch(`/api/laws/${encodeURIComponent(law.id)}`, {
+      method: "PUT",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ...law,
+        researchSummary: "",
+        researchContent: research.researchContent,
+        researchSources: research.sources,
+        contentStatus: research.contentStatus,
+        content: research.researchContent,
+      }),
+    });
+    const savePayload = await saveResponse.json().catch(() => null);
+    if (!saveResponse.ok) {
+      throw new Error(savePayload?.message || `Không lưu được kết quả Tavily (HTTP ${saveResponse.status})`);
+    }
+
+    await loadLaws();
+    selectedLaw.value = laws.value.find((item) => item.id === law.id) || normalizeLawRecord(savePayload);
+    activeDetailTab.value = "research";
+    showToast(`Đã lưu ${research.wordCount} từ Tavily vào nội dung nguồn cho ${law.code}.`);
+  } catch (error) {
+    wf07ResearchError.value = error.message;
+  } finally {
+    isWf07ResearchRunning.value = false;
+  }
+}
 
 async function searchLegalApi() {
   if (!apiSearchQuery.value.trim()) {
@@ -80,132 +233,181 @@ async function searchLegalApi() {
 
   try {
     const q = encodeURIComponent(apiSearchQuery.value.trim());
-    const resp = await fetch(
-      `/api-legal/v1/legal-documents?q=${q}&per_page=5`,
-      {
-        headers: {
-          Authorization: "Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83",
-          Accept: "application/json",
-        },
-      },
-    );
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json = await resp.json();
-    if (json.success && Array.isArray(json.data)) {
-      apiSearchResults.value = json.data.map((doc) => ({
-        apiId: doc.id,
+    const response = await fetch(`/api/legal-documents?q=${q}&per_page=3`);
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.message || `HTTP ${response.status}`);
+    }
+    const docs = Array.isArray(payload.data) ? payload.data : [];
+    if (docs.length) {
+      apiSearchResults.value = docs.map((doc) => ({
+        apiId: doc.apiId || doc.id,
         code: doc.code || "",
-        title: doc.name || "",
-        issuer: doc.agency?.name || "Không rõ",
-        field: doc.field?.name || "Chưa phân loại",
-        status: doc.status?.name || "Chưa xác định",
-        type: doc.type?.name || "",
-        issueDate: doc.issued_date || "",
-        effectiveDate: doc.effective_date || "",
-        expiredDate: doc.expired_date || null,
-        sourceUrl: doc.source_url || "",
+        title: doc.title || doc.name || "",
+        isStored: Boolean(doc.isStored),
+        issuer: doc.issuer || "",
+        field: doc.field || "",
+        status: doc.status || "",
+        type: typeof doc.type === "string" ? doc.type : doc.type?.name || "",
+        issueDate: doc.issueDate || doc.issued_date || "",
+        effectiveDate: doc.effectiveDate || doc.effective_date || "",
+        expiredDate: doc.expiredDate || doc.expired_date || null,
+        sourceUrl: doc.sourceUrl || doc.source_url || "",
+        summary: doc.summary || "",
+        content: doc.content || "",
       }));
-      if (!apiSearchResults.value.length) {
-        apiError.value = `Không tìm thấy văn bản nào cho "${apiSearchQuery.value}"`;
-      }
     } else {
-      apiError.value = "API trả về dữ liệu không hợp lệ.";
+      apiError.value = "Không tìm thấy văn bản nào với từ khóa này.";
     }
   } catch (err) {
-    apiError.value = `Lỗi kết nối API: ${err.message}. Hãy chắc chắn dev server đang chạy (npm run dev).`;
+    apiError.value = `Không tìm kiếm được văn bản: ${err.message}`;
   } finally {
     isApiSearching.value = false;
   }
 }
 
-function handleApiIngest() {
+async function handleApiIngest() {
   if (apiSelectedIndex.value < 0 || !apiSearchResults.value[apiSelectedIndex.value]) {
     showToast("Vui lòng chọn một văn bản từ kết quả tìm kiếm!");
     return;
   }
-  const selected = apiSearchResults.value[apiSelectedIndex.value];
 
-  // Kiểm tra trùng
-  if (laws.value.some((l) => l.code === selected.code)) {
+  const selected = apiSearchResults.value[apiSelectedIndex.value];
+  if (selected.isStored || laws.value.some((l) => l.code === selected.code)) {
     showToast(`Văn bản ${selected.code} đã tồn tại trong kho!`);
     return;
   }
 
-  // Phân loại lĩnh vực theo chuẩn LegalFlow
-  let legalField = selected.field;
-  const textLower = (selected.title + " " + selected.field).toLowerCase();
-  if (textLower.includes("lao động") || textLower.includes("tiền lương")) {
-    legalField = "Lao động & Tiền lương";
-  } else if (textLower.includes("đất đai") || textLower.includes("bất động sản")) {
-    legalField = "Bất động sản & Đất đai";
-  } else if (textLower.includes("dữ liệu") || textLower.includes("điện tử") || textLower.includes("công nghệ")) {
-    legalField = "Công nghệ & Dữ liệu";
-  } else if (textLower.includes("thương mại") || textLower.includes("đầu tư") || textLower.includes("xây dựng")) {
-    legalField = "Biểu mẫu hợp đồng & Thương mại";
-  }
-
-  // Đánh giá tác động sơ bộ tự động
-  let impactLevel = "medium";
-  if (textLower.includes("bộ luật") || textLower.includes("luật")) impactLevel = "high";
-  if (textLower.includes("văn bản hợp nhất") || selected.expiredDate) impactLevel = "low";
-
-  const newDoc = {
-    id: selected.apiId || `law-api-${Date.now()}`,
-    code: selected.code,
-    title: selected.title,
-    issuer: selected.issuer,
-    issueDate: selected.issueDate,
-    effectiveDate: selected.effectiveDate,
-    field: legalField,
-    source: "api.dulieuphapluat.vn (Thu thập tự động - WF07)",
-    sourceUrl: selected.sourceUrl,
-    status: selected.status,
-    summary: `${selected.type} số ${selected.code} do ${selected.issuer} ban hành ngày ${selected.issueDate}. Cần phân tích chi tiết bởi WF08.`,
-    keyChanges: [
-      {
-        clause: "Chưa phân tích",
-        oldRule: "Cần WF08 thực hiện đối chiếu với quy định tiền nhiệm.",
-        change: `Văn bản mới thu thập từ API. Loại: ${selected.type}. Trạng thái: ${selected.status}.`,
-        note: "Chờ WF08 tóm tắt và đối chiếu điểm mới tự động.",
+  isApiIngesting.value = true;
+  apiError.value = "";
+  try {
+    const response = await fetch("/n8n-webhook/wf07-legal-collection", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
       },
-    ],
-    impactLevel: impactLevel,
-    affectedContractTypes: ["Dịch vụ", "Thương mại"],
-    affectedDemoContractIds: [],
-    impactAssessment: `Đánh giá sơ bộ tự động: Văn bản thuộc lĩnh vực ${legalField}. Cần WF09 phân tích chi tiết tác động vào kho hợp đồng.`,
-    actionRequired: "Chờ WF08 tóm tắt → WF09 phân tích tác động rủi ro hợp đồng.",
-    ingestedAt: new Date().toISOString(),
-  };
+      body: JSON.stringify({ apiDocId: selected.apiId }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(payload?.message || `WF07 n8n trả HTTP ${response.status}`);
+    }
 
-  const updated = [newDoc, ...laws.value];
-  if (saveToLocalStorage(updated)) {
+    const result = Array.isArray(payload)
+      ? payload[0]?.json || payload[0]
+      : payload?.data || payload;
+    if (result?.status === "ALREADY_STORED") {
+      await loadLaws();
+      showToast(`Văn bản ${result.lawCode || selected.code} đã có trong kho.`);
+      return;
+    }
+    if (result?.status !== "SUCCESS" || !result?.lawId) {
+      throw new Error(result?.message || "WF07 không trả về kết quả lưu hợp lệ.");
+    }
+
+    await loadLaws();
+    const saved = laws.value.find((law) => law.id === result.lawId);
     showAddModal.value = false;
-    showToast(`WF07: Thu thập thành công "${selected.code} — ${selected.title}" từ API!`);
+    showToast(`WF07 n8n: Đã lưu "${selected.code} — ${selected.title}" vào PostgreSQL.`);
     apiSearchResults.value = [];
     apiSelectedIndex.value = -1;
+    if (saved) {
+      selectedLaw.value = saved;
+      activeDetailTab.value = "research";
+    }
+  } catch (error) {
+    apiError.value = error.message;
+  } finally {
+    isApiIngesting.value = false;
   }
 }
 
-const manualForm = ref({
-  code: "",
-  title: "",
-  issuer: "Chính phủ",
-  effectiveDate: "2026-12-01",
-  field: "Công nghệ & Dữ liệu",
-  summary: "",
-  impactLevel: "medium",
-  actionRequired: "",
-});
+const manualForm = ref(defaultManualForm());
 
-function saveToLocalStorage(data) {
-  try {
-    localStorage.setItem(lawsStorageKey, JSON.stringify(data));
-    laws.value = data;
-    return true;
-  } catch (err) {
-    showToast("Không thể lưu dữ liệu vào trình duyệt!");
-    return false;
+function resetManualForm() {
+  manualForm.value = defaultManualForm();
+  editingLawId.value = null;
+}
+
+function openEditLaw(law) {
+  editingLawId.value = law.id;
+  manualForm.value = {
+    code: law.code || "",
+    title: law.title || "",
+    issuer: law.issuer || "",
+    issueDate: law.issueDate || "",
+    effectiveDate: law.effectiveDate || "",
+    field: law.field || "",
+    sourceUrl: law.sourceUrl || "",
+    status: law.status || "Chưa xác định",
+    summary: law.summary || "",
+    researchSummary: law.researchSummary || "",
+    researchContent: law.researchContent || "",
+    researchSources: Array.isArray(law.researchSources) ? law.researchSources : [],
+    contentStatus: law.contentStatus || "PREVIEW_ONLY",
+    impactLevel: law.impactLevel || "unassessed",
+    actionRequired: law.actionRequired || "",
+    content: law.content || "",
+  };
+  showAddModal.value = true;
+}
+
+async function saveLawRecord(law) {
+  const isEditing = Boolean(editingLawId.value);
+  const response = await fetch(
+    isEditing ? `/api/laws/${encodeURIComponent(editingLawId.value)}` : "/api/laws",
+    {
+      method: isEditing ? "PUT" : "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(normalizeLawRecord(law)),
+    },
+  );
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || `HTTP ${response.status}`);
   }
+  const saved = normalizeLawRecord(payload);
+  const index = laws.value.findIndex((item) => item.id === saved.id);
+  if (index >= 0) laws.value.splice(index, 1, saved);
+  else laws.value.unshift(saved);
+  await loadLaws();
+  return saved;
+}
+
+async function deleteLaw(lawId) {
+  const target = laws.value.find((law) => law.id === lawId);
+  if (!target) return;
+
+  if (!confirm(`Xóa văn bản "${target.code} - ${target.title}" khỏi kho WF07?`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/laws/${encodeURIComponent(lawId)}`, { method: "DELETE" });
+    if (!response.ok) {
+      const payload = await response.json();
+      throw new Error(payload.message || `HTTP ${response.status}`);
+    }
+    if (selectedLaw.value?.id === lawId) selectedLaw.value = null;
+    await loadLaws();
+    showToast(`Đã xóa văn bản ${target.code} khỏi database.`);
+  } catch (error) {
+    showToast(`Không thể xóa văn bản: ${error.message}`);
+  }
+}
+
+function getSafeLawContent(law) {
+  return law?.apiPayload?.content_preview ||
+    law?.apiPayload?.content ||
+    "API không cung cấp nội dung preview cho văn bản này.";
+}
+
+function getResearchWordCount(law) {
+  return String(law?.researchContent || "").trim().split(/\s+/).filter(Boolean).length;
 }
 
 function showToast(msg) {
@@ -269,65 +471,48 @@ function handleOpenContract(contract) {
   emit("open-contract", contract);
 }
 
-// WF07: Nạp thủ công
-function handleManualAdd() {
+// WF07: Nạp thủ công hoặc cập nhật metadata.
+async function handleManualAdd() {
   if (!manualForm.value.code || !manualForm.value.title) {
     showToast("Vui lòng điền đủ số hiệu và tên văn bản!");
     return;
   }
 
-  const newDoc = {
-    id: `law-manual-${Date.now()}`,
+  const existingLaw = laws.value.find((law) => law.id === editingLawId.value);
+  const normalized = normalizeLawRecord({
+    ...existingLaw,
+    id: editingLawId.value || undefined,
     code: manualForm.value.code.trim(),
     title: manualForm.value.title.trim(),
-    issuer: manualForm.value.issuer,
-    issueDate: new Date().toISOString().slice(0, 10),
+    issuer: manualForm.value.issuer || "Chính phủ",
+    issueDate: manualForm.value.issueDate || "",
     effectiveDate: manualForm.value.effectiveDate,
     field: manualForm.value.field,
-    source: "Chuyên viên nạp thủ công (WF07)",
-    status: "Đang có hiệu lực",
-    summary:
-      manualForm.value.summary ||
-      "Văn bản pháp luật mới tiếp nhận cần hoàn thiện đối chiếu.",
-    keyChanges: [
-      {
-        clause: "Điều khoản chung",
-        oldRule: "Quy định tiền nhiệm liên quan.",
-        change:
-          "Cần rà soát các điều khoản hợp đồng tương ứng theo tiêu chuẩn mới.",
-        note:
-          manualForm.value.actionRequired || "Rà soát hợp đồng thuộc phạm vi.",
-      },
-    ],
+    sourceUrl: manualForm.value.sourceUrl,
+    status: manualForm.value.status,
+    summary: manualForm.value.summary,
     impactLevel: manualForm.value.impactLevel,
-    affectedContractTypes: ["Dịch vụ", "Thương mại"],
-    affectedDemoContractIds: ["demo-1"],
-    impactAssessment: `Đánh giá sơ bộ: Cần rà soát các hợp đồng theo lĩnh vực ${manualForm.value.field}.`,
-    actionRequired:
-      manualForm.value.actionRequired ||
-      "Rà soát và ký phụ lục sửa đổi nếu phát hiện xung đột.",
-  };
+    actionRequired: manualForm.value.actionRequired,
+    content: manualForm.value.content,
+  });
 
-  const updated = [newDoc, ...laws.value];
-  if (saveToLocalStorage(updated)) {
+  try {
+    const saved = await saveLawRecord(normalized);
     showAddModal.value = false;
-    showToast(`Đã thêm văn bản ${newDoc.code} thành công!`);
-    manualForm.value = {
-      code: "",
-      title: "",
-      issuer: "Chính phủ",
-      effectiveDate: "2026-12-01",
-      field: "Công nghệ & Dữ liệu",
-      summary: "",
-      impactLevel: "medium",
-      actionRequired: "",
-    };
+    const message = editingLawId.value
+      ? `Đã cập nhật văn bản ${saved.code}!`
+      : `Đã thêm văn bản ${saved.code} vào database!`;
+    showToast(message);
+    resetManualForm();
+  } catch (error) {
+    showToast(`Không lưu được văn bản: ${error.message}`);
   }
 }
 
+
 // WF08: Sao chép tóm tắt cho Ban Giám đốc
 function copyExecutiveSummary(law) {
-  const text = `[BÁO CÁO PHÁP CHẾ CHO BAN GIÁM ĐỐC / ĐIỀU HÀNH]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(law.impactLevel).label}\n\nTÓM TẮT TRỌNG TÂM (WF08):\n${law.summary}\n\nĐIỂM MỚI QUAN TRỌNG:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG (WF09):\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
+  const text = `[BÁO CÁO PHÁP CHẾ CHO BAN GIÁM ĐỐC / ĐIỀU HÀNH]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(law.impactLevel).label}\n\nTÓM TẮT TRỌNG TÂM (WF08):\n${law.summary}\n\nĐIỂM ĐÁNG CHÚ Ý & CĂN CỨ NGUỒN:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})${k.citation ? `\\n   Căn cứ: “${k.citation}”` : ""}`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG (WF09):\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
 
   navigator.clipboard.writeText(text).then(() => {
     isCopied.value = true;
@@ -381,13 +566,6 @@ function dispatchAlertToWF12(law) {
   );
 }
 
-// Khôi phục dữ liệu gốc từ API
-function resetLawsDemo() {
-  if (confirm("Khôi phục danh mục văn bản pháp luật về bộ dữ liệu gốc từ API?")) {
-    saveToLocalStorage(structuredClone(demoLaws));
-    showToast("Đã khôi phục dữ liệu pháp luật từ API.");
-  }
-}
 </script>
 
 <template>
@@ -399,13 +577,11 @@ function resetLawsDemo() {
         <div class="scope-info">
           <div class="scope-title-line">
             <h3>Sang · Theo dõi pháp luật & Phân tích tác động</h3>
-            <span class="badge success">Đang hoạt động · 12 Bước n8n</span>
+            <span class="badge success">API pháp luật · Tavily · PostgreSQL</span>
           </div>
           <p class="muted">
-            Quy trình khép kín: <b>WF07 (Thu thập & Chuẩn hóa)</b> ➔
-            <b>WF08 (Tóm tắt & Đối chiếu điều khoản)</b> ➔
-            <b>WF09 (Phân tích rủi ro hợp đồng)</b>. Tương thích liên kết sang
-            WF12.
+            WF07 lấy metadata từ API dulieuphapluat.vn, dùng Tavily tra cứu nguồn chính thức
+            và lưu tóm tắt kèm nguồn vào PostgreSQL. WF08/WF09 là các bước riêng.
           </p>
         </div>
       </div>
@@ -414,7 +590,16 @@ function resetLawsDemo() {
           <RefreshCw :size="15" :class="{ 'spin-icon': isScanning }" />
           {{ isScanning ? "Đang quét..." : "Quét tác động hợp đồng (WF09)" }}
         </button>
-        <button class="button primary" @click="showAddModal = true">
+        <button
+          class="button primary"
+          @click="
+            editingLawId = null;
+            apiError = '';
+            apiSearchResults = [];
+            apiSelectedIndex = -1;
+            showAddModal = true;
+          "
+        >
           <PlusCircle :size="16" />
           Thu thập văn bản mới (WF07)
         </button>
@@ -497,7 +682,7 @@ function resetLawsDemo() {
       <article>
         <div>
           <span>NGUỒN THU THẬP ĐANG THEO DÕI</span>
-          <strong>3 cổng chính thống</strong>
+          <strong>dulieuphapluat.vn</strong>
         </div>
         <Building :size="20" />
       </article>
@@ -515,13 +700,20 @@ function resetLawsDemo() {
         <div style="display: flex; gap: 8px; align-items: center">
           <span class="badge neutral">{{ filteredLaws.length }} văn bản</span>
           <button
-            class="text-button"
-            @click="resetLawsDemo"
-            title="Khôi phục dữ liệu ban đầu"
+            class="button secondary"
+            :disabled="isLoadingLaws"
+            @click="loadLaws"
+            title="Tải lại danh sách từ PostgreSQL"
           >
-            Khôi phục demo
+            <RefreshCw :size="14" :class="{ 'spin-icon': isLoadingLaws }" />
+            Tải lại
           </button>
         </div>
+      </div>
+
+      <div v-if="lawsError" class="api-error" role="alert">
+        {{ lawsError }}
+        <button class="text-button" @click="loadLaws">Thử lại</button>
       </div>
 
       <!-- Thanh công cụ tìm kiếm và lọc -->
@@ -605,23 +797,42 @@ function resetLawsDemo() {
                 >
               </td>
               <td>
-                <button
-                  class="button secondary"
-                  style="min-height: 32px; padding: 4px 10px; font-size: 10px"
-                  @click="
-                    selectedLaw = law;
-                    activeDetailTab = 'summary';
-                  "
-                >
-                  Xem chi tiết <ArrowUpRight :size="14" />
-                </button>
+                <div class="row-actions" style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
+                  <button
+                    class="button secondary"
+                    style="min-height: 32px; padding: 4px 10px; font-size: 10px"
+                    @click="
+                      selectedLaw = law;
+                      activeDetailTab = 'research';
+                    "
+                  >
+                    Xem chi tiết <ArrowUpRight :size="14" />
+                  </button>
+                  <button
+                    class="button secondary"
+                    style="min-height: 32px; padding: 4px 8px; font-size: 10px"
+                    @click="openEditLaw(law)"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    class="button secondary"
+                    style="min-height: 32px; padding: 4px 8px; font-size: 10px; color: #b42318"
+                    @click="deleteLaw(law.id)"
+                  >
+                    <Trash2 :size="12" /> Xóa
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
 
-        <p v-if="!filteredLaws.length" class="empty">
-          Không tìm thấy văn bản pháp luật phù hợp.
+        <p v-if="isLoadingLaws" class="empty" role="status">
+          Đang tải danh sách văn bản từ PostgreSQL…
+        </p>
+        <p v-else-if="!lawsError && !filteredLaws.length" class="empty">
+          {{ query ? "Không tìm thấy văn bản phù hợp." : "Chưa có văn bản nào. Hãy tìm kiếm và thu thập từ API." }}
         </p>
       </div>
     </section>
@@ -670,6 +881,12 @@ function resetLawsDemo() {
         <!-- Tab điều hướng trong Modal -->
         <div class="tabs modal-tabs">
           <button
+            :class="{ selected: activeDetailTab === 'research' }"
+            @click="activeDetailTab = 'research'"
+          >
+            Tra cứu & tóm tắt (WF07)
+          </button>
+          <button
             :class="{ selected: activeDetailTab === 'summary' }"
             @click="activeDetailTab = 'summary'"
           >
@@ -679,7 +896,7 @@ function resetLawsDemo() {
             :class="{ selected: activeDetailTab === 'diff' }"
             @click="activeDetailTab = 'diff'"
           >
-            Bảng đối chiếu điều khoản (Diff View)
+            Điểm đáng chú ý & căn cứ (WF08)
           </button>
           <button
             :class="{ selected: activeDetailTab === 'impact' }"
@@ -689,13 +906,92 @@ function resetLawsDemo() {
           </button>
         </div>
 
+        <div v-if="activeDetailTab === 'research'" class="legal-section">
+          <section class="wf07-research-panel">
+            <div class="section-title">
+              <Search :size="16" />
+              <b>WF07 · Nội dung trang do Tavily trích xuất</b>
+            </div>
+            <span class="badge" :class="selectedLaw.researchContent ? 'success' : 'neutral'">
+              {{
+                selectedLaw.researchContent
+                  ? `${getResearchWordCount(selectedLaw).toLocaleString("vi-VN")} từ · giới hạn 5.000 từ`
+                  : "Chưa có nội dung Tavily"
+              }}
+            </span>
+            <button
+              class="button secondary research-refresh-button"
+              :disabled="isWf07ResearchRunning"
+              @click="refreshWf07Research(selectedLaw)"
+            >
+              <RefreshCw :size="14" :class="{ 'spin-icon': isWf07ResearchRunning }" />
+              {{ isWf07ResearchRunning ? "Đang trích xuất nội dung…" : "Lấy nội dung trang bằng Tavily" }}
+            </button>
+            <p v-if="wf07ResearchError" class="wf07-error" role="alert">{{ wf07ResearchError }}</p>
+            <p class="research-disclaimer">
+              WF07 lưu nội dung trích xuất vào database; WF08 có thể dùng nội dung này để tóm tắt sau.
+            </p>
+            <ul v-if="selectedLaw.researchSources.length" class="research-source-list">
+              <li v-for="source in selectedLaw.researchSources" :key="source.url">
+                <a :href="source.url" target="_blank" rel="noopener noreferrer">
+                  {{ source.title || source.url }}
+                  <ExternalLink :size="12" />
+                </a>
+                <small v-if="source.extractionMethod">
+                  · {{ source.sourceType === "API_PROVIDER_PAGE" ? "trang từ API pháp luật" : "cổng pháp luật chính thức" }}
+                  · {{
+                    source.extractionMethod === "EXTRACTED"
+                      ? "đã trích xuất"
+                      : source.extractionMethod === "SEARCH_RAW_CONTENT"
+                        ? "nội dung dự phòng từ Tavily Search"
+                        : "đoạn từ tìm kiếm"
+                  }}
+                </small>
+              </li>
+            </ul>
+            <details v-if="selectedLaw.researchContent" class="research-excerpts">
+              <summary>Xem nội dung Tavily đã lưu (tối đa 5.000 từ)</summary>
+              <pre>{{ selectedLaw.researchContent }}</pre>
+            </details>
+          </section>
+
+          <div class="detail-content-box" style="background: #fff; border: 1px solid #e8edf6; border-radius: 8px; padding: 12px;">
+            <div class="section-title" style="margin-bottom: 8px; color: #233956; font-size: 11px;">
+              <FileText :size="15" />
+              <b>Preview ban đầu từ API dulieuphapluat.vn</b>
+            </div>
+            <pre style="margin: 0; white-space: pre-wrap; font-size: 10.8px; line-height: 1.7; color: #33455e; font-family: inherit;">{{ selectedLaw.apiPayload?.content_preview || getSafeLawContent(selectedLaw) }}</pre>
+          </div>
+        </div>
+
         <!-- TAB 1: Tóm tắt quản trị (WF08) -->
         <div v-if="activeDetailTab === 'summary'" class="legal-section">
           <div class="section-title">
             <FileText :size="17" />
             <b>WF08 · Bản tóm tắt cho Ban Giám đốc & Pháp chế</b>
           </div>
-          <p class="summary-text">{{ selectedLaw.summary }}</p>
+          <div class="summary-actions" style="justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <span class="badge" :class="selectedLaw.summaryStatus === 'SUMMARIZED' ? 'success' : 'neutral'">
+              {{
+                selectedLaw.summaryStatus === "SUMMARIZED"
+                  ? `Đã phân tích${selectedLaw.summaryUpdatedAt ? ` · ${new Date(selectedLaw.summaryUpdatedAt).toLocaleString("vi-VN")}` : ""}`
+                  : "Chưa có tóm tắt WF08"
+              }}
+            </span>
+            <button
+              class="button primary"
+              :disabled="isWf08Running"
+              @click="runWf08Summary(selectedLaw)"
+            >
+              <RefreshCw :size="14" :class="{ 'spin-icon': isWf08Running }" />
+              {{ isWf08Running ? "Đang phân tích bằng GroqCloud…" : "Tạo / cập nhật tóm tắt (WF08)" }}
+            </button>
+          </div>
+          <p v-if="wf08Error" class="wf08-error" role="alert">{{ wf08Error }}</p>
+          <p v-if="selectedLaw.summary" class="summary-text">{{ selectedLaw.summary }}</p>
+          <p v-else class="muted" style="margin: 10px 0; font-size: 12px;">
+            Chưa có bản tóm tắt. Chạy WF08 để phân tích nội dung văn bản đã lưu bằng GroqCloud.
+          </p>
 
           <div class="summary-actions">
             <button
@@ -710,8 +1006,28 @@ function resetLawsDemo() {
             </button>
           </div>
 
+          <div class="detail-content-box" style="margin-top: 14px; background: #fff; border: 1px solid #e8edf6; border-radius: 8px; padding: 12px;">
+            <div class="section-title" style="margin-bottom: 8px; color: #233956; font-size: 11px;">
+              <FileText :size="15" />
+              <b>Nội dung Tavily WF07 đã lưu · nguồn WF08 sử dụng để tóm tắt</b>
+            </div>
+            <pre v-if="['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(selectedLaw.contentStatus) && selectedLaw.researchContent" style="margin: 0; white-space: pre-wrap; font-size: 10.8px; line-height: 1.7; color: #33455e; font-family: inherit;">{{ selectedLaw.researchContent }}</pre>
+            <div v-else class="muted" style="font-size: 12px;">
+              Chưa có nội dung Tavily hợp lệ. Hãy lấy nội dung trong tab WF07 trước khi tạo tóm tắt.
+              <button class="button secondary" style="margin-left: 8px;" @click="activeDetailTab = 'research'">Mở WF07</button>
+            </div>
+          </div>
+
+          <div v-if="selectedLaw.apiPayload" style="margin-top: 16px; background: #f7f9ff; border: 1px solid #dfe8fb; border-radius: 8px; padding: 10px 12px;">
+            <div class="section-title" style="margin-bottom: 8px; color: #2d5c9a; font-size: 11px;">
+              <Info :size="15" />
+              <b>Payload API gốc</b>
+            </div>
+            <pre style="margin: 0; white-space: pre-wrap; font-size: 9.5px; line-height: 1.6; color: #40516d; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto;">{{ JSON.stringify(selectedLaw.apiPayload, null, 2) }}</pre>
+          </div>
+
           <h4 style="margin: 16px 0 8px; font-size: 12px; color: #2c4364">
-            Điểm mới trọng tâm:
+            Điểm đáng chú ý có dẫn chứng:
           </h4>
           <div class="change-list">
             <div
@@ -723,20 +1039,20 @@ function resetLawsDemo() {
               <div class="change-body">
                 <b>{{ change.change }}</b>
                 <p>Khuyến nghị: {{ change.note }}</p>
+                <p v-if="change.citation" class="change-citation">Căn cứ: “{{ change.citation }}”</p>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 2: Bảng đối chiếu điều khoản Side-by-side (WF08) -->
+        <!-- TAB 2: Điểm đáng chú ý có dẫn chứng (WF08) -->
         <div v-else-if="activeDetailTab === 'diff'" class="legal-section">
           <div class="section-title">
             <RefreshCw :size="17" />
-            <b>WF08 · Đối chiếu quy định cũ vs Quy định mới</b>
+            <b>WF08 · Điểm đáng chú ý và căn cứ nguồn</b>
           </div>
           <p class="muted" style="font-size: 11px; margin-bottom: 12px">
-            So sánh trực quan các thay đổi về trần phạt vi phạm, nghĩa vụ pháp
-            lý và yêu cầu tuân thủ.
+            Các nhận định được tạo từ văn bản đã lưu; trích dẫn nguồn được kiểm tra khớp với nội dung gốc.
           </p>
 
           <div class="diff-table-container">
@@ -751,11 +1067,11 @@ function resetLawsDemo() {
               </div>
               <div class="diff-grid">
                 <div class="diff-col old">
-                  <span class="diff-label">QUY ĐỊNH PHÁP LUẬT TIỀN NHIỆM</span>
-                  <p>{{ change.oldRule || "Theo quy định pháp luật cũ." }}</p>
+                  <span class="diff-label">TRÍCH DẪN NGUỒN ĐÃ ĐỐI CHIẾU</span>
+                  <p>{{ change.citation || "Chưa có trích dẫn nguồn cho điểm này." }}</p>
                 </div>
                 <div class="diff-col new">
-                  <span class="diff-label">QUY ĐỊNH MỚI ÁP DỤNG HIỆN HÀNH</span>
+                  <span class="diff-label">ĐIỂM ĐÁNG CHÚ Ý</span>
                   <p>{{ change.change }}</p>
                 </div>
               </div>
@@ -862,47 +1178,38 @@ function resetLawsDemo() {
     <div
       v-if="showAddModal"
       class="modal-backdrop"
-      @click.self="showAddModal = false"
+      @click.self="showAddModal = false; resetManualForm()"
     >
-      <div class="modal" style="max-width: 640px">
+      <div class="modal law-editor-modal">
         <div class="section-head">
           <div>
             <span class="eyebrow" style="color: #16836e"
               >THU THẬP VĂN BẢN (WF07)</span
             >
-            <h2>Tìm kiếm & Thu thập từ API pháp luật</h2>
+            <h2>{{ editingLawId ? "Chỉnh sửa văn bản WF07" : "Tìm kiếm & Thu thập từ API pháp luật" }}</h2>
           </div>
           <button
             class="icon-button"
-            @click="showAddModal = false"
+            @click="showAddModal = false; resetManualForm()"
             aria-label="Đóng"
           >
             <X :size="19" />
           </button>
         </div>
 
-        <div class="tabs modal-tabs">
-          <button
-            :class="{ selected: addMode === 'api' }"
-            @click="addMode = 'api'"
-          >
+        <div v-if="!editingLawId" class="tabs modal-tabs">
+          <button class="selected">
             <Search :size="13" /> Tìm từ Web API
-          </button>
-          <button
-            :class="{ selected: addMode === 'manual' }"
-            @click="addMode = 'manual'"
-          >
-            Nạp thủ công (Manual)
           </button>
         </div>
 
         <!-- Chế độ 1: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
-        <div v-if="addMode === 'api'">
+        <div v-if="!editingLawId">
           <p class="muted" style="font-size: 11px; margin-bottom: 14px">
             Nhập từ khóa tìm kiếm để truy vấn trực tiếp cơ sở dữ liệu văn bản
             quy phạm pháp luật Việt Nam qua
-            <b>api.dulieuphapluat.vn</b>. Kết quả sẽ được chuẩn hóa và nạp vào
-            kho theo luồng WF07 (12 bước).
+            <b>api.dulieuphapluat.vn</b>. Chọn từng kết quả muốn lưu vào
+            PostgreSQL; không có dữ liệu mẫu tự động.
           </p>
 
           <div style="display: flex; gap: 8px; align-items: flex-end">
@@ -999,6 +1306,18 @@ function resetLawsDemo() {
                     doc.code
                   }}</b>
                   <span
+                    v-if="doc.isStored"
+                    style="
+                      margin-left: 6px;
+                      padding: 2px 6px;
+                      border-radius: 999px;
+                      background: #e8f5e9;
+                      color: #15803d;
+                      font-size: 9px;
+                    "
+                    >Đã có trong kho</span
+                  >
+                  <span
                     style="
                       font-size: 10px;
                       color: #666;
@@ -1028,27 +1347,49 @@ function resetLawsDemo() {
           </div>
 
           <div class="form-actions" style="margin-top: 20px">
-            <button class="button secondary" @click="showAddModal = false">
+            <button class="button secondary" @click="showAddModal = false; resetManualForm()">
               Hủy
             </button>
             <button
               class="button primary"
-              :disabled="apiSelectedIndex < 0"
+              :disabled="
+                isApiIngesting ||
+                apiSelectedIndex < 0 ||
+                apiSearchResults[apiSelectedIndex]?.isStored
+              "
               @click="handleApiIngest"
             >
-              <Download :size="15" /> Thu thập & Nạp vào kho (WF07)
+              <RefreshCw v-if="isApiIngesting" :size="15" class="spin-icon" />
+              <Download v-else :size="15" />
+              {{
+                isApiIngesting
+                  ? "Đang thu thập..."
+                  : apiSearchResults[apiSelectedIndex]?.isStored
+                  ? "Văn bản đã có trong kho"
+                  : "Thu thập & Nạp vào kho (WF07)"
+              }}
             </button>
           </div>
         </div>
 
-        <!-- Chế độ 2: Nạp thủ công -->
+        <!-- Chỉnh sửa metadata và nội dung của một văn bản đã thu thập -->
         <div v-else>
-          <div class="form-grid">
+          <div class="edit-form-intro">
+            <div class="edit-form-icon"><FileText :size="19" /></div>
+            <div>
+              <b>Thông tin văn bản đã thu thập</b>
+              <p>Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09.</p>
+            </div>
+          </div>
+
+          <div class="edit-form-section">
+            <h3>Thông tin cơ bản</h3>
+            <div class="form-grid">
             <label>
               <span>Số hiệu văn bản *</span>
               <input
                 v-model="manualForm.code"
-                placeholder="vd: 45/2024/NĐ-CP"
+                placeholder="Số hiệu theo nguồn API"
                 required
               />
             </label>
@@ -1056,69 +1397,61 @@ function resetLawsDemo() {
               <span>Cơ quan ban hành</span>
               <input
                 v-model="manualForm.issuer"
-                placeholder="vd: Chính phủ, Quốc hội..."
+                placeholder="Cơ quan ban hành"
               />
             </label>
-          </div>
 
-          <label>
-            <span>Tên văn bản pháp luật *</span>
-            <input
-              v-model="manualForm.title"
-              placeholder="vd: Nghị định quy định về..."
-              required
-            />
-          </label>
+              <label>
+                <span>Tên văn bản *</span>
+                <input v-model="manualForm.title" placeholder="Tên văn bản" required />
+              </label>
+              <label>
+                <span>Lĩnh vực</span>
+                <input v-model="manualForm.field" placeholder="Lĩnh vực theo API" />
+              </label>
 
-          <div class="form-grid">
             <label>
-              <span>Lĩnh vực</span>
-              <select v-model="manualForm.field">
-                <option value="Công nghệ & Dữ liệu">Công nghệ & Dữ liệu</option>
-                <option value="Bất động sản & Đất đai">
-                  Bất động sản & Đất đai
-                </option>
-                <option value="Lao động & Tiền lương">
-                  Lao động & Tiền lương
-                </option>
-                <option value="Thương mại & Dịch vụ">
-                  Thương mại & Dịch vụ
-                </option>
-              </select>
+              <span>Ngày ban hành</span>
+              <input v-model="manualForm.issueDate" type="date" />
             </label>
             <label>
-              <span>Mức tác động dự kiến</span>
-              <select v-model="manualForm.impactLevel">
-                <option value="high">Tác động cao (High)</option>
-                <option value="medium">Tác động vừa (Medium)</option>
-                <option value="low">Tác động thấp (Low)</option>
+              <span>Ngày có hiệu lực</span>
+              <input v-model="manualForm.effectiveDate" type="date" />
+            </label>
+            <label>
+              <span>Trạng thái hiệu lực</span>
+              <select v-model="manualForm.status">
+                <option value="Chưa xác định">Chưa xác định</option>
+                <option value="Còn hiệu lực">Còn hiệu lực</option>
+                <option value="Hết hiệu lực">Hết hiệu lực</option>
+                <option value="Đã sửa đổi">Đã sửa đổi</option>
               </select>
             </label>
           </div>
-
           <label>
-            <span>Tóm tắt nội dung chính (WF08)</span>
-            <textarea
-              v-model="manualForm.summary"
-              rows="3"
-              placeholder="Tóm tắt ngắn gọn các điểm điều chỉnh mới..."
-            ></textarea>
+            <span>Liên kết nguồn</span>
+            <input v-model="manualForm.sourceUrl" type="url" placeholder="https://…" />
           </label>
+          </div>
 
-          <label>
-            <span>Khuyến nghị xử lý hợp đồng (WF09)</span>
-            <input
-              v-model="manualForm.actionRequired"
-              placeholder="vd: Ký phụ lục sửa đổi điều khoản thanh toán..."
-            />
-          </label>
+          <div class="edit-form-section">
+            <h3>Nội dung văn bản</h3>
+            <label>
+              <span>Tóm tắt (WF08)</span>
+              <textarea v-model="manualForm.summary" rows="3" placeholder="Sẽ được WF08 bổ sung sau khi phân tích" />
+            </label>
+            <label>
+              <span>Nội dung chi tiết</span>
+              <textarea v-model="manualForm.content" rows="9" placeholder="Nội dung toàn văn hoặc trích yếu được API cung cấp" />
+            </label>
+          </div>
 
           <div class="form-actions">
-            <button class="button secondary" @click="showAddModal = false">
+            <button class="button secondary" @click="showAddModal = false; resetManualForm()">
               Hủy
             </button>
             <button class="button primary" @click="handleManualAdd">
-              Lưu văn bản vào kho
+              Lưu thay đổi
             </button>
           </div>
         </div>
@@ -1135,6 +1468,132 @@ function resetLawsDemo() {
 </template>
 
 <style scoped>
+.law-editor-modal {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(90vh, 900px);
+  overflow-y: auto;
+  padding: 24px;
+}
+.api-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #f1c7c4;
+  border-radius: 8px;
+  background: #fff7f6;
+  color: #9c302a;
+  font-size: 12px;
+}
+.edit-form-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0 18px;
+  padding: 14px;
+  border: 1px solid #dcece8;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f1faf7, #fff);
+  color: #253852;
+}
+.edit-form-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 9px;
+  background: #dff3ed;
+  color: #16836e;
+}
+.edit-form-intro b {
+  font-size: 13px;
+}
+.edit-form-intro p {
+  margin: 4px 0 0;
+  color: #69798f;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.edit-form-section {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.edit-form-section h3 {
+  margin: 0 0 14px;
+  color: #263a55;
+  font-size: 12px;
+}
+.edit-form-section label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: #40516a;
+  font-size: 11px;
+  font-weight: 600;
+}
+.edit-form-section label:last-child {
+  margin-bottom: 0;
+}
+.edit-form-section input,
+.edit-form-section select,
+.edit-form-section textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d9e1eb;
+  border-radius: 7px;
+  padding: 9px 10px;
+  background: white;
+  color: #26364d;
+  font: inherit;
+  font-weight: 400;
+}
+.edit-form-section textarea {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.edit-form-section input:focus,
+.edit-form-section select:focus,
+.edit-form-section textarea:focus {
+  outline: 2px solid #b7ddd3;
+  border-color: #16836e;
+}
+.edit-form-section .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.edit-form-section .form-grid label {
+  min-width: 0;
+}
+.law-editor-modal .form-actions {
+  position: sticky;
+  bottom: -24px;
+  margin: 16px -24px -24px;
+  padding: 14px 24px;
+  border-top: 1px solid #e8edf3;
+  background: rgba(255, 255, 255, 0.96);
+}
+@media (max-width: 600px) {
+  .law-editor-modal {
+    padding: 16px;
+  }
+  .edit-form-section .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .law-editor-modal .form-actions {
+    bottom: -16px;
+    margin: 16px -16px -16px;
+    padding: 12px 16px;
+  }
+}
 .workflow-scope-box {
   background: linear-gradient(135deg, #f0fdf9 0%, #ffffff 100%);
   border-left: 4px solid #16836e;
@@ -1209,6 +1668,47 @@ function resetLawsDemo() {
   font-size: 11px;
   line-height: 1.8;
   color: #3b4e68;
+}
+.wf07-research-panel {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid #d9e8e4;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #f2faf7, #ffffff 68%);
+}
+.research-disclaimer,
+.research-source-list,
+.research-excerpts {
+  font-size: 10px;
+  line-height: 1.65;
+  color: #62736f;
+}
+.research-disclaimer {
+  margin: 8px 0;
+}
+.research-source-list {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  padding-left: 18px;
+}
+.research-source-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #16725e;
+  overflow-wrap: anywhere;
+}
+.research-excerpts summary {
+  cursor: pointer;
+  color: #16725e;
+}
+.research-excerpts pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #33455e;
 }
 .summary-actions {
   margin: 10px 0 14px;
@@ -1387,6 +1887,23 @@ function resetLawsDemo() {
 }
 .spin-icon {
   animation: spin 1s linear infinite;
+}
+.wf08-error,
+.wf07-error {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #f1c2bd;
+  border-radius: 8px;
+  background: #fff5f3;
+  color: #9c2f24;
+  font-size: 12px;
+}
+.change-citation {
+  margin-top: 6px;
+  padding-left: 9px;
+  border-left: 2px solid #8eaa9b;
+  color: #526457;
+  font-size: 11px;
 }
 @keyframes spin {
   from {

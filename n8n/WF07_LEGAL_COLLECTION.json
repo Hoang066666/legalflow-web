@@ -1,31 +1,6 @@
 {
-  "name": "WF07 - Thu thập thông tin văn bản pháp luật",
+  "name": "WF07 - Thu thập văn bản đã chọn",
   "nodes": [
-    {
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 6 * * *"
-            }
-          ]
-        }
-      },
-      "id": "wf07-node-01-schedule",
-      "name": "Bước 01a - Schedule Trigger (06:00 AM)",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [100, 320]
-    },
-    {
-      "parameters": {},
-      "id": "wf07-node-01-manual",
-      "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [100, 160]
-    },
     {
       "parameters": {
         "httpMethod": "POST",
@@ -34,77 +9,27 @@
         "options": {}
       },
       "id": "wf07-node-01-webhook",
-      "name": "Bước 01c - Webhook Trigger (Từ UI / Hệ thống)",
+      "name": "01 - Webhook (Văn bản người dùng chọn)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 0],
+      "position": [
+        100,
+        160
+      ],
       "webhookId": "wf07-legal-collection"
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "https://api.dulieuphapluat.vn/v1/legal-documents",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "q",
-              "value": "={{ $json?.q || 'hợp đồng lao động' }}"
-            },
-            {
-              "name": "per_page",
-              "value": "={{ $json?.per_page || '3' }}"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83"
-            },
-            {
-              "name": "Accept",
-              "value": "application/json"
-            }
-          ]
-        },
-        "options": {
-          "timeout": 15000,
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
-          }
-        }
+        "jsCode": "const input = $input.first()?.json || {};\nconst apiDocId = String(input.body?.apiDocId || input.apiDocId || '').trim();\nreturn [{ json: { apiDocId, inputValid: Boolean(apiDocId) } }];"
       },
-      "id": "wf07-node-02-http",
-      "name": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [380, 160],
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 03: Chuẩn hóa dữ liệu sau khi HTTP Request lấy từ api.dulieuphapluat.vn\nconst inputData = $input.first()?.json || {};\nlet rawItems = [];\n\nif (Array.isArray(inputData.data)) {\n  rawItems = inputData.data;\n} else if (Array.isArray(inputData)) {\n  rawItems = inputData;\n} else if (inputData.data && typeof inputData.data === 'object') {\n  rawItems = [inputData.data];\n}\n\n// Fallback an toàn nếu API không trả về hoặc đang offline\nif (!rawItems.length || !rawItems[0]?.code) {\n  rawItems = [\n    {\n      id: \"vb_3rnogjCrnRW8YCAgoblScQ\",\n      code: \"45/2019/QH14\",\n      name: \"Bộ luật Lao động 2019\",\n      agency: { name: \"Quốc hội\" },\n      field: { name: \"Lao động\" },\n      status: { name: \"Còn hiệu lực\" },\n      issued_date: \"2019-11-20\",\n      effective_date: \"2021-01-01\",\n      source_url: \"https://dulieuphapluat.vn/van-ban/lao-dong-van-ban/bo-luat-lao-dong-2019-45716.html\"\n    }\n  ];\n}\n\n// Chuẩn hóa danh sách văn bản sang schema quy chuẩn LegalFlow\nreturn rawItems.map(doc => {\n  const code = (doc.code || doc.soHieu || '').trim();\n  const title = (doc.name || doc.title || doc.trichYeu || '').trim();\n  const issuer = (typeof doc.agency === 'object' ? doc.agency?.name : doc.agency) || doc.issuer || 'Quốc hội';\n  const fieldName = (typeof doc.field === 'object' ? doc.field?.name : doc.field) || 'Lao động & Tiền lương';\n  const statusName = (typeof doc.status === 'object' ? doc.status?.name : doc.status) || 'Còn hiệu lực';\n  const apiDocId = doc.id || `vb_${code.replace(/[^a-zA-Z0-9]/g, '_')}`;\n  const downloadUrl = `https://api.dulieuphapluat.vn/v1/legal-documents/${apiDocId}`;\n  \n  return {\n    json: {\n      apiDocId: apiDocId,\n      code: code,\n      title: title,\n      issuer: issuer,\n      field: fieldName,\n      status: statusName,\n      issueDate: doc.issued_date || doc.issueDate || '2019-11-20',\n      effectiveDate: doc.effective_date || doc.effectiveDate || '2021-01-01',\n      sourceUrl: doc.source_url || 'https://dulieuphapluat.vn',\n      downloadUrl: downloadUrl,\n      source: 'api.dulieuphapluat.vn (Thu thập tự động - WF07)'\n    }\n  };\n});"
-      },
-      "id": "wf07-node-03-normalize",
-      "name": "Bước 03 - Code (Chuẩn hóa bản tin thô)",
+      "id": "wf07-node-02-validate",
+      "name": "02 - Kiểm tra mã văn bản",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [620, 160]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 04: Khử trùng lặp số hiệu văn bản (Deduplication Check)\n// Đối chiếu với các văn bản cũ đã nạp trước đó trong CSDL PostgreSQL\nconst items = $input.all();\nconst existingCodes = ['10/2012/QH13', '35-L/CTN']; // Các văn bản đã hết hiệu lực / đã nạp trước đó\n\nreturn items.map(item => {\n  const doc = item.json;\n  const isDuplicate = existingCodes.includes(doc.code);\n  return {\n    json: {\n      ...doc,\n      isDuplicate: isDuplicate,\n      isNew: !isDuplicate\n    }\n  };\n});"
-      },
-      "id": "wf07-node-04-dedup",
-      "name": "Bước 04 - Khử trùng lặp (Deduplication Check)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [840, 160]
+      "position": [
+        320,
+        160
+      ]
     },
     {
       "parameters": {
@@ -116,7 +41,100 @@
           },
           "conditions": [
             {
-              "id": "cond-is-new",
+              "id": "wf07-input-valid",
+              "leftValue": "={{ $json.inputValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf07-node-03-input-if",
+      "name": "03 - IF (Input hợp lệ)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  status: 'ERROR',\n  code: 'WF07_DOCUMENT_ID_REQUIRED',\n  message: 'Thiếu apiDocId. Hãy chọn một văn bản từ kết quả tìm kiếm WF07.',\n} }];"
+      },
+      "id": "wf07-node-04-input-error",
+      "name": "04 - Phản hồi (Thiếu mã văn bản)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://backend:3001/api/legal-documents/' + encodeURIComponent($json.apiDocId) }}",
+        "options": {
+          "timeout": 70000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "wf07-node-05-detail",
+      "name": "05 - Tải chi tiết qua Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first()?.json || {};\nconst doc = response.data;\nif (!doc?.apiId || !doc.code || !doc.title) {\n  throw new Error('API không trả metadata hợp lệ cho văn bản đã chọn.');\n}\nreturn [{ json: {\n  apiDocId: doc.apiId,\n  code: String(doc.code).trim(),\n  title: String(doc.title).trim(),\n  issuer: doc.issuer || '',\n  field: doc.field || '',\n  status: doc.status || 'Chưa xác định',\n  type: doc.type || '',\n  issueDate: doc.issueDate || '',\n  effectiveDate: doc.effectiveDate || '',\n  sourceUrl: doc.sourceUrl || '',\n  summary: doc.summary || '',\n  content: doc.content || '',\n  isStored: Boolean(doc.isStored),\n  apiPayload: doc.apiPayload || null,\n  source: 'api.dulieuphapluat.vn',\n} }];"
+      },
+      "id": "wf07-node-06-normalize",
+      "name": "06 - Chuẩn hóa metadata API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst isDuplicate = Boolean(doc.isStored);\nreturn [{ json: { ...doc, isDuplicate, isNew: !isDuplicate } }];"
+      },
+      "id": "wf07-node-07-dedup",
+      "name": "07 - Kiểm tra trùng PostgreSQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf07-is-new",
               "leftValue": "={{ $json.isNew }}",
               "rightValue": true,
               "operator": {
@@ -128,31 +146,59 @@
           "combinator": "and"
         }
       },
-      "id": "wf07-node-05-if",
-      "name": "Bước 05 - IF (Lọc văn bản mới)",
+      "id": "wf07-node-08-new-if",
+      "name": "08 - IF (Văn bản mới)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1060, 160]
+      "position": [
+        1420,
+        80
+      ]
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "={{ $json.downloadUrl || ('https://api.dulieuphapluat.vn/v1/legal-documents/' + ($json.apiDocId || 'vb_3rnogjCrnRW8YCAgoblScQ')) }}",
+        "jsCode": "const doc = $input.first()?.json || {};\nreturn [{ json: {\n  status: 'ALREADY_STORED',\n  message: 'Văn bản đã tồn tại trong kho PostgreSQL; không tạo bản ghi trùng.',\n  lawId: null,\n  lawCode: doc.code,\n  lawTitle: doc.title,\n} }];"
+      },
+      "id": "wf07-node-09-duplicate",
+      "name": "09 - Phản hồi (Đã có trong kho)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1650,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst rawContent = typeof doc.content === 'string' ? doc.content : '';\nconst cleaned = rawContent.replace(/\\r\\n?/g, '\\n').replace(/[\\t ]+\\n/g, '\\n').trim();\nreturn [{ json: { ...doc, content: cleaned, contentAvailable: Boolean(cleaned), contentLength: cleaned.length } }];"
+      },
+      "id": "wf07-node-10-clean",
+      "name": "10 - Làm sạch nội dung có sẵn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1650,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:3001/api/legal-research",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "Bearer dlpl_live_32NOjJHuYfO7YqnDHlUuKSpbWGLRMftrP9Qd83"
-            },
-            {
-              "name": "Accept",
+              "name": "Content-Type",
               "value": "application/json"
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { code: $json.code, title: $json.title, issuer: $json.issuer, sourceUrl: $json.sourceUrl } }}",
         "options": {
-          "timeout": 15000,
+          "timeout": 130000,
           "response": {
             "response": {
               "responseFormat": "json"
@@ -160,238 +206,242 @@
           }
         }
       },
-      "id": "wf07-node-06-download",
-      "name": "Bước 06 - HTTP Request (Tải toàn văn văn bản)",
+      "id": "wf07-node-11-research",
+      "name": "11 - Tavily trích xuất nội dung trang",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1280, 160],
-      "onError": "continueRegularOutput"
+      "position": [
+        1870,
+        40
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 07: Trích xuất và làm sạch văn bản thuần từ detail response api.dulieuphapluat.vn\nconst prevDoc = $('Bước 05 - IF (Lọc văn bản mới)').first()?.json || {};\nconst responseData = $input.first()?.json || {};\n\nlet rawContent = '';\nif (responseData.data && responseData.data.content_preview) {\n  rawContent = responseData.data.content_preview;\n} else if (typeof responseData.data === 'string') {\n  rawContent = responseData.data;\n} else if (typeof responseData === 'string') {\n  rawContent = responseData;\n}\n\nif (!rawContent || rawContent.length < 20) {\n  rawContent = `QUỐC HỘI - CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\\nBộ luật số 45/2019/QH14 - BỘ LUẬT LAO ĐỘNG\\nĐiều 13: Hợp đồng lao động là sự thỏa thuận giữa người lao động và người sử dụng lao động...\\nĐiều 14: Hình thức hợp đồng lao động điện tử...\\nĐiều 20: Các loại hợp đồng lao động: không xác định thời hạn và xác định thời hạn không quá 36 tháng...\\nĐiều 115: Tiền lương làm thêm giờ, làm việc vào ban đêm...`;\n}\n\nconst cleaned = rawContent\n  .replace(/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/g, '')\n  .replace(/Độc lập - Tự do - Hạnh phúc/g, '')\n  .replace(/QUỐC HỘI/g, '')\n  .replace(/[-]{3,}/g, '')\n  .trim();\n\nreturn [{\n  json: {\n    ...prevDoc,\n    rawContent: cleaned,\n    signer: responseData.data?.signer || 'Nguyễn Thị Kim Ngân',\n    textLength: cleaned.length,\n    downloadSuccess: true\n  }\n}];"
+        "jsCode": "const doc = $('10 - Làm sạch nội dung có sẵn').first().json;\nconst response = $input.first()?.json || {};\nconst research = response.data;\nif (!response.success || typeof research?.researchContent !== 'string' || !research.researchContent.trim() || !Array.isArray(research.sources) || research.sources.length === 0) {\n  throw new Error('Tavily không trích xuất được nội dung trang cho văn bản đã chọn.');\n}\nconst text = `${doc.title} ${doc.field} ${research.researchContent}`.toLowerCase();\nlet field = doc.field || 'Chưa phân loại';\nif (text.includes('lao động') || text.includes('tiền lương')) field = 'Lao động & Tiền lương';\nelse if (text.includes('dữ liệu') || text.includes('điện tử') || text.includes('công nghệ')) field = 'Công nghệ & Dữ liệu';\nelse if (text.includes('đất đai') || text.includes('bất động sản')) field = 'Bất động sản & Đất đai';\nelse if (text.includes('thương mại') || text.includes('đầu tư') || text.includes('xây dựng')) field = 'Thương mại & Dịch vụ';\nconst slug = doc.code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nreturn [{ json: {\n  id: 'law-' + slug,\n  code: doc.code,\n  title: doc.title,\n  issuer: doc.issuer,\n  issueDate: doc.issueDate || null,\n  effectiveDate: doc.effectiveDate || null,\n  field,\n  status: doc.status,\n  summary: doc.summary,\n  researchSummary: '',\n  researchContent: research.researchContent,\n  researchSources: research.sources,\n  contentStatus: research.contentStatus,\n  content: research.researchContent,\n  sourceUrl: doc.sourceUrl,\n  source: doc.source,\n  apiPayload: doc.apiPayload,\n} }];"
       },
-      "id": "wf07-node-07-clean",
-      "name": "Bước 07 - Code (Trích xuất text sạch)",
+      "id": "wf07-node-12-record",
+      "name": "12 - Chuẩn hóa nội dung Tavily cho database",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1500, 160]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 08: Phân loại lĩnh vực pháp lý theo Quy chuẩn tuân thủ (Regulatory Classifier)\nconst item = $input.first().json;\nlet field = item.field || 'Thương mại & Dịch vụ';\n\nconst textSearch = (item.title + ' ' + (item.rawContent || '')).toLowerCase();\nif (textSearch.includes('lao động') || textSearch.includes('tiền lương') || textSearch.includes('hợp đồng lao động')) {\n  field = 'Lao động & Tiền lương';\n} else if (textSearch.includes('dữ liệu') || textSearch.includes('điện tử') || textSearch.includes('thông điệp dữ liệu')) {\n  field = 'Công nghệ & Dữ liệu';\n} else if (textSearch.includes('đất đai') || textSearch.includes('bảng giá đất')) {\n  field = 'Bất động sản & Đất đai';\n}\n\nreturn [{\n  json: {\n    ...item,\n    regulatoryCategory: field,\n    classifiedField: field\n  }\n}];"
-      },
-      "id": "wf07-node-08-classifier",
-      "name": "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1720, 160]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 09: Chuẩn hóa ngày ban hành và hiệu lực thi hành theo chuẩn YYYY-MM-DD\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    id: `law-${(item.code || 'vn-law').toLowerCase().replace(/[^a-z0-9]/g, '-')}`,\n    code: item.code,\n    title: item.title,\n    issuer: item.issuer,\n    issueDate: item.issueDate,\n    effectiveDate: item.effectiveDate,\n    field: item.regulatoryCategory || item.field,\n    status: item.status || 'Đang có hiệu lực',\n    signer: item.signer || '',\n    content: item.rawContent,\n    sourceUrl: item.sourceUrl,\n    source: item.source || 'api.dulieuphapluat.vn',\n    normalizedAt: new Date().toISOString()\n  }\n}];"
-      },
-      "id": "wf07-node-09-meta",
-      "name": "Bước 09 - Code (Chuẩn hóa siêu dữ liệu)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1940, 160]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Bước 10: Lưu trữ CSDL PostgreSQL (Postgres Adapter)\nconst doc = $input.first().json;\n\nconst sqlQuery = `INSERT INTO laws (id, code, title, issuer, issue_date, effective_date, field, status, content, source) ` +\n  `VALUES ('${doc.id}', '${doc.code}', '${doc.title.replace(/'/g, \"''\")}', '${doc.issuer}', '${doc.issueDate}', '${doc.effectiveDate}', '${doc.field}', '${doc.status}', '${(doc.content || '').replace(/'/g, \"''\").substring(0, 500)}...', '${doc.source}') ` +\n  `ON CONFLICT (code) DO UPDATE SET title = EXCLUDED.title, effective_date = EXCLUDED.effective_date;`;\n\nreturn [{\n  json: {\n    status: 'PERSISTED_TO_POSTGRES',\n    lawId: doc.id,\n    lawCode: doc.code,\n    lawTitle: doc.title,\n    field: doc.field,\n    sqlQuery: sqlQuery,\n    documentPayload: doc\n  }\n}];"
-      },
-      "id": "wf07-node-10-db",
-      "name": "Bước 10 - Lưu trữ CSDL (Postgres Adapter)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [2160, 160]
+      "position": [
+        2090,
+        40
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:5678/webhook/wf08-law-summary",
-        "sendBody": true,
-        "bodyParameters": {
+        "url": "http://backend:3001/api/laws",
+        "sendHeaders": true,
+        "headerParameters": {
           "parameters": [
             {
-              "name": "lawId",
-              "value": "={{ $json.lawId }}"
-            },
-            {
-              "name": "code",
-              "value": "={{ $json.lawCode }}"
-            },
-            {
-              "name": "title",
-              "value": "={{ $json.lawTitle }}"
-            },
-            {
-              "name": "field",
-              "value": "={{ $json.field }}"
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { id: $json.id, code: $json.code, title: $json.title, issuer: $json.issuer, issueDate: $json.issueDate, effectiveDate: $json.effectiveDate, field: $json.field, status: $json.status, summary: $json.summary, researchSummary: $json.researchSummary, researchContent: $json.researchContent, researchSources: $json.researchSources, contentStatus: $json.contentStatus, content: $json.content, sourceUrl: $json.sourceUrl, source: $json.source, apiPayload: $json.apiPayload } }}",
         "options": {
-          "timeout": 5000
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
         }
       },
-      "id": "wf07-node-11-http-trigger",
-      "name": "Bước 11 - HTTP Request (Kích hoạt WF08)",
+      "id": "wf07-node-13-save",
+      "name": "13 - Lưu vào PostgreSQL qua Backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2380, 160],
-      "onError": "continueRegularOutput"
+      "position": [
+        2310,
+        40
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 12: Audit Log & Tổng kết kết quả thu thập văn bản quy phạm pháp luật\nconst prev = $input.first()?.json || {};\n\nreturn [{\n  json: {\n    status: \"SUCCESS\",\n    message: \"Thu thập tự động từ api.dulieuphapluat.vn và chuẩn hóa văn bản quy phạm pháp luật hoàn tất 12/12 bước\",\n    automatedFetch: true,\n    sourceApi: \"https://api.dulieuphapluat.vn/v1/legal-documents\",\n    lawId: prev.lawId || prev.id || 'law-vn',\n    lawCode: prev.lawCode || prev.code || '45/2019/QH14',\n    lawTitle: prev.lawTitle || 'Bộ luật Lao động 2019',\n    field: prev.field || prev.regulatoryCategory || 'Lao động & Tiền lương',\n    nextWorkflow: \"WF08\",\n    completedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const saved = $input.first()?.json;\nif (!saved?.id || !saved?.code) throw new Error('Backend không trả bản ghi PostgreSQL sau khi lưu.');\nreturn [{ json: {\n  status: 'SUCCESS',\n  message: 'WF07 đã lưu nội dung trang do Tavily trích xuất vào PostgreSQL để WF08 xử lý sau.',\n  lawId: saved.id,\n  lawCode: saved.code,\n  lawTitle: saved.title,\n  contentAvailable: Boolean(saved.content),\n  contentWords: String(saved.content || '').trim().split(/\\s+/).filter(Boolean).length,\n  researchSourceCount: Array.isArray(saved.researchSources) ? saved.researchSources.length : 0,\n  contentStatus: saved.contentStatus || 'PREVIEW_ONLY',\n  completedAt: new Date().toISOString(),\n} }];"
       },
-      "id": "wf07-node-12-respond",
-      "name": "Bước 12 - Audit Log & Hoàn tất",
+      "id": "wf07-node-14-success",
+      "name": "14 - Phản hồi thành công WF07",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2600, 160]
+      "position": [
+        2530,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst error = item.error;\nconst message = typeof error === 'string' ? error : error?.message || item.message;\nreturn [{ json: {\n  status: 'ERROR',\n  code: error?.code || 'WF07_UPSTREAM_OR_STORAGE_ERROR',\n  message: message || 'WF07 không thể tải chi tiết hoặc lưu văn bản. Kiểm tra API, token và backend rồi thử lại.',\n} }];"
+      },
+      "id": "wf07-node-15-api-error",
+      "name": "15 - Phản hồi lỗi backend/API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        240
+      ]
     }
   ],
   "connections": {
-    "Bước 01a - Schedule Trigger (06:00 AM)": {
+    "01 - Webhook (Văn bản người dùng chọn)": {
       "main": [
         [
           {
-            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
+            "node": "02 - Kiểm tra mã văn bản",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
+    "02 - Kiểm tra mã văn bản": {
       "main": [
         [
           {
-            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
+            "node": "03 - IF (Input hợp lệ)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 01c - Webhook Trigger (Từ UI / Hệ thống)": {
+    "03 - IF (Input hợp lệ)": {
       "main": [
         [
           {
-            "node": "Bước 02 - HTTP Request (Lấy nguồn luật tự động)",
+            "node": "05 - Tải chi tiết qua Backend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "04 - Phản hồi (Thiếu mã văn bản)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 02 - HTTP Request (Lấy nguồn luật tự động)": {
+    "05 - Tải chi tiết qua Backend": {
       "main": [
         [
           {
-            "node": "Bước 03 - Code (Chuẩn hóa bản tin thô)",
+            "node": "06 - Chuẩn hóa metadata API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Phản hồi lỗi backend/API",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 03 - Code (Chuẩn hóa bản tin thô)": {
+    "06 - Chuẩn hóa metadata API": {
       "main": [
         [
           {
-            "node": "Bước 04 - Khử trùng lặp (Deduplication Check)",
+            "node": "07 - Kiểm tra trùng PostgreSQL",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 04 - Khử trùng lặp (Deduplication Check)": {
+    "07 - Kiểm tra trùng PostgreSQL": {
       "main": [
         [
           {
-            "node": "Bước 05 - IF (Lọc văn bản mới)",
+            "node": "08 - IF (Văn bản mới)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 05 - IF (Lọc văn bản mới)": {
+    "08 - IF (Văn bản mới)": {
       "main": [
         [
           {
-            "node": "Bước 06 - HTTP Request (Tải toàn văn văn bản)",
+            "node": "10 - Làm sạch nội dung có sẵn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09 - Phản hồi (Đã có trong kho)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 06 - HTTP Request (Tải toàn văn văn bản)": {
+    "10 - Làm sạch nội dung có sẵn": {
       "main": [
         [
           {
-            "node": "Bước 07 - Code (Trích xuất text sạch)",
+            "node": "11 - Tavily trích xuất nội dung trang",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 07 - Code (Trích xuất text sạch)": {
+    "11 - Tavily trích xuất nội dung trang": {
       "main": [
         [
           {
-            "node": "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)",
+            "node": "12 - Chuẩn hóa nội dung Tavily cho database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Phản hồi lỗi backend/API",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 08 - Phân loại lĩnh vực (Regulatory Classifier)": {
+    "12 - Chuẩn hóa nội dung Tavily cho database": {
       "main": [
         [
           {
-            "node": "Bước 09 - Code (Chuẩn hóa siêu dữ liệu)",
+            "node": "13 - Lưu vào PostgreSQL qua Backend",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Bước 09 - Code (Chuẩn hóa siêu dữ liệu)": {
+    "13 - Lưu vào PostgreSQL qua Backend": {
       "main": [
         [
           {
-            "node": "Bước 10 - Lưu trữ CSDL (Postgres Adapter)",
+            "node": "14 - Phản hồi thành công WF07",
             "type": "main",
             "index": 0
           }
-        ]
-      ]
-    },
-    "Bước 10 - Lưu trữ CSDL (Postgres Adapter)": {
-      "main": [
+        ],
         [
           {
-            "node": "Bước 11 - HTTP Request (Kích hoạt WF08)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bước 11 - HTTP Request (Kích hoạt WF08)": {
-      "main": [
-        [
-          {
-            "node": "Bước 12 - Audit Log & Hoàn tất",
+            "node": "15 - Phản hồi lỗi backend/API",
             "type": "main",
             "index": 0
           }
@@ -399,9 +449,9 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1"
   },
-  "id": "WF07_LEGAL_COLLECTION"
+  "id": "moyQdaWo7VUCtogV"
 }

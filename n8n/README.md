@@ -1,66 +1,69 @@
-# n8n — Workflow Automation & Database Integration
+# n8n workflows
 
-Thư mục lưu trữ các file cấu hình workflow n8n dạng JSON chuẩn hóa để import trực tiếp vào n8n editor, tích hợp trực tiếp với cơ sở dữ liệu PostgreSQL.
+This directory contains workflow definitions for LegalFlow. WF07 uses the LegalFlow backend for provider API access and PostgreSQL persistence; do not configure the provider token in n8n.
 
----
+## Local setup
 
-## 1. Khởi động PostgreSQL & n8n nhanh bằng Docker Compose:
+From the repository root, create `.env` from `.env.example`, set unique database/n8n secrets and a newly rotated `LEGAL_API_TOKEN`, then run:
 
-Chỉ cần chạy lệnh sau từ thư mục gốc của dự án:
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
-Lệnh này sẽ tự động:
-- Khởi động **PostgreSQL** trên cổng `5432` với CSDL `legalflow` và nạp sẵn schema từ [`backend/database/init.sql`](../backend/database/init.sql).
-- Khởi động **n8n** trên cổng `5678` (`http://localhost:5678`).
-- **Sửa lỗi Encryption Key**: Tự động cấu hình `N8N_ENCRYPTION_KEY=legalflow-team-secret-encryption-key-2026` giúp bảo toàn credentials, không bị lỗi giải mã khi import lại.
-- **Sửa lỗi Webhook Key**: Cấu hình `WEBHOOK_URL=http://localhost:5678/` và đặt `authentication: "none"` trên toàn bộ Webhook trigger, cho phép gọi và kiểm thử tức thì không yêu cầu key phức tạp.
 
----
+The backend is reachable from n8n as `http://backend:3001`. n8n is available at `http://localhost:5678`. Keep `.env` out of Git.
 
-## 2. Danh sách Workflow đã thiết kế (12 bước chuẩn hóa):
+## Member 3 workflows
 
-### Nhóm Theo dõi & Phân tích pháp luật (Thành viên 3 · Sang):
-1. **`WF07_LEGAL_COLLECTION.json`**:
-   - Tích hợp trực tiếp với API văn bản pháp luật thực tế: `https://api.dulieuphapluat.vn/v1/legal-documents` (xác thực `Bearer dlpl_live_...`).
-   - Tự động lấy danh sách văn bản theo từ khóa tìm kiếm (mặc định: `hợp đồng lao động`, `bảo vệ dữ liệu cá nhân`,...), bóc tách chi tiết toàn văn văn bản trực tuyến.
-   - Hỗ trợ đa dạng trigger: `Schedule Trigger (06:00 AM)`, `Manual Trigger` và `Webhook Trigger`.
-   - Kiểm tra khử trùng lặp (Deduplication Check) đối chiếu với các văn bản đã lưu.
-   - Chuẩn hóa siêu dữ liệu, phân loại lĩnh vực pháp lý theo chuẩn quy phạm và nạp vào bảng `laws`.
-   - Tự động kích hoạt chuyển tiếp sang **WF08**.
+### WF07 — Legal document collection
 
-2. **`WF08_LAW_SUMMARY.json`**:
-   - Tóm tắt quản trị cho Ban Giám đốc (Executive Summary) và đối chiếu điểm mới.
-   - Bóc tách cấu trúc Chương / Điều / Khoản bằng Regex.
-   - Tra cứu luật tiền nhiệm và tạo bảng so sánh đối chiếu: **Quy định cũ vs Quy định mới**.
-   - Cơ chế kiểm soát chống ảo giác AI (Citation & Hallucination Guardrail).
-   - Cập nhật kết quả vào bảng `laws` và chuyển tiếp sang **WF09**.
+- The web page sends one selected provider document ID to `POST /webhook/wf07-legal-collection` (`{"apiDocId":"..."}`) through the same-origin `/n8n-webhook` route.
+- Reads that document through `GET http://backend:3001/api/legal-documents/:id`.
+- Uses the backend's `isStored` marker to skip records already in PostgreSQL.
+- Calls backend Tavily Extract after duplicate detection. When available, it extracts the selected document's provider URL directly; otherwise, backend searches for a matching legal source and can use Tavily Search raw content if Extract returns no page text. Tavily does not summarize in WF07.
+- Saves up to 5,000 extracted words as `laws.content` (the source field WF08 can consume later), and also stores Tavily research content/source URLs/status. The API's short preview remains in `api_payload`.
+- Returns a duplicate or success response to the page. WF07 does not call WF08.
 
-3. **`WF09_IMPACT_ANALYSIS.json`**:
-   - Quét và phân tích tác động rủi ro vào kho hợp đồng hiện hành trong bảng `contracts`.
-   - Đối chiếu ngữ nghĩa điều khoản hợp đồng với quy định mới (ví dụ: phát hiện hợp đồng thiếu cam kết bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP).
-   - Chấm điểm và phân loại rủi ro theo thang chuẩn pháp chế: **HIGH / MEDIUM / LOW**.
-   - Trích xuất dẫn chứng bằng chứng pháp lý và tự động sinh mẫu điều khoản phụ lục hợp đồng.
-   - Lưu trữ kết quả vào bảng `contract_law_impacts`.
-   - Tự động phát cảnh báo sang **WF12** khi phát hiện hợp đồng rủi ro cao.
+There is no scheduled or bulk-ingest trigger: a run requires a selected `apiDocId`. The workflow must be imported and active in n8n. Set `TAVILY_API_KEY` in the root `.env`; Docker Compose passes it to the backend only. A duplicate is rejected before Tavily is called. Extracted content is capped at about 5,000 whitespace-delimited words and is not guaranteed to be the verified complete legal text. The default internal host `backend` is specific to Docker Compose. Provider availability and token validity determine whether a run succeeds.
 
-### Nhóm Quản lý tuân thủ, Thời hạn & Cảnh báo (Thành viên 4 · Hoàng):
-1. **`WF10_CHECKLIST_VERIFICATION.json`**:
-   - Kiểm tra checklist tuân thủ hợp đồng theo các tiêu chí đã xác định.
-   - Webhook Trigger $\rightarrow$ Lấy điều khoản hợp đồng từ Postgres $\rightarrow$ Nạp bộ tiêu chí chuẩn pháp lý $\rightarrow$ Tokenize từ khóa $\rightarrow$ LLM kiểm tra thẩm quyền ký kết (C01, C02) $\rightarrow$ LLM rà soát phạm vi & nghiệm thu (C03, C04) $\rightarrow$ Code kiểm tra tiền tệ VNĐ (C05, C06) $\rightarrow$ LLM đối chiếu trần phạt 8% theo Điều 301 Luật Thương mại (C07, C08) $\rightarrow$ LLM rà soát bảo mật NDA & SHTT (C09, C10) $\rightarrow$ LLM rà soát bất khả kháng & trọng tài (C11, C12) $\rightarrow$ Code tính Compliance Score % $\rightarrow$ Lưu `contract_compliance_checks` $\rightarrow$ Bắn cảnh báo vi phạm sang WF12.
+In development, Vite proxies `/n8n-webhook/*` to n8n. For hosting, configure the same-origin reverse proxy to route `/n8n-webhook/*` to n8n's `/webhook/*`.
 
-2. **`WF11_DEADLINES_TRACKING.json`**:
-   - Theo dõi thời hạn hợp đồng và nghĩa vụ.
-   - Schedule Trigger (07:00 AM) $\rightarrow$ Truy vấn hợp đồng đang chạy $\rightarrow$ RegEx bóc tách câu chứa mốc hạn $\rightarrow$ LLM phân loại 5 nhóm nghĩa vụ (Thanh toán, Bàn giao, Gia hạn, Bảo hành, Tuân thủ) $\rightarrow$ Code chuẩn hóa ngày tuyệt đối ISO $\rightarrow$ LLM xác định chủ thể chịu trách nhiệm (Nội bộ vs Đối tác) $\rightarrow$ Code bóc tách số tiền & căn cứ điều khoản $\rightarrow$ Code tính đếm ngược ngày giờ VN (UTC+7) $\rightarrow$ Code đánh giá rủi ro phạt hợp đồng $\rightarrow$ Lưu `contract_obligations` $\rightarrow$ IF lọc mốc khẩn (Quá hạn hoặc $\le 7$ ngày) $\rightarrow$ Bắn cảnh báo sang WF12.
+### WF08 — Legal summary with GroqCloud
 
-3. **`WF12_ALERTS_REPORTING.json`**:
-   - Tổng hợp cảnh báo rủi ro và xuất báo cáo điều hành.
-   - Webhook / Schedule Trigger $\rightarrow$ Postgres truy vấn sự kiện vi phạm WF10 & quá hạn WF11 $\rightarrow$ Code chuẩn hóa thực thể Cảnh báo (ALT-ID) $\rightarrow$ Phân loại 3 cấp độ (Critical / Warning / Info) $\rightarrow$ Code định lượng rủi ro tài chính $\rightarrow$ LLM đối chiếu căn cứ pháp lý & án lệ $\rightarrow$ LLM đề xuất giải pháp khắc phục thực tế $\rightarrow$ Code phân bổ phòng ban $\rightarrow$ Code tính chỉ số sức khỏe danh mục Portfolio Health Score $\rightarrow$ Lưu `contract_alerts` $\rightarrow$ LLM biên soạn Báo cáo điều hành Executive Dossier 3 phần $\rightarrow$ Xuất bản lên giao diện ReportsPage.
+- The page sends `{ "lawId": "<saved-law-id>" }` to `POST /webhook/wf08-law-summary`.
+- The WF08 flow validates the request and Groq configuration, reads the saved law through the backend, rejects missing/short source text, chunks long texts, summarizes chunks with GroqCloud, consolidates the result, waits between Groq calls, verifies JSON and source quotations, then saves the result and an audit row in one backend transaction. Chunk requests are spaced 6 seconds apart; failed Groq requests retry up to three times with a 5-second interval.
+- The result is stored in `laws.summary`, `laws.key_changes`, `laws.summary_status`, and `laws.summary_updated_at`. Every notable point must carry a quotation that matches the saved source text. This reduces unsupported citations; it does not guarantee legal correctness.
+- WF08 does not invent a prior-law comparison, call WF09, or save a result when source validation fails.
 
----
+Set `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-20b` in the root `.env`. The key is passed only to n8n as an environment secret and is not stored in the workflow JSON. Recreate n8n after changing it:
 
-## 3. Hướng dẫn import vào n8n:
-1. Mở n8n UI tại `http://localhost:5678`.
-2. Vào menu **Workflows** $\rightarrow$ chọn **Import from File...**
-3. Chọn một trong các file JSON: `WF07_...`, `WF08_...`, `WF09_...`, `WF10_...`, `WF11_...`, `WF12_...`.
-4. Bấm nút **"Test workflow"**: Toàn bộ quy trình 12 bước sẽ chạy mượt mà từ đầu đến cuối và sáng đèn xanh (Green Checkmarks) 100%!
+```bash
+docker compose up -d --force-recreate n8n
+```
+
+The workflow definition is `WF08_LAW_SUMMARY.json`. Import it into n8n and activate it; the production webhook is `/webhook/wf08-law-summary`. The same-origin deployment proxy must forward `/n8n-webhook/*` to n8n `/webhook/*`. Without a configured key, the webhook returns `GROQ_API_NOT_CONFIGURED` and does not call GroqCloud.
+
+WF08 references environment variables in n8n expressions, so `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is required. Restrict n8n editor access to trusted administrators; never expose workflow editing to untrusted users.
+
+### WF09 — Contract impact analysis
+
+The definition is intended to analyze legal changes against contracts. Configure and validate its database and model credentials before relying on its output.
+
+## Member 4 workflows
+
+### WF10 — Kiểm tra checklist tuân thủ (`WF10_CHECKLIST_VERIFICATION.json`)
+
+- Webhook Trigger (`POST /webhook/wf10-compliance-check`) $\rightarrow$ Lấy điều khoản hợp đồng từ Postgres $\rightarrow$ Nạp bộ tiêu chí chuẩn pháp lý $\rightarrow$ Tokenize từ khóa $\rightarrow$ LLM kiểm tra thẩm quyền ký kết (C01, C02) $\rightarrow$ LLM rà soát phạm vi & nghiệm thu (C03, C04) $\rightarrow$ Code kiểm tra tiền tệ VNĐ (C05, C06) $\rightarrow$ LLM đối chiếu trần phạt 8% theo Điều 301 Luật Thương mại (C07, C08) $\rightarrow$ LLM rà soát bảo mật NDA & SHTT (C09, C10) $\rightarrow$ LLM rà soát bất khả kháng & trọng tài (C11, C12) $\rightarrow$ Code tính Compliance Score % $\rightarrow$ Lưu `contract_compliance_checks` $\rightarrow$ Bắn cảnh báo vi phạm sang WF12.
+
+### WF11 — Theo dõi thời hạn & nghĩa vụ (`WF11_DEADLINES_TRACKING.json`)
+
+- Schedule Trigger (07:00 AM) / Webhook Trigger (`POST /webhook/wf11-deadlines-extract`) $\rightarrow$ Truy vấn hợp đồng đang chạy $\rightarrow$ RegEx bóc tách câu chứa mốc hạn $\rightarrow$ LLM phân loại 5 nhóm nghĩa vụ (Thanh toán, Bàn giao, Gia hạn, Bảo hành, Tuân thủ) $\rightarrow$ Code chuẩn hóa ngày tuyệt đối ISO $\rightarrow$ LLM xác định chủ thể chịu trách nhiệm (Nội bộ vs Đối tác) $\rightarrow$ Code bóc tách số tiền & căn cứ điều khoản $\rightarrow$ Code tính đếm ngược ngày giờ VN (UTC+7) $\rightarrow$ Code đánh giá rủi ro phạt hợp đồng $\rightarrow$ Lưu `contract_obligations` $\rightarrow$ IF lọc mốc khẩn (Quá hạn hoặc $\le 7$ ngày) $\rightarrow$ Bắn cảnh báo sang WF12.
+
+### WF12 — Tổng hợp cảnh báo & báo cáo (`WF12_ALERTS_REPORTING.json`)
+
+- Webhook Trigger (`POST /webhook/wf12-alert-ingestion`) / Schedule Trigger $\rightarrow$ Postgres truy vấn sự kiện vi phạm WF10 & quá hạn WF11 $\rightarrow$ Code chuẩn hóa thực thể Cảnh báo (ALT-ID) $\rightarrow$ Phân loại 3 cấp độ (Critical / Warning / Info) $\rightarrow$ Code định lượng rủi ro tài chính $\rightarrow$ LLM đối chiếu căn cứ pháp lý & án lệ $\rightarrow$ LLM đề xuất giải pháp khắc phục thực tế $\rightarrow$ Code phân bổ phòng ban $\rightarrow$ Code tính chỉ số sức khỏe danh mục Portfolio Health Score $\rightarrow$ Lưu `contract_alerts` $\rightarrow$ LLM biên soạn Báo cáo điều hành Executive Dossier 3 phần $\rightarrow$ Xuất bản lên giao diện ReportsPage.
+
+## Import
+
+The n8n file is the source of truth for WF07. After changing it, update the existing workflow in n8n by importing the file while preserving its installed workflow ID, then publish/activate the updated workflow. Do not create a second active workflow with the same webhook path.
+
+In n8n, use **Workflows → Import from File...** and choose the required JSON file (`WF07_...` – `WF12_...`). Review credentials, webhook paths, and hostnames before activation. Do not commit provider tokens or other secrets in exported workflow files.
