@@ -1,0 +1,457 @@
+{
+  "name": "WF07 - Thu thập văn bản đã chọn",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wf07-legal-collection",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wf07-node-01-webhook",
+      "name": "01 - Webhook (Văn bản người dùng chọn)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        160
+      ],
+      "webhookId": "wf07-legal-collection"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nconst apiDocId = String(input.body?.apiDocId || input.apiDocId || '').trim();\nreturn [{ json: { apiDocId, inputValid: Boolean(apiDocId) } }];"
+      },
+      "id": "wf07-node-02-validate",
+      "name": "02 - Kiểm tra mã văn bản",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf07-input-valid",
+              "leftValue": "={{ $json.inputValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf07-node-03-input-if",
+      "name": "03 - IF (Input hợp lệ)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  status: 'ERROR',\n  code: 'WF07_DOCUMENT_ID_REQUIRED',\n  message: 'Thiếu apiDocId. Hãy chọn một văn bản từ kết quả tìm kiếm WF07.',\n} }];"
+      },
+      "id": "wf07-node-04-input-error",
+      "name": "04 - Phản hồi (Thiếu mã văn bản)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://backend:3001/api/legal-documents/' + encodeURIComponent($json.apiDocId) }}",
+        "options": {
+          "timeout": 70000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "wf07-node-05-detail",
+      "name": "05 - Tải chi tiết qua Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first()?.json || {};\nconst doc = response.data;\nif (!doc?.apiId || !doc.code || !doc.title) {\n  throw new Error('API không trả metadata hợp lệ cho văn bản đã chọn.');\n}\nreturn [{ json: {\n  apiDocId: doc.apiId,\n  code: String(doc.code).trim(),\n  title: String(doc.title).trim(),\n  issuer: doc.issuer || '',\n  field: doc.field || '',\n  status: doc.status || 'Chưa xác định',\n  type: doc.type || '',\n  issueDate: doc.issueDate || '',\n  effectiveDate: doc.effectiveDate || '',\n  sourceUrl: doc.sourceUrl || '',\n  summary: doc.summary || '',\n  content: doc.content || '',\n  isStored: Boolean(doc.isStored),\n  apiPayload: doc.apiPayload || null,\n  source: 'api.dulieuphapluat.vn',\n} }];"
+      },
+      "id": "wf07-node-06-normalize",
+      "name": "06 - Chuẩn hóa metadata API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst isDuplicate = Boolean(doc.isStored);\nreturn [{ json: { ...doc, isDuplicate, isNew: !isDuplicate } }];"
+      },
+      "id": "wf07-node-07-dedup",
+      "name": "07 - Kiểm tra trùng PostgreSQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf07-is-new",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf07-node-08-new-if",
+      "name": "08 - IF (Văn bản mới)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first()?.json || {};\nreturn [{ json: {\n  status: 'ALREADY_STORED',\n  message: 'Văn bản đã tồn tại trong kho PostgreSQL; không tạo bản ghi trùng.',\n  lawId: null,\n  lawCode: doc.code,\n  lawTitle: doc.title,\n} }];"
+      },
+      "id": "wf07-node-09-duplicate",
+      "name": "09 - Phản hồi (Đã có trong kho)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1650,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst rawContent = typeof doc.content === 'string' ? doc.content : '';\nconst cleaned = rawContent.replace(/\\r\\n?/g, '\\n').replace(/[\\t ]+\\n/g, '\\n').trim();\nreturn [{ json: { ...doc, content: cleaned, contentAvailable: Boolean(cleaned), contentLength: cleaned.length } }];"
+      },
+      "id": "wf07-node-10-clean",
+      "name": "10 - Làm sạch nội dung có sẵn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1650,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:3001/api/legal-research",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { code: $json.code, title: $json.title, issuer: $json.issuer, sourceUrl: $json.sourceUrl } }}",
+        "options": {
+          "timeout": 130000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "wf07-node-11-research",
+      "name": "11 - Tavily trích xuất nội dung trang",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1870,
+        40
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $('10 - Làm sạch nội dung có sẵn').first().json;\nconst response = $input.first()?.json || {};\nconst research = response.data;\nif (!response.success || typeof research?.researchContent !== 'string' || !research.researchContent.trim() || !Array.isArray(research.sources) || research.sources.length === 0) {\n  throw new Error('Tavily không trích xuất được nội dung trang cho văn bản đã chọn.');\n}\nconst text = `${doc.title} ${doc.field} ${research.researchContent}`.toLowerCase();\nlet field = doc.field || 'Chưa phân loại';\nif (text.includes('lao động') || text.includes('tiền lương')) field = 'Lao động & Tiền lương';\nelse if (text.includes('dữ liệu') || text.includes('điện tử') || text.includes('công nghệ')) field = 'Công nghệ & Dữ liệu';\nelse if (text.includes('đất đai') || text.includes('bất động sản')) field = 'Bất động sản & Đất đai';\nelse if (text.includes('thương mại') || text.includes('đầu tư') || text.includes('xây dựng')) field = 'Thương mại & Dịch vụ';\nconst slug = doc.code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nreturn [{ json: {\n  id: 'law-' + slug,\n  code: doc.code,\n  title: doc.title,\n  issuer: doc.issuer,\n  issueDate: doc.issueDate || null,\n  effectiveDate: doc.effectiveDate || null,\n  field,\n  status: doc.status,\n  summary: doc.summary,\n  researchSummary: '',\n  researchContent: research.researchContent,\n  researchSources: research.sources,\n  contentStatus: research.contentStatus,\n  content: research.researchContent,\n  sourceUrl: doc.sourceUrl,\n  source: doc.source,\n  apiPayload: doc.apiPayload,\n} }];"
+      },
+      "id": "wf07-node-12-record",
+      "name": "12 - Chuẩn hóa nội dung Tavily cho database",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2090,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:3001/api/laws",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { id: $json.id, code: $json.code, title: $json.title, issuer: $json.issuer, issueDate: $json.issueDate, effectiveDate: $json.effectiveDate, field: $json.field, status: $json.status, summary: $json.summary, researchSummary: $json.researchSummary, researchContent: $json.researchContent, researchSources: $json.researchSources, contentStatus: $json.contentStatus, content: $json.content, sourceUrl: $json.sourceUrl, source: $json.source, apiPayload: $json.apiPayload } }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "wf07-node-13-save",
+      "name": "13 - Lưu vào PostgreSQL qua Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2310,
+        40
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const saved = $input.first()?.json;\nif (!saved?.id || !saved?.code) throw new Error('Backend không trả bản ghi PostgreSQL sau khi lưu.');\nreturn [{ json: {\n  status: 'SUCCESS',\n  message: 'WF07 đã lưu nội dung trang do Tavily trích xuất vào PostgreSQL để WF08 xử lý sau.',\n  lawId: saved.id,\n  lawCode: saved.code,\n  lawTitle: saved.title,\n  contentAvailable: Boolean(saved.content),\n  contentWords: String(saved.content || '').trim().split(/\\s+/).filter(Boolean).length,\n  researchSourceCount: Array.isArray(saved.researchSources) ? saved.researchSources.length : 0,\n  contentStatus: saved.contentStatus || 'PREVIEW_ONLY',\n  completedAt: new Date().toISOString(),\n} }];"
+      },
+      "id": "wf07-node-14-success",
+      "name": "14 - Phản hồi thành công WF07",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst error = item.error;\nconst message = typeof error === 'string' ? error : error?.message || item.message;\nreturn [{ json: {\n  status: 'ERROR',\n  code: error?.code || 'WF07_UPSTREAM_OR_STORAGE_ERROR',\n  message: message || 'WF07 không thể tải chi tiết hoặc lưu văn bản. Kiểm tra API, token và backend rồi thử lại.',\n} }];"
+      },
+      "id": "wf07-node-15-api-error",
+      "name": "15 - Phản hồi lỗi backend/API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "01 - Webhook (Văn bản người dùng chọn)": {
+      "main": [
+        [
+          {
+            "node": "02 - Kiểm tra mã văn bản",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 - Kiểm tra mã văn bản": {
+      "main": [
+        [
+          {
+            "node": "03 - IF (Input hợp lệ)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 - IF (Input hợp lệ)": {
+      "main": [
+        [
+          {
+            "node": "05 - Tải chi tiết qua Backend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "04 - Phản hồi (Thiếu mã văn bản)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 - Tải chi tiết qua Backend": {
+      "main": [
+        [
+          {
+            "node": "06 - Chuẩn hóa metadata API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Phản hồi lỗi backend/API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 - Chuẩn hóa metadata API": {
+      "main": [
+        [
+          {
+            "node": "07 - Kiểm tra trùng PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 - Kiểm tra trùng PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "08 - IF (Văn bản mới)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 - IF (Văn bản mới)": {
+      "main": [
+        [
+          {
+            "node": "10 - Làm sạch nội dung có sẵn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09 - Phản hồi (Đã có trong kho)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 - Làm sạch nội dung có sẵn": {
+      "main": [
+        [
+          {
+            "node": "11 - Tavily trích xuất nội dung trang",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 - Tavily trích xuất nội dung trang": {
+      "main": [
+        [
+          {
+            "node": "12 - Chuẩn hóa nội dung Tavily cho database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Phản hồi lỗi backend/API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 - Chuẩn hóa nội dung Tavily cho database": {
+      "main": [
+        [
+          {
+            "node": "13 - Lưu vào PostgreSQL qua Backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 - Lưu vào PostgreSQL qua Backend": {
+      "main": [
+        [
+          {
+            "node": "14 - Phản hồi thành công WF07",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "15 - Phản hồi lỗi backend/API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "moyQdaWo7VUCtogV"
+}

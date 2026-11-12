@@ -1,3 +1,40 @@
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-export default defineConfig({plugins:[vue()]});
+
+const apiTarget = process.env.LEGALFLOW_API_TARGET || 'http://127.0.0.1:3001';
+const n8nTarget = process.env.LEGALFLOW_N8N_TARGET || 'http://localhost:5678';
+
+function proxyError(code, message) {
+  return (proxy) => {
+    proxy.on('error', (_error, _request, response) => {
+      if (typeof response?.writeHead !== 'function' ||
+          response.headersSent || response.writableEnded) return;
+
+      response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ code, message, error: message }));
+    });
+  };
+}
+
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    proxy: {
+      '/n8n-webhook': {
+        target: n8nTarget,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/n8n-webhook/, '/webhook'),
+        configure(proxy) {
+          proxy.on('error', (_error, _request, response) => {
+            if (response.headersSent) return;
+            response.writeHead(503, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({
+              code: 'N8N_UNAVAILABLE',
+              message: 'Không kết nối được n8n. Hãy khởi động n8n và kiểm tra workflow cần chạy đã được active.',
+            }));
+          });
+        },
+      },
+    },
+  },
+});

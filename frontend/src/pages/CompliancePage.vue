@@ -1,0 +1,1131 @@
+<script setup>
+import { ref, computed, watch } from 'vue';
+import {
+  ClipboardCheck,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  HelpCircle,
+  Search,
+  Sparkles,
+  FileText,
+  RotateCcw,
+  Download,
+  Plus,
+  ShieldCheck,
+  ArrowRight,
+  ExternalLink,
+  ChevronDown,
+  Info
+} from 'lucide-vue-next';
+import {
+  complianceCategories,
+  defaultCriteria,
+  demoEvaluations,
+  calculateComplianceScore,
+  autoScanContractContent
+} from '../data/compliance.js';
+import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
+
+const props = defineProps({
+  contracts: {
+    type: Array,
+    default: () => []
+  }
+});
+
+const emit = defineEmits(['navigate']);
+
+// State quản lý hợp đồng đang kiểm tra
+const selectedContractId = ref(props.contracts.length > 0 ? props.contracts[0].id : '');
+const activeCategory = ref('all');
+const activeStatusFilter = ref('all');
+const searchQuery = ref('');
+
+// Danh sách tiêu chí (có thể thêm tiêu chí mới)
+const criteria = ref([...defaultCriteria]);
+
+// Kết quả kiểm tra hiện tại (map theo criteriaId)
+const evaluations = ref({});
+const generalNote = ref('');
+const reportModalOpen = ref(false);
+const newCriteriaModalOpen = ref(false);
+const autoScanNotice = ref('');
+const isScanning = ref(false);
+
+// Tiêu chí mới cần thêm
+const newCriteria = ref({
+  title: '',
+  categoryId: 'authority',
+  lawReference: '',
+  importance: 'Quan trọng',
+  description: '',
+  keywords: ''
+});
+
+// Lấy thông tin hợp đồng hiện tại
+const currentContract = computed(() => {
+  return props.contracts.find(c => c.id === selectedContractId.value) || null;
+});
+
+// Nạp dữ liệu đánh giá khi đổi hợp đồng
+function loadEvaluation(contractId) {
+  if (!contractId) {
+    evaluations.value = {};
+    generalNote.value = '';
+    return;
+  }
+
+  // Ưu tiên nạp từ localStorage nếu người dùng đã lưu
+  const savedLocal = localStorage.getItem(`compliance_eval_${contractId}`);
+  if (savedLocal) {
+    try {
+      const parsed = JSON.parse(savedLocal);
+      evaluations.value = parsed.results || {};
+      generalNote.value = parsed.note || '';
+      return;
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // Nếu có dữ liệu mẫu ban đầu
+  if (demoEvaluations[contractId]) {
+    evaluations.value = structuredClone(demoEvaluations[contractId].results);
+    generalNote.value = demoEvaluations[contractId].note || '';
+  } else {
+    // Mặc định rỗng
+    evaluations.value = {};
+    generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát từ khóa" để bắt đầu.';
+  }
+}
+
+// Theo dõi khi đổi hợp đồng
+watch(selectedContractId, (newId) => {
+  loadEvaluation(newId);
+  autoScanNotice.value = '';
+}, { immediate: true });
+
+// Cập nhật khi danh sách hợp đồng thay đổi
+watch(() => props.contracts, (newList) => {
+  if (!selectedContractId.value && newList.length > 0) {
+    selectedContractId.value = newList[0].id;
+  }
+}, { immediate: true });
+
+// Đổi trạng thái của một tiêu chí
+function setStatus(criteriaId, status) {
+  if (!evaluations.value[criteriaId]) {
+    evaluations.value[criteriaId] = { status, evidence: '' };
+  } else {
+    evaluations.value[criteriaId].status = status;
+  }
+  saveCurrentEvaluation();
+}
+
+// Cập nhật dẫn chứng / ghi chú của tiêu chí
+function setEvidence(criteriaId, text) {
+  if (!evaluations.value[criteriaId]) {
+    evaluations.value[criteriaId] = { status: 'pending', evidence: text };
+  } else {
+    evaluations.value[criteriaId].evidence = text;
+  }
+  saveCurrentEvaluation();
+}
+
+// Lưu đánh giá vào localStorage
+function saveCurrentEvaluation() {
+  if (!selectedContractId.value) return;
+  const data = {
+    contractId: selectedContractId.value,
+    updatedAt: new Date().toISOString(),
+    auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+    note: generalNote.value,
+    results: evaluations.value
+  };
+  try {
+    localStorage.setItem(`compliance_eval_${selectedContractId.value}`, JSON.stringify(data));
+  } catch (e) {
+    console.warn('Không thể lưu localStorage:', e);
+  }
+}
+
+// Thực hiện rà soát tự động qua n8n WF10 (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
+async function triggerAutoScan() {
+  if (!currentContract.value || isScanning.value) return;
+  const content = currentContract.value.content || '';
+  if (!content.trim()) {
+    autoScanNotice.value = 'Hợp đồng này chưa có nội dung văn bản để quét kiểm tra!';
+    return;
+  }
+
+  isScanning.value = true;
+  autoScanNotice.value = 'Đang gửi hợp đồng sang n8n (WF10) & Gemini AI để rà soát 12 tiêu chí...';
+
+  try {
+    const res = await callN8nWebhook('wf10-compliance-check', {
+      contractId: currentContract.value.id,
+      title: currentContract.value.title,
+      partner: currentContract.value.partner,
+      type: currentContract.value.type,
+      stage: currentContract.value.stage,
+      start: currentContract.value.start,
+      end: currentContract.value.end,
+      content,
+      criteria: criteria.value
+    });
+
+    if (res && res.evaluations && typeof res.evaluations === 'object') {
+      evaluations.value = {
+        ...evaluations.value,
+        ...res.evaluations
+      };
+      saveCurrentEvaluation();
+      autoScanNotice.value = `WF10 (n8n + Gemini + PostgreSQL) đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí! Điểm tuân thủ: ${res.complianceScore}% (${res.complianceStatus}).`;
+    } else {
+      throw new Error('Phản hồi WF10 chưa hợp lệ');
+    }
+  } catch (err) {
+    const scannedResults = autoScanContractContent(content, criteria.value);
+    evaluations.value = {
+      ...evaluations.value,
+      ...scannedResults
+    };
+    saveCurrentEvaluation();
+    autoScanNotice.value = `Không kết nối được n8n (${err.message}); đã tự động rà soát từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
+  } finally {
+    isScanning.value = false;
+    setTimeout(() => autoScanNotice.value = '', 7000);
+  }
+}
+
+function downloadComplianceReport() {
+  if (!currentContract.value) return;
+  const lines = [
+    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG (WF10)`,
+    `Hợp đồng: ${currentContract.value.title} (${currentContract.value.id})`,
+    `Đối tác: ${currentContract.value.partner}`,
+    `Tỷ lệ tuân thủ: ${stats.value.score}% - ${stats.value.statusText}`,
+    `Đạt: ${stats.value.passCount} | Cần lưu ý: ${stats.value.warningCount} | Vi phạm: ${stats.value.failCount}`,
+    ``,
+    `CHI TIẾT TIÊU CHÍ:`
+  ];
+  for (const c of criteria.value) {
+    const ev = evaluations.value[c.id] || { status: 'pending', evidence: '' };
+    lines.push(`- [${c.id}] ${c.title}: ${ev.status.toUpperCase()} | Dẫn chứng: ${ev.evidence || 'Chưa có'}`);
+  }
+  downloadTextFile(`bien-ban-tuan-thu-${currentContract.value.id}.txt`, '\uFEFF' + lines.join('\n'));
+  reportModalOpen.value = false;
+  autoScanNotice.value = 'Đã tải xuống biên bản kiểm tra tuân thủ!';
+  setTimeout(() => autoScanNotice.value = '', 4000);
+}
+
+// Đặt lại kết quả về mẫu ban đầu
+function resetEvaluation() {
+  if (!selectedContractId.value) return;
+  if (confirm('Khôi phục kết quả kiểm tra của hợp đồng này về ban đầu?')) {
+    localStorage.removeItem(`compliance_eval_${selectedContractId.value}`);
+    loadEvaluation(selectedContractId.value);
+    autoScanNotice.value = 'Đã khôi phục kết quả kiểm tra.';
+    setTimeout(() => autoScanNotice.value = '', 3000);
+  }
+}
+
+// Thêm tiêu chí mới
+function addCustomCriteria() {
+  if (!newCriteria.value.title.trim()) return;
+  const nextId = `C${String(criteria.value.length + 1).padStart(2, '0')}`;
+  const keywordsArr = newCriteria.value.keywords
+    ? newCriteria.value.keywords.split(',').map(s => s.trim()).filter(Boolean)
+    : [];
+
+  const item = {
+    id: nextId,
+    categoryId: newCriteria.value.categoryId,
+    title: newCriteria.value.title.trim(),
+    lawReference: newCriteria.value.lawReference.trim() || 'Quy chuẩn nội bộ doanh nghiệp',
+    importance: newCriteria.value.importance,
+    description: newCriteria.value.description.trim() || 'Tiêu chí do chuyên viên pháp chế bổ sung.',
+    keywords: keywordsArr
+  };
+
+  criteria.value.push(item);
+  newCriteriaModalOpen.value = false;
+  newCriteria.value = {
+    title: '',
+    categoryId: 'authority',
+    lawReference: '',
+    importance: 'Quan trọng',
+    description: '',
+    keywords: ''
+  };
+  autoScanNotice.value = `Đã bổ sung tiêu chí ${nextId} vào checklist!`;
+  setTimeout(() => autoScanNotice.value = '', 4000);
+}
+
+// Thống kê tuân thủ
+const stats = computed(() => {
+  return calculateComplianceScore(evaluations.value, criteria.value);
+});
+
+// Danh sách tiêu chí đã lọc
+const filteredCriteria = computed(() => {
+  return criteria.value.filter(c => {
+    // Lọc theo nhóm
+    if (activeCategory.value !== 'all' && c.categoryId !== activeCategory.value) {
+      return false;
+    }
+    // Lọc theo trạng thái
+    const evalItem = evaluations.value[c.id];
+    const status = evalItem ? evalItem.status : 'pending';
+    if (activeStatusFilter.value !== 'all' && status !== activeStatusFilter.value) {
+      return false;
+    }
+    // Lọc theo từ khóa tìm kiếm
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.toLowerCase();
+      const matchTitle = c.title.toLowerCase().includes(q);
+      const matchLaw = c.lawReference.toLowerCase().includes(q);
+      const matchDesc = c.description.toLowerCase().includes(q);
+      const matchEvidence = evalItem && evalItem.evidence && evalItem.evidence.toLowerCase().includes(q);
+      if (!matchTitle && !matchLaw && !matchDesc && !matchEvidence) {
+        return false;
+      }
+    }
+    return true;
+  });
+});
+</script>
+
+<template>
+  <div class="compliance-page">
+    <!-- Header giới thiệu WF10 -->
+    <section class="panel wf-intro-panel">
+      <div class="section-head">
+        <div>
+          <div class="wf-badge-tag">
+            <span class="wf-code">WF10</span>
+            <span>QUẢN LÝ TUÂN THỦ · THÀNH VIÊN 4</span>
+          </div>
+          <h2>Kiểm tra checklist tuân thủ theo tiêu chí đã xác định</h2>
+          <p class="muted">
+            Rà soát đối chiếu từng điều khoản hợp đồng với các tiêu chuẩn pháp lý (Bộ luật Dân sự, Luật Thương mại, Luật Sở hữu trí tuệ...) và quy định nội bộ.
+          </p>
+        </div>
+        <div class="wf-actions">
+          <button class="button secondary" @click="triggerAutoScan" :disabled="!currentContract || isScanning">
+            <Sparkles :size="16" /> {{ isScanning ? 'Đang chạy WF10 (n8n + AI)...' : 'Tự động rà soát (Auto-Scan)' }}
+          </button>
+          <button class="button primary" @click="reportModalOpen = true" :disabled="!currentContract">
+            <FileText :size="16" /> Xuất biên bản tuân thủ
+          </button>
+        </div>
+      </div>
+
+      <!-- Thông báo khi Auto-scan -->
+      <div v-if="autoScanNotice" class="auto-scan-banner">
+        <Sparkles :size="16" />
+        <span>{{ autoScanNotice }}</span>
+      </div>
+
+      <!-- Thẻ chỉ số tổng quan (Compliance KPI Cards) -->
+      <div class="compliance-kpi-grid">
+        <div class="kpi-card" :style="{ borderColor: stats.color }">
+          <div class="kpi-header">
+            <span>TỶ LỆ TUÂN THỦ</span>
+            <ShieldCheck :size="20" :style="{ color: stats.color }" />
+          </div>
+          <div class="kpi-value" :style="{ color: stats.color }">{{ stats.score }}%</div>
+          <div class="kpi-status">{{ stats.statusText }}</div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" :style="{ width: stats.score + '%', background: stats.color }"></div>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span>ĐẠT YÊU CẦU</span>
+            <CheckCircle2 :size="18" class="text-success" />
+          </div>
+          <div class="kpi-value text-success">{{ stats.passCount }} <small>/ {{ stats.total }}</small></div>
+          <div class="kpi-desc">Tiêu chí tuân thủ đầy đủ, có căn cứ rõ ràng</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span>CẦN LƯU Ý / SỬA</span>
+            <AlertTriangle :size="18" class="text-warning" />
+          </div>
+          <div class="kpi-value text-warning">{{ stats.warningCount }}</div>
+          <div class="kpi-desc">Điều khoản chưa rõ hoặc khuyến nghị bổ sung</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span>VI PHẠM / CHƯA ĐẠT</span>
+            <XCircle :size="18" class="text-danger" />
+          </div>
+          <div class="kpi-value text-danger">{{ stats.failCount }}</div>
+          <div class="kpi-desc">Trái quy định pháp luật hoặc thiếu yếu tố cốt lõi</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chọn hợp đồng & Bộ lọc điều khiển -->
+    <div class="controls-bar panel">
+      <div class="contract-selector-wrap">
+        <label>
+          <b>Hợp đồng đang kiểm tra:</b>
+          <select v-model="selectedContractId" class="contract-select">
+            <option v-for="c in contracts" :key="c.id" :value="c.id">
+              {{ c.title }} ({{ c.partner }}) — {{ c.type }}
+            </option>
+          </select>
+        </label>
+        <span v-if="currentContract" class="contract-summary-pill">
+          Giai đoạn: <b>{{ currentContract.stage === 'signed' ? 'Đã ký' : 'Bản nháp' }}</b>
+        </span>
+      </div>
+
+      <div class="filter-actions-row">
+        <!-- Tìm kiếm tiêu chí -->
+        <label class="search">
+          <Search :size="17" />
+          <input v-model="searchQuery" placeholder="Tìm tiêu chí, văn bản luật, từ khóa..." />
+        </label>
+
+        <!-- Lọc theo trạng thái -->
+        <select v-model="activeStatusFilter" class="status-select">
+          <option value="all">Tất cả trạng thái ({{ criteria.length }})</option>
+          <option value="pass">Đạt chuẩn ({{ stats.passCount }})</option>
+          <option value="warning">Cần lưu ý ({{ stats.warningCount }})</option>
+          <option value="fail">Không đạt ({{ stats.failCount }})</option>
+          <option value="pending">Chưa rà soát ({{ stats.pendingCount }})</option>
+        </select>
+
+        <button class="button secondary small-btn" @click="newCriteriaModalOpen = true">
+          <Plus :size="15" /> Thêm tiêu chí
+        </button>
+        <button class="icon-button" title="Khôi phục đánh giá mẫu" @click="resetEvaluation">
+          <RotateCcw :size="17" />
+        </button>
+      </div>
+
+      <!-- Tab danh mục tiêu chí -->
+      <div class="category-tabs">
+        <button
+          :class="{ active: activeCategory === 'all' }"
+          @click="activeCategory = 'all'"
+        >
+          Tất cả nhóm ({{ criteria.length }})
+        </button>
+        <button
+          v-for="cat in complianceCategories"
+          :key="cat.id"
+          :class="{ active: activeCategory === cat.id }"
+          @click="activeCategory = cat.id"
+        >
+          {{ cat.name }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Bảng danh sách Checklist chi tiết -->
+    <div class="checklist-container">
+      <div v-if="!filteredCriteria.length" class="panel empty-state">
+        <AlertTriangle :size="32" class="text-warning" />
+        <h3>Không tìm thấy tiêu chí phù hợp</h3>
+        <p class="muted">Hãy thử thay đổi từ khóa tìm kiếm hoặc bỏ bộ lọc trạng thái.</p>
+      </div>
+
+      <article
+        v-for="item in filteredCriteria"
+        :key="item.id"
+        class="panel criteria-card"
+        :class="{
+          'status-pass': evaluations[item.id]?.status === 'pass',
+          'status-warning': evaluations[item.id]?.status === 'warning',
+          'status-fail': evaluations[item.id]?.status === 'fail'
+        }"
+      >
+        <div class="criteria-top">
+          <div class="criteria-meta">
+            <span class="criteria-id">{{ item.id }}</span>
+            <span class="criteria-importance" :class="item.importance === 'Bắt buộc' ? 'tag-mandatory' : 'tag-important'">
+              {{ item.importance }}
+            </span>
+            <span class="criteria-cat">
+              {{ complianceCategories.find(c => c.id === item.categoryId)?.name }}
+            </span>
+          </div>
+
+          <!-- Nút chọn trạng thái nhanh -->
+          <div class="status-btn-group" role="group" :aria-label="'Trạng thái ' + item.id">
+            <button
+              class="status-btn pass"
+              :class="{ selected: evaluations[item.id]?.status === 'pass' }"
+              @click="setStatus(item.id, 'pass')"
+              title="Đạt chuẩn"
+            >
+              <CheckCircle2 :size="14" /> Đạt
+            </button>
+            <button
+              class="status-btn warning"
+              :class="{ selected: evaluations[item.id]?.status === 'warning' }"
+              @click="setStatus(item.id, 'warning')"
+              title="Cần bổ sung / Lưu ý"
+            >
+              <AlertTriangle :size="14" /> Cần lưu ý
+            </button>
+            <button
+              class="status-btn fail"
+              :class="{ selected: evaluations[item.id]?.status === 'fail' }"
+              @click="setStatus(item.id, 'fail')"
+              title="Không đạt / Vi phạm"
+            >
+              <XCircle :size="14" /> Không đạt
+            </button>
+            <button
+              class="status-btn pending"
+              :class="{ selected: !evaluations[item.id] || evaluations[item.id]?.status === 'pending' }"
+              @click="setStatus(item.id, 'pending')"
+              title="Chưa kiểm tra"
+            >
+              <HelpCircle :size="14" /> Chưa duyệt
+            </button>
+          </div>
+        </div>
+
+        <div class="criteria-body">
+          <h3 class="criteria-title">{{ item.title }}</h3>
+          <p class="criteria-desc">{{ item.description }}</p>
+          <div class="law-ref">
+            <b>Căn cứ pháp lý:</b> <span>{{ item.lawReference }}</span>
+          </div>
+        </div>
+
+        <!-- Ô ghi chú & trích dẫn dẫn chứng -->
+        <div class="evidence-box">
+          <label>
+            <span class="evidence-label">
+              <FileText :size="13" /> Trích dẫn điều khoản / Ghi chú rà soát của chuyên viên:
+            </span>
+            <textarea
+              :value="evaluations[item.id]?.evidence || ''"
+              @input="setEvidence(item.id, $event.target.value)"
+              placeholder="Nhập dẫn chứng số điều khoản trong hợp đồng hoặc ghi chú rủi ro phát hiện..."
+              rows="2"
+            ></textarea>
+          </label>
+        </div>
+      </article>
+    </div>
+
+    <!-- Modal xuất biên bản tuân thủ -->
+    <div v-if="reportModalOpen" class="modal-backdrop" @click.self="reportModalOpen = false">
+      <div class="modal report-modal">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">LEGALFLOW · WF10 AUDIT REPORT</span>
+            <h2>Biên bản kiểm tra tuân thủ hợp đồng</h2>
+          </div>
+          <button class="icon-button" @click="reportModalOpen = false">✕</button>
+        </div>
+
+        <div v-if="currentContract" class="report-content">
+          <div class="report-meta-box">
+            <div><b>Tên hợp đồng:</b> {{ currentContract.title }}</div>
+            <div><b>Đối tác:</b> {{ currentContract.partner }}</div>
+            <div><b>Loại hợp đồng:</b> {{ currentContract.type }}</div>
+            <div><b>Người rà soát:</b> Thành viên 4 (Quản lý tuân thủ)</div>
+            <div><b>Ngày rà soát:</b> {{ new Date().toLocaleDateString('vi-VN') }}</div>
+            <div>
+              <b>Điểm số tuân thủ:</b>
+              <span :style="{ color: stats.color, fontWeight: '700' }">
+                {{ stats.score }}% ({{ stats.statusText }})
+              </span>
+            </div>
+          </div>
+
+          <div class="report-section">
+            <h3>1. Kết quả kiểm tra tổng hợp</h3>
+            <ul>
+              <li>Tổng số tiêu chí kiểm tra: <b>{{ stats.total }}</b></li>
+              <li class="text-success">Số tiêu chí Đạt: <b>{{ stats.passCount }}</b></li>
+              <li class="text-warning">Số tiêu chí Cần xem xét / Bổ sung: <b>{{ stats.warningCount }}</b></li>
+              <li class="text-danger">Số tiêu chí Không đạt / Vi phạm: <b>{{ stats.failCount }}</b></li>
+            </ul>
+          </div>
+
+          <div class="report-section">
+            <h3>2. Ý kiến và đề xuất của chuyên viên pháp chế</h3>
+            <textarea
+              v-model="generalNote"
+              @change="saveCurrentEvaluation"
+              rows="3"
+              class="report-textarea"
+              placeholder="Nhập khuyến nghị tổng thể cho ban lãnh đạo hoặc đội ngũ đàm phán..."
+            ></textarea>
+          </div>
+
+          <div class="report-section">
+            <h3>3. Danh sách các điểm cần khắc phục trước khi ký</h3>
+            <div class="issues-list">
+              <template v-for="c in criteria" :key="c.id">
+                <div
+                  v-if="evaluations[c.id]?.status === 'warning' || evaluations[c.id]?.status === 'fail'"
+                  class="issue-item"
+                  :class="evaluations[c.id]?.status === 'fail' ? 'issue-fail' : 'issue-warn'"
+                >
+                  <div class="issue-title">
+                    <b>[{{ c.id }}] {{ c.title }}</b> —
+                    <span>{{ evaluations[c.id]?.status === 'fail' ? 'KHÔNG ĐẠT' : 'CẦN LƯU Ý' }}</span>
+                  </div>
+                  <div class="issue-evidence">
+                    <i>Ghi chú / Dẫn chứng:</i> {{ evaluations[c.id]?.evidence || 'Chưa ghi rõ dẫn chứng cụ thể.' }}
+                  </div>
+                  <div class="issue-law">
+                    <small>Căn cứ: {{ c.lawReference }}</small>
+                  </div>
+                </div>
+              </template>
+              <p v-if="stats.warningCount === 0 && stats.failCount === 0" class="muted">
+                Hợp đồng không có điểm cảnh báo hay vi phạm nào. Đủ điều kiện tiến hành phê duyệt.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="button secondary" @click="reportModalOpen = false">Đóng</button>
+          <button class="button primary" @click="downloadComplianceReport">
+            <Download :size="16" /> Lưu biên bản
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal thêm tiêu chí mới -->
+    <div v-if="newCriteriaModalOpen" class="modal-backdrop" @click.self="newCriteriaModalOpen = false">
+      <div class="modal">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">WF10 CONFIGURATION</span>
+            <h2>Thêm tiêu chí tuân thủ mới</h2>
+          </div>
+          <button class="icon-button" @click="newCriteriaModalOpen = false">✕</button>
+        </div>
+
+        <form @submit.prevent="addCustomCriteria">
+          <label>
+            <span>Tên tiêu chí kiểm tra:</span>
+            <input v-model="newCriteria.title" required placeholder="Ví dụ: Quy định thời hạn bảo hành phần mềm..." />
+          </label>
+
+          <div class="form-grid">
+            <label>
+              <span>Nhóm tiêu chí:</span>
+              <select v-model="newCriteria.categoryId">
+                <option v-for="cat in complianceCategories" :key="cat.id" :value="cat.id">
+                  {{ cat.name }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>Mức độ ưu tiên:</span>
+              <select v-model="newCriteria.importance">
+                <option value="Bắt buộc">Bắt buộc</option>
+                <option value="Quan trọng">Quan trọng</option>
+                <option value="Khuyến nghị">Khuyến nghị</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Căn cứ pháp lý / Quy chuẩn:</span>
+            <input v-model="newCriteria.lawReference" placeholder="Ví dụ: Điều 518 Bộ luật Dân sự 2015..." />
+          </label>
+
+          <label>
+            <span>Mô tả chi tiết nội dung cần kiểm tra:</span>
+            <textarea v-model="newCriteria.description" rows="2" placeholder="Giải thích yêu cầu cần đáp ứng..."></textarea>
+          </label>
+
+          <label>
+            <span>Từ khóa quét tự động (phân tách bởi dấu phẩy):</span>
+            <input v-model="newCriteria.keywords" placeholder="Ví dụ: bảo hành, sửa lỗi, 12 tháng, bảo trì" />
+          </label>
+
+          <div class="form-actions">
+            <button type="button" class="button secondary" @click="newCriteriaModalOpen = false">Hủy</button>
+            <button type="submit" class="button primary">Thêm vào Checklist</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.compliance-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.wf-intro-panel {
+  background: linear-gradient(135deg, #ffffff 0%, #f7f9fe 100%);
+  border-left: 4px solid #b37728;
+}
+
+.wf-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #fdf5ea;
+  color: #925c15;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.wf-code {
+  background: #b37728;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.wf-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auto-scan-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #eef5ff;
+  border: 1px solid #c8ddfd;
+  color: #1e52a8;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 16px;
+  animation: fadeIn 0.3s ease;
+}
+
+.compliance-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-top: 18px;
+}
+
+.kpi-card {
+  background: white;
+  border: 1px solid #e2e8f2;
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: #7b889b;
+  letter-spacing: 0.5px;
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.2;
+}
+
+.kpi-value small {
+  font-size: 14px;
+  color: #8b98aa;
+  font-weight: 500;
+  display: inline;
+}
+
+.kpi-status {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kpi-desc {
+  font-size: 10px;
+  color: #8592a6;
+  line-height: 1.4;
+}
+
+.progress-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: #eef2f7;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.controls-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.contract-selector-wrap {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.contract-selector-wrap label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.contract-select {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f385c;
+  padding: 8px 12px;
+  min-width: 280px;
+}
+
+.contract-summary-pill {
+  font-size: 11px;
+  background: #f1f4f9;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #55667e;
+}
+
+.filter-actions-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filter-actions-row .search {
+  flex: 1;
+  min-width: 240px;
+}
+
+.status-select {
+  font-size: 11px;
+}
+
+.small-btn {
+  padding: 6px 12px;
+  min-height: 36px;
+}
+
+.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid #edf1f7;
+  padding-top: 12px;
+}
+
+.category-tabs button {
+  background: #f7f9fc;
+  border: 1px solid #e2e8f2;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #627289;
+  transition: all 0.2s ease;
+}
+
+.category-tabs button.active {
+  background: #2864dd;
+  color: white;
+  border-color: #2864dd;
+  font-weight: 600;
+}
+
+.checklist-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.criteria-card {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-left: 4px solid #cbd5e1;
+}
+
+.criteria-card.status-pass {
+  border-left-color: #16a34a;
+}
+
+.criteria-card.status-warning {
+  border-left-color: #d97706;
+}
+
+.criteria-card.status-fail {
+  border-left-color: #e11d48;
+}
+
+.criteria-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.criteria-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.criteria-id {
+  font-size: 11px;
+  font-weight: 700;
+  background: #edf2f9;
+  color: #354e70;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.criteria-importance {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.tag-mandatory {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.tag-important {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.criteria-cat {
+  font-size: 10px;
+  color: #8391a4;
+}
+
+.status-btn-group {
+  display: inline-flex;
+  gap: 5px;
+  background: #f3f6fa;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #64748b;
+  transition: all 0.15s ease;
+}
+
+.status-btn.pass.selected {
+  background: #16a34a;
+  color: white;
+  font-weight: 600;
+}
+
+.status-btn.warning.selected {
+  background: #d97706;
+  color: white;
+  font-weight: 600;
+}
+
+.status-btn.fail.selected {
+  background: #e11d48;
+  color: white;
+  font-weight: 600;
+}
+
+.status-btn.pending.selected {
+  background: #94a3b8;
+  color: white;
+  font-weight: 600;
+}
+
+.criteria-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0 0 4px;
+}
+
+.criteria-desc {
+  font-size: 12px;
+  color: #55657d;
+  margin: 0 0 8px;
+}
+
+.law-ref {
+  font-size: 11px;
+  color: #4b6487;
+  background: #f7f9fc;
+  padding: 6px 10px;
+  border-radius: 6px;
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.evidence-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.evidence-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.evidence-box textarea {
+  font-size: 11px;
+  line-height: 1.6;
+  background: #fcfdfe;
+}
+
+.text-success { color: #16a34a; }
+.text-warning { color: #d97706; }
+.text-danger { color: #e11d48; }
+
+.empty-state {
+  text-align: center;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.report-modal {
+  max-width: 750px;
+}
+
+.report-meta-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  font-size: 11px;
+  margin-bottom: 16px;
+}
+
+.report-section {
+  margin-bottom: 18px;
+}
+
+.report-section h3 {
+  font-size: 13px;
+  color: #1e3a5f;
+  margin-bottom: 8px;
+}
+
+.report-section ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.report-textarea {
+  width: 100%;
+  font-size: 11px;
+}
+
+.issues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.issue-item {
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 11px;
+}
+
+.issue-fail {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #9f1239;
+}
+
+.issue-warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.issue-title {
+  margin-bottom: 4px;
+}
+
+.issue-evidence {
+  font-size: 10px;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 900px) {
+  .compliance-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .compliance-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .criteria-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .status-btn-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+</style>

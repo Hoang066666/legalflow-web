@@ -1,0 +1,11 @@
+LUẬT GIAO DỊCH ĐIỆN TỬ NĂM 2023 (Số: 20/2023/QH15)
+
+Điều 9: Giá trị pháp lý của thông điệp dữ liệu
+Thông tin trong thông điệp dữ liệu không bị phủ nhận giá trị pháp lý chỉ vì thông tin đó được thể hiện dưới dạng thông điệp dữ liệu.
+
+Điều 10: Thông điệp dữ liệu có giá trị như văn bản giấy
+Trường hợp pháp luật yêu cầu thông tin phải được thể hiện bằng văn bản thì thông điệp dữ liệu được coi là đáp ứng yêu cầu này nếu thông tin chứa trong thông điệp dữ liệu đó có thể truy cập và sử dụng được để tham chiếu khi cần thiết.
+
+Điều 22: Chữ ký điện tử và chữ ký số an toàn
+1. Chữ ký điện tử chuyên dùng bảo đảm an toàn hoặc chữ ký số có giá trị pháp lý tương đương chữ ký tay của cá nhân trong văn bản giấy.
+2. Khi giao kết hợp đồng điện tử, các bên có quyền thỏa thuận sử dụng chữ ký điện tử an toàn.
