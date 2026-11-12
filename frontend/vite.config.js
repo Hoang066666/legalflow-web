@@ -37,6 +37,11 @@ export default defineConfig({
           });
         },
       },
+      '/api-n8n': {
+        target: n8nTarget,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api-n8n/, ''),
+      },
     },
   },
 });
