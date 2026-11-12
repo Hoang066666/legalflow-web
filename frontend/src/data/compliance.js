@@ -122,45 +122,74 @@ export const defaultCriteria = [
 ];
 
 // Dữ liệu đánh giá mẫu lưu theo contractId để chạy thử nghiệm giao diện
-export const demoEvaluations = {
-  'HD-2026-001': {
-    checkedAt: '2026-11-03 14:30',
-    auditor: 'Thành viên 4 (Quản lý tuân thủ)',
-    note: 'Hợp đồng đáp ứng cơ bản chuẩn pháp lý. Cần lưu ý điều chỉnh mức phạt vi phạm để tránh vượt trần 8% Luật Thương mại.',
-    results: {
-      C01: { status: 'pass', evidence: 'Thông tin bên A và bên B đầy đủ mã số thuế và trụ sở tại Hà Nội.' },
-      C02: { status: 'pass', evidence: 'Đại diện theo pháp luật (Tổng Giám đốc) trực tiếp ký kết.' },
-      C03: { status: 'pass', evidence: 'Phụ lục 01 mô tả cụ thể 5 module phần mềm cần triển khai.' },
-      C04: { status: 'warning', evidence: 'Chưa có quy định về thời hạn phản hồi biên bản nghiệm thu (khuyến nghị bổ sung: 05 ngày làm việc).' },
-      C05: { status: 'pass', evidence: 'Giá trị hợp đồng tính bằng VNĐ (480.000.000 VNĐ).' },
-      C06: { status: 'pass', evidence: 'Thanh toán chia 3 đợt theo mốc tiến độ kèm hóa đơn điện tử hợp lệ.' },
-      C07: { status: 'warning', evidence: 'Điều khoản ghi phạt 10% khi chậm tiến độ — cần sửa lại thành tối đa 8% theo Điều 301 LTM 2005.' },
-      C08: { status: 'pass', evidence: 'Bồi thường theo thiệt hại thực tế phát sinh.' },
-      C09: { status: 'pass', evidence: 'Có điều khoản bảo mật 2 năm sau ngày thanh lý hợp đồng.' },
-      C10: { status: 'pass', evidence: 'Bên thuê sở hữu toàn bộ mã nguồn sau khi hoàn tất thanh toán đợt cuối.' },
-      C11: { status: 'pass', evidence: 'Quy định chi tiết sự kiện bất khả kháng và thủ tục thông báo trong 48h.' },
-      C12: { status: 'pass', evidence: 'Tranh chấp đưa ra Trung tâm Trọng tài Quốc tế Việt Nam (VIAC).' }
-    }
-  },
-  'HD-2026-002': {
-    checkedAt: '2026-11-02 09:15',
-    auditor: 'Thành viên 4 (Quản lý tuân thủ)',
-    note: 'Hợp đồng dịch vụ bảo trì định kỳ, đạt chuẩn tuân thủ cao (92%).',
-    results: {
-      C01: { status: 'pass', evidence: 'Đã đối chiếu thông tin MST trên Cổng thông tin đăng ký doanh nghiệp.' },
-      C02: { status: 'pass', evidence: 'Có Giấy ủy quyền số 12/GUQ-2026 đính kèm hợp đồng.' },
-      C03: { status: 'pass', evidence: 'Danh mục hệ thống và checklist bảo trì định kỳ đính kèm.' },
-      C04: { status: 'pass', evidence: 'Nghiệm thu theo biên bản kiểm tra dịch vụ hàng tháng.' },
-      C05: { status: 'pass', evidence: 'Đơn giá thanh toán bằng VNĐ.' },
-      C06: { status: 'pass', evidence: 'Thanh toán vào ngày 15 hàng tháng sau khi nhận hóa đơn GTGT.' },
-      C07: { status: 'pass', evidence: 'Mức phạt vi phạm thỏa thuận 5% giá trị đợt vi phạm (đúng luật).' },
-      C08: { status: 'pass', evidence: 'Bồi thường căn cứ tổn thất trực tiếp.' },
-      C09: { status: 'pass', evidence: 'Cam kết bảo mật dữ liệu khách hàng lưu trên máy chủ.' },
-      C10: { status: 'pass', evidence: 'Bên cung cấp dịch vụ không được lưu trữ dữ liệu sau bảo trì.' },
-      C11: { status: 'pass', evidence: 'Đầy đủ điều khoản miễn trách do sự kiện bất khả kháng.' },
-      C12: { status: 'pass', evidence: 'Tranh chấp giải quyết tại Tòa án nhân dân TP. Hà Nội.' }
-    }
+const evaluationHD1 = {
+  checkedAt: '2026-11-03 14:30',
+  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  note: 'Hợp đồng đáp ứng cơ bản chuẩn pháp lý. Cần lưu ý điều chỉnh mức phạt vi phạm để tránh vượt trần 8% Luật Thương mại.',
+  results: {
+    C01: { status: 'pass', evidence: 'Thông tin bên A và bên B đầy đủ mã số thuế và trụ sở tại Hà Nội.' },
+    C02: { status: 'pass', evidence: 'Đại diện theo pháp luật (Tổng Giám đốc) trực tiếp ký kết.' },
+    C03: { status: 'pass', evidence: 'Phụ lục 01 mô tả cụ thể 5 module phần mềm cần triển khai.' },
+    C04: { status: 'warning', evidence: 'Chưa có quy định về thời hạn phản hồi biên bản nghiệm thu (khuyến nghị bổ sung: 05 ngày làm việc).' },
+    C05: { status: 'pass', evidence: 'Giá trị hợp đồng tính bằng VNĐ (480.000.000 VNĐ).' },
+    C06: { status: 'pass', evidence: 'Thanh toán chia 3 đợt theo mốc tiến độ kèm hóa đơn điện tử hợp lệ.' },
+    C07: { status: 'warning', evidence: 'Điều khoản ghi phạt 10% khi chậm tiến độ — cần sửa lại thành tối đa 8% theo Điều 301 LTM 2005.' },
+    C08: { status: 'pass', evidence: 'Bồi thường theo thiệt hại thực tế phát sinh.' },
+    C09: { status: 'pass', evidence: 'Có điều khoản bảo mật 2 năm sau ngày thanh lý hợp đồng.' },
+    C10: { status: 'pass', evidence: 'Bên thuê sở hữu toàn bộ mã nguồn sau khi hoàn tất thanh toán đợt cuối.' },
+    C11: { status: 'pass', evidence: 'Quy định chi tiết sự kiện bất khả kháng và thủ tục thông báo trong 48h.' },
+    C12: { status: 'pass', evidence: 'Tranh chấp đưa ra Trung tâm Trọng tài Quốc tế Việt Nam (VIAC).' }
   }
+};
+
+const evaluationHD2 = {
+  checkedAt: '2026-11-02 09:15',
+  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  note: 'Hợp đồng dịch vụ bảo trì định kỳ, đạt chuẩn tuân thủ cao (92%).',
+  results: {
+    C01: { status: 'pass', evidence: 'Đã đối chiếu thông tin MST trên Cổng thông tin đăng ký doanh nghiệp.' },
+    C02: { status: 'pass', evidence: 'Có Giấy ủy quyền số 12/GUQ-2026 đính kèm hợp đồng.' },
+    C03: { status: 'pass', evidence: 'Danh mục hệ thống và checklist bảo trì định kỳ đính kèm.' },
+    C04: { status: 'pass', evidence: 'Nghiệm thu theo biên bản kiểm tra dịch vụ hàng tháng.' },
+    C05: { status: 'pass', evidence: 'Đơn giá thanh toán bằng VNĐ.' },
+    C06: { status: 'pass', evidence: 'Thanh toán vào ngày 15 hàng tháng sau khi nhận hóa đơn GTGT.' },
+    C07: { status: 'pass', evidence: 'Mức phạt vi phạm thỏa thuận 5% giá trị đợt vi phạm (đúng luật).' },
+    C08: { status: 'pass', evidence: 'Bồi thường căn cứ tổn thất trực tiếp.' },
+    C09: { status: 'pass', evidence: 'Cam kết bảo mật dữ liệu khách hàng lưu trên máy chủ.' },
+    C10: { status: 'pass', evidence: 'Bên cung cấp dịch vụ không được lưu trữ dữ liệu sau bảo trì.' },
+    C11: { status: 'pass', evidence: 'Đầy đủ điều khoản miễn trách do sự kiện bất khả kháng.' },
+    C12: { status: 'pass', evidence: 'Tranh chấp giải quyết tại Tòa án nhân dân TP. Hà Nội.' }
+  }
+};
+
+const evaluationHD3 = {
+  checkedAt: '2026-10-27 15:00',
+  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  note: 'Thỏa thuận bảo mật thông tin (NDA) đạt chuẩn tuân thủ 100%.',
+  results: {
+    C01: { status: 'pass', evidence: 'Tư cách pháp nhân các bên đầy đủ.' },
+    C02: { status: 'pass', evidence: 'Đại diện hợp pháp ký kết.' },
+    C03: { status: 'pass', evidence: 'Phạm vi thông tin bảo mật xác định rõ.' },
+    C04: { status: 'pass', evidence: 'Quy trình bàn giao thông tin có biên bản.' },
+    C05: { status: 'pass', evidence: 'Không phát sinh nghĩa vụ thanh toán tiền tệ.' },
+    C06: { status: 'pass', evidence: 'Không áp dụng chứng từ hóa đơn.' },
+    C07: { status: 'pass', evidence: 'Phạt vi phạm cam kết bảo mật theo thỏa thuận hợp pháp.' },
+    C08: { status: 'pass', evidence: 'Bồi thường toàn bộ thiệt hại thực tế do tiết lộ thông tin mật.' },
+    C09: { status: 'pass', evidence: 'Cam kết bảo mật 24 tháng sau khi kết thúc dự án.' },
+    C10: { status: 'pass', evidence: 'Quyền sở hữu dữ liệu thuộc về bên cung cấp.' },
+    C11: { status: 'pass', evidence: 'Điều khoản bất khả kháng đầy đủ.' },
+    C12: { status: 'pass', evidence: 'Trọng tài VIAC giải quyết khi phát sinh tranh chấp.' }
+  }
+};
+
+export const demoEvaluations = {
+  // Hỗ trợ cả mã ID trong demo.js và mã hợp đồng thực tế
+  'demo-1': evaluationHD1,
+  'demo-2': evaluationHD2,
+  'demo-3': evaluationHD3,
+  'HD-2026-001': evaluationHD1,
+  'HD-2026-002': evaluationHD2,
+  'HD-2026-003': evaluationHD3
 };
 
 /**
