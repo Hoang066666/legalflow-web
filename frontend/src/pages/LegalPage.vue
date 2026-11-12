@@ -12,13 +12,11 @@ import {
   ExternalLink,
   X,
   CheckCircle2,
-  Info,
   PlusCircle,
   Sparkles,
   RefreshCw,
   Copy,
   Check,
-  Send,
   Download,
   Trash2,
 } from "lucide-vue-next";
@@ -85,7 +83,6 @@ function normalizeLawRecord(record) {
     impactAssessment: record.impactAssessment || "",
     actionRequired: record.actionRequired || "",
     content: record.content || record.fullText || record.text || "",
-    apiPayload: record.apiPayload || null,
     ingestedAt: record.ingestedAt || new Date().toISOString(),
   };
 }
@@ -400,14 +397,20 @@ async function deleteLaw(lawId) {
   }
 }
 
-function getSafeLawContent(law) {
-  return law?.apiPayload?.content_preview ||
-    law?.apiPayload?.content ||
-    "API không cung cấp nội dung preview cho văn bản này.";
-}
-
 function getResearchWordCount(law) {
   return String(law?.researchContent || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+function formatLawDate(value) {
+  const date = String(value || "").slice(0, 10);
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!date || Number.isNaN(parsed.getTime())) return value || "Chưa xác định";
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
 }
 
 function showToast(msg) {
@@ -523,72 +526,91 @@ function copyExecutiveSummary(law) {
   });
 }
 
-// WF09: Chạy quét tác động toàn bộ hợp đồng
-function runFullImpactScan() {
-  isScanning.value = true;
-  scanResults.value = null;
+// WF09: Chạy quét tác động toàn bộ hợp đồng qua n8n.
+async function runFullImpactScan() {
+ if (isScanning.value) return;
+ isScanning.value = true;
+ scanResults.value = null;
 
-  setTimeout(() => {
-    isScanning.value = false;
-    const allContracts = props.contracts || [];
-    let highRiskCount = 0;
-    let mediumRiskCount = 0;
+ try {
+   if (!laws.value.length) throw new Error("Kho chưa có văn bản pháp luật để quét.");
+   const reports = [];
+   for (const law of laws.value) {
+     const response = await fetch("/n8n-webhook/wf09-impact-analysis", {
+       method: "POST",
+       headers: {
+         Accept: "application/json",
+         "Content-Type": "application/json",
+       },
+       body: JSON.stringify({ lawId: law.id, triggerMode: "MANUAL_SCAN_ALL" }),
+     });
+     const payload = await response.json().catch(() => null);
+     const result = Array.isArray(payload) ? payload[0] : payload;
+     if (!response.ok || result?.status !== "SUCCESS") {
+       throw new Error(result?.message || `WF09 trả HTTP ${response.status} khi quét ${law.code}.`);
+     }
+     reports.push(result);
+   }
 
-    const details = laws.value.map((l) => {
-      const affected = getAffectedContracts(l);
-      if (l.impactLevel === "high") highRiskCount += affected.length;
-      if (l.impactLevel === "medium") mediumRiskCount += affected.length;
-      return {
-        lawCode: l.code,
-        lawTitle: l.title,
-        impactLevel: l.impactLevel,
-        affectedContracts: affected,
-      };
-    });
-
-    scanResults.value = {
-      timestamp: new Date().toLocaleTimeString("vi-VN"),
-      totalContracts: allContracts.length,
-      highRiskCount,
-      mediumRiskCount,
-      details,
-    };
-    showToast(
-      `WF09 hoàn tất: Đã quét ${allContracts.length} hợp đồng qua ${laws.value.length} văn bản luật!`,
-    );
-  }, 1200);
-}
-
-// Bắn cảnh báo sang WF12 (Hoàng)
-function dispatchAlertToWF12(law) {
-  showToast(
-    `WF09 ➔ WF12: Đã gửi thông báo cảnh báo khẩn về văn bản ${law.code} sang hệ thống Tổng hợp Báo cáo!`,
-  );
+   await loadLaws();
+   const highRiskContracts = new Set();
+   const mediumRiskContracts = new Set();
+   for (const report of reports) {
+     for (const impact of report.impactDetails || []) {
+       if (impact.riskLevel === "HIGH") highRiskContracts.add(impact.contractId);
+       else if (impact.riskLevel === "MEDIUM") mediumRiskContracts.add(impact.contractId);
+     }
+   }
+   for (const id of highRiskContracts) mediumRiskContracts.delete(id);
+   scanResults.value = {
+     timestamp: new Date().toLocaleString("vi-VN"),
+     totalContracts: Math.max(0, ...reports.map((report) => report.totalContracts || 0)),
+     highRiskCount: highRiskContracts.size,
+     mediumRiskCount: mediumRiskContracts.size,
+     wf12Dispatched: reports.some((report) => report.wf12Dispatched),
+     details: reports.map((report) => ({
+       lawCode: report.lawCode,
+       lawTitle: laws.value.find((law) => law.code === report.lawCode)?.title || report.lawCode,
+       impactLevel: report.overallImpactLevel?.toLowerCase() || "low",
+       affectedContracts: (report.impactDetails || [])
+         .filter((impact) => impact.riskLevel !== "LOW")
+         .map((impact) => props.contracts?.find((contract) => contract.id === impact.contractId) || impact),
+     })),
+   };
+   showToast(
+     `WF09 hoàn tất: đã lưu kết quả quét ${reports.length} văn bản trong PostgreSQL.`,
+   );
+ } catch (error) {
+   showToast(`WF09 chưa hoàn tất: ${error.message}`);
+ } finally {
+   isScanning.value = false;
+ }
 }
 
 </script>
 
 <template>
   <div class="legal-page">
-    <!-- Banner phạm vi và nhóm chức năng của Sang -->
-    <section class="panel workflow-scope-box">
+    <section class="panel legal-actions-panel">
       <div class="scope-header">
-        <div class="avatar scope-avatar">S</div>
+        <div class="scope-avatar"><BookOpen :size="19" /></div>
         <div class="scope-info">
           <div class="scope-title-line">
-            <h3>Sang · Theo dõi pháp luật & Phân tích tác động</h3>
-            <span class="badge success">API pháp luật · Tavily · PostgreSQL</span>
+            <h3>Văn bản & tác động</h3>
           </div>
-          <p class="muted">
-            WF07 lấy metadata từ API dulieuphapluat.vn, dùng Tavily tra cứu nguồn chính thức
-            và lưu tóm tắt kèm nguồn vào PostgreSQL. WF08/WF09 là các bước riêng.
+          <p>
+            <span>WF07 Thu thập</span>
+            <span class="workflow-divider">·</span>
+            <span>WF08 Tóm tắt</span>
+            <span class="workflow-divider">·</span>
+            <span>WF09 Tác động</span>
           </p>
         </div>
       </div>
       <div class="scope-actions">
-        <button class="button secondary" @click="runFullImpactScan">
+        <button class="button secondary" :disabled="isScanning" @click="runFullImpactScan">
           <RefreshCw :size="15" :class="{ 'spin-icon': isScanning }" />
-          {{ isScanning ? "Đang quét..." : "Quét tác động hợp đồng (WF09)" }}
+          {{ isScanning ? "Đang quét…" : "Quét tác động" }}
         </button>
         <button
           class="button primary"
@@ -601,25 +623,19 @@ function dispatchAlertToWF12(law) {
           "
         >
           <PlusCircle :size="16" />
-          Thu thập văn bản mới (WF07)
+          Thu thập văn bản
         </button>
       </div>
     </section>
 
-    <!-- Hộp hiển thị kết quả quét tác động toàn diện WF09 -->
     <transition name="fade">
       <div v-if="scanResults" class="panel scan-results-panel">
         <div class="section-head">
-          <div style="display: flex; align-items: center; gap: 9px">
-            <Sparkles :size="20" style="color: #16836e" />
+          <div class="scan-heading">
+            <span class="scan-mark"><Sparkles :size="16" /></span>
             <div>
-              <h2 style="font-size: 15px">
-                Kết quả quét tác động toàn bộ kho hợp đồng (WF09)
-              </h2>
-              <p class="muted">
-                Hoàn tất lúc {{ scanResults.timestamp }} · Đã đối chiếu
-                {{ scanResults.totalContracts }} hồ sơ hợp đồng
-              </p>
+              <h2>Kết quả quét</h2>
+              <p>{{ scanResults.timestamp }} · {{ scanResults.totalContracts }} hợp đồng</p>
             </div>
           </div>
           <button
@@ -633,29 +649,28 @@ function dispatchAlertToWF12(law) {
 
         <div class="scan-summary-grid">
           <div class="scan-stat-card danger">
-            <span>CẢNH BÁO RỦI RO CAO (HIGH)</span>
-            <strong>{{ scanResults.highRiskCount }} hợp đồng</strong>
-            <small>Cần ký phụ lục hoặc sửa đổi điều khoản ngay</small>
+            <span>RỦI RO CAO</span>
+            <strong>{{ scanResults.highRiskCount }}</strong>
+            <small>Ưu tiên pháp chế rà soát</small>
           </div>
           <div class="scan-stat-card warning">
-            <span>LƯU Ý THEO DÕI (MEDIUM)</span>
-            <strong>{{ scanResults.mediumRiskCount }} hợp đồng</strong>
-            <small>Cần cập nhật quy trình nghiệm thu / thanh toán</small>
+            <span>CẦN ĐỐI CHIẾU</span>
+            <strong>{{ scanResults.mediumRiskCount }}</strong>
+            <small>Kiểm tra điều khoản liên quan</small>
           </div>
           <div class="scan-stat-card success">
-            <span>TRẠNG THÁI HỆ THỐNG</span>
-            <strong style="color: #16836e">Đã kích hoạt bảo vệ</strong>
-            <small>Liên kết tự động cảnh báo sang WF12</small>
+            <span>LƯU TRỮ</span>
+            <strong>Đã lưu</strong>
+            <small>{{ scanResults.wf12Dispatched ? "Đã gửi cảnh báo WF12" : "WF12 chưa kết nối" }}</small>
           </div>
         </div>
       </div>
     </transition>
 
-    <!-- Thống kê văn bản & tác động -->
     <div class="stats legal-stats">
       <article>
         <div>
-          <span>VĂN BẢN ĐÃ THU THẬP (WF07)</span>
+          <span>VĂN BẢN</span>
           <strong>{{ stats.total }}</strong>
         </div>
         <BookOpen :size="20" />
@@ -663,7 +678,7 @@ function dispatchAlertToWF12(law) {
 
       <article>
         <div>
-          <span>CẢNH BÁO TÁC ĐỘNG CAO (WF09)</span>
+          <span>RỦI RO CAO</span>
           <strong style="color: #bd7270">{{ stats.highImpact }}</strong>
         </div>
         <ShieldAlert :size="20" />
@@ -671,7 +686,7 @@ function dispatchAlertToWF12(law) {
 
       <article>
         <div>
-          <span>HỢP ĐỒNG CẦN RÀ SOÁT / SỬA ĐỔI</span>
+          <span>HỢP ĐỒNG ẢNH HƯỞNG</span>
           <strong style="color: #b08630">{{
             stats.affectedContractCount
           }}</strong>
@@ -681,21 +696,18 @@ function dispatchAlertToWF12(law) {
 
       <article>
         <div>
-          <span>NGUỒN THU THẬP ĐANG THEO DÕI</span>
-          <strong>dulieuphapluat.vn</strong>
+          <span>NGUỒN</span>
+          <strong class="source-value">dulieuphapluat.vn</strong>
         </div>
         <Building :size="20" />
       </article>
     </div>
 
-    <!-- Bảng danh sách văn bản luật -->
     <section class="panel">
       <div class="section-head">
         <div>
-          <h2>Danh mục văn bản pháp luật</h2>
-          <p class="muted">
-            Cập nhật, đối chiếu và phân tích tác động theo thời gian thực
-          </p>
+          <h2>Văn bản pháp luật</h2>
+          <p class="muted">Tra cứu và theo dõi tác động</p>
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
           <span class="badge neutral">{{ filteredLaws.length }} văn bản</span>
@@ -716,26 +728,25 @@ function dispatchAlertToWF12(law) {
         <button class="text-button" @click="loadLaws">Thử lại</button>
       </div>
 
-      <!-- Thanh công cụ tìm kiếm và lọc -->
       <div class="toolbar">
         <label class="search">
           <Search :size="18" />
           <input
             v-model="query"
-            placeholder="Tìm theo số hiệu văn bản, tên luật hoặc từ khóa tóm tắt…"
+            placeholder="Tìm số hiệu hoặc tên văn bản"
             aria-label="Tìm văn bản luật"
           />
         </label>
 
         <select v-model="impactFilter" aria-label="Lọc mức độ tác động">
-          <option value="all">Tất cả mức độ tác động</option>
-          <option value="high">Tác động cao</option>
-          <option value="medium">Tác động vừa</option>
-          <option value="low">Tác động thấp</option>
+          <option value="all">Mọi mức tác động</option>
+          <option value="high">Cao</option>
+          <option value="medium">Vừa</option>
+          <option value="low">Thấp</option>
         </select>
 
         <select v-model="fieldFilter" aria-label="Lọc lĩnh vực">
-          <option value="all">Tất cả lĩnh vực</option>
+          <option value="all">Mọi lĩnh vực</option>
           <option value="Công nghệ & Dữ liệu">Công nghệ & Dữ liệu</option>
           <option value="Bất động sản & Đất đai">Bất động sản & Đất đai</option>
           <option value="Lao động & Tiền lương">Lao động & Tiền lương</option>
@@ -743,22 +754,21 @@ function dispatchAlertToWF12(law) {
         </select>
       </div>
 
-      <!-- Bảng dữ liệu -->
       <div class="table-wrap">
-        <table>
+        <table class="legal-table">
           <thead>
             <tr>
-              <th>VĂN BẢN (WF07)</th>
-              <th>CƠ QUAN & HIỆU LỰC</th>
+              <th>VĂN BẢN</th>
+              <th>CƠ QUAN · HIỆU LỰC</th>
               <th>LĨNH VỰC</th>
-              <th>MỨC TÁC ĐỘNG (WF09)</th>
-              <th>HỢP ĐỒNG LIÊN QUAN</th>
+              <th>TÁC ĐỘNG</th>
+              <th>HỢP ĐỒNG</th>
               <th><span class="sr-only">Thao tác</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="law in filteredLaws" :key="law.id">
-              <td>
+              <td data-label="Văn bản">
                 <div class="table-title">
                   <span
                     class="file-icon"
@@ -768,35 +778,35 @@ function dispatchAlertToWF12(law) {
                   </span>
                   <div>
                     <b>{{ law.title }}</b>
-                    <small>Số: {{ law.code }} · {{ law.source }}</small>
+                    <small>{{ law.code }} · {{ law.source }}</small>
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Cơ quan · hiệu lực">
                 <div>
                   <b>{{ law.issuer }}</b>
                 </div>
-                <small>Hiệu lực: {{ law.effectiveDate }}</small>
+                <small>Hiệu lực {{ formatLawDate(law.effectiveDate) }}</small>
               </td>
-              <td>
+              <td data-label="Lĩnh vực">
                 <span class="badge neutral">{{ law.field }}</span>
               </td>
-              <td>
+              <td data-label="Tác động">
                 <span :class="['badge', getImpactBadge(law.impactLevel).tone]">
                   {{ getImpactBadge(law.impactLevel).label }}
                 </span>
               </td>
-              <td>
+              <td data-label="Hợp đồng">
                 <div v-if="getAffectedContracts(law).length">
                   <span class="badge warning">
                     {{ getAffectedContracts(law).length }} hợp đồng
                   </span>
                 </div>
                 <span v-else class="muted" style="font-size: 10px"
-                  >Không có</span
+                  >—</span
                 >
               </td>
-              <td>
+              <td data-label="Thao tác">
                 <div class="row-actions" style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
                   <button
                     class="button secondary"
@@ -806,7 +816,7 @@ function dispatchAlertToWF12(law) {
                       activeDetailTab = 'research';
                     "
                   >
-                    Xem chi tiết <ArrowUpRight :size="14" />
+                    Chi tiết <ArrowUpRight :size="14" />
                   </button>
                   <button
                     class="button secondary"
@@ -846,13 +856,10 @@ function dispatchAlertToWF12(law) {
       <div class="modal legal-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow" style="color: #16836e">
-              CHI TIẾT VĂN BẢN & PHÂN TÍCH TÁC ĐỘNG
-            </span>
+            <span class="eyebrow" style="color: #16836e">HỒ SƠ VĂN BẢN</span>
             <h2>{{ selectedLaw.title }}</h2>
             <p class="muted">
-              Số hiệu: <b>{{ selectedLaw.code }}</b> · Cơ quan ban hành:
-              {{ selectedLaw.issuer }}
+              <b>{{ selectedLaw.code }}</b><span v-if="selectedLaw.issuer"> · {{ selectedLaw.issuer }}</span>
             </p>
           </div>
           <button
@@ -864,10 +871,9 @@ function dispatchAlertToWF12(law) {
           </button>
         </div>
 
-        <!-- Tag thông tin cơ bản -->
         <div class="meta-pills">
           <span class="badge neutral"
-            >Hiệu lực: {{ selectedLaw.effectiveDate }}</span
+            >Hiệu lực: {{ formatLawDate(selectedLaw.effectiveDate) }}</span
           >
           <span class="badge neutral">Lĩnh vực: {{ selectedLaw.field }}</span>
           <span
@@ -878,31 +884,30 @@ function dispatchAlertToWF12(law) {
           <span class="badge success">{{ selectedLaw.status }}</span>
         </div>
 
-        <!-- Tab điều hướng trong Modal -->
         <div class="tabs modal-tabs">
           <button
             :class="{ selected: activeDetailTab === 'research' }"
             @click="activeDetailTab = 'research'"
           >
-            Tra cứu & tóm tắt (WF07)
+            Nguồn
           </button>
           <button
             :class="{ selected: activeDetailTab === 'summary' }"
             @click="activeDetailTab = 'summary'"
           >
-            Tóm tắt quản trị (WF08)
+            Tóm tắt
           </button>
           <button
             :class="{ selected: activeDetailTab === 'diff' }"
             @click="activeDetailTab = 'diff'"
           >
-            Điểm đáng chú ý & căn cứ (WF08)
+            Điểm chính
           </button>
           <button
             :class="{ selected: activeDetailTab === 'impact' }"
             @click="activeDetailTab = 'impact'"
           >
-            Phân tích tác động hợp đồng (WF09)
+            Tác động
           </button>
         </div>
 
@@ -910,13 +915,13 @@ function dispatchAlertToWF12(law) {
           <section class="wf07-research-panel">
             <div class="section-title">
               <Search :size="16" />
-              <b>WF07 · Nội dung trang do Tavily trích xuất</b>
+              <b>Nội dung nguồn</b>
             </div>
             <span class="badge" :class="selectedLaw.researchContent ? 'success' : 'neutral'">
               {{
                 selectedLaw.researchContent
-                  ? `${getResearchWordCount(selectedLaw).toLocaleString("vi-VN")} từ · giới hạn 5.000 từ`
-                  : "Chưa có nội dung Tavily"
+                  ? `${getResearchWordCount(selectedLaw).toLocaleString("vi-VN")} từ`
+                  : "Chưa có nội dung"
               }}
             </span>
             <button
@@ -925,11 +930,11 @@ function dispatchAlertToWF12(law) {
               @click="refreshWf07Research(selectedLaw)"
             >
               <RefreshCw :size="14" :class="{ 'spin-icon': isWf07ResearchRunning }" />
-              {{ isWf07ResearchRunning ? "Đang trích xuất nội dung…" : "Lấy nội dung trang bằng Tavily" }}
+              {{ isWf07ResearchRunning ? "Đang trích xuất…" : "Lấy nội dung nguồn" }}
             </button>
             <p v-if="wf07ResearchError" class="wf07-error" role="alert">{{ wf07ResearchError }}</p>
             <p class="research-disclaimer">
-              WF07 lưu nội dung trích xuất vào database; WF08 có thể dùng nội dung này để tóm tắt sau.
+              Nội dung trích xuất, không đảm bảo là toàn văn.
             </p>
             <ul v-if="selectedLaw.researchSources.length" class="research-source-list">
               <li v-for="source in selectedLaw.researchSources" :key="source.url">
@@ -937,45 +942,26 @@ function dispatchAlertToWF12(law) {
                   {{ source.title || source.url }}
                   <ExternalLink :size="12" />
                 </a>
-                <small v-if="source.extractionMethod">
-                  · {{ source.sourceType === "API_PROVIDER_PAGE" ? "trang từ API pháp luật" : "cổng pháp luật chính thức" }}
-                  · {{
-                    source.extractionMethod === "EXTRACTED"
-                      ? "đã trích xuất"
-                      : source.extractionMethod === "SEARCH_RAW_CONTENT"
-                        ? "nội dung dự phòng từ Tavily Search"
-                        : "đoạn từ tìm kiếm"
-                  }}
-                </small>
               </li>
             </ul>
             <details v-if="selectedLaw.researchContent" class="research-excerpts">
-              <summary>Xem nội dung Tavily đã lưu (tối đa 5.000 từ)</summary>
+              <summary>Xem nội dung đã lưu</summary>
               <pre>{{ selectedLaw.researchContent }}</pre>
             </details>
           </section>
-
-          <div class="detail-content-box" style="background: #fff; border: 1px solid #e8edf6; border-radius: 8px; padding: 12px;">
-            <div class="section-title" style="margin-bottom: 8px; color: #233956; font-size: 11px;">
-              <FileText :size="15" />
-              <b>Preview ban đầu từ API dulieuphapluat.vn</b>
-            </div>
-            <pre style="margin: 0; white-space: pre-wrap; font-size: 10.8px; line-height: 1.7; color: #33455e; font-family: inherit;">{{ selectedLaw.apiPayload?.content_preview || getSafeLawContent(selectedLaw) }}</pre>
-          </div>
         </div>
 
-        <!-- TAB 1: Tóm tắt quản trị (WF08) -->
-        <div v-if="activeDetailTab === 'summary'" class="legal-section">
+        <div v-else-if="activeDetailTab === 'summary'" class="legal-section">
           <div class="section-title">
             <FileText :size="17" />
-            <b>WF08 · Bản tóm tắt cho Ban Giám đốc & Pháp chế</b>
+            <b>Tóm tắt điều hành</b>
           </div>
           <div class="summary-actions" style="justify-content: space-between; gap: 10px; flex-wrap: wrap;">
             <span class="badge" :class="selectedLaw.summaryStatus === 'SUMMARIZED' ? 'success' : 'neutral'">
               {{
                 selectedLaw.summaryStatus === "SUMMARIZED"
                   ? `Đã phân tích${selectedLaw.summaryUpdatedAt ? ` · ${new Date(selectedLaw.summaryUpdatedAt).toLocaleString("vi-VN")}` : ""}`
-                  : "Chưa có tóm tắt WF08"
+                  : "Chưa có tóm tắt"
               }}
             </span>
             <button
@@ -984,13 +970,13 @@ function dispatchAlertToWF12(law) {
               @click="runWf08Summary(selectedLaw)"
             >
               <RefreshCw :size="14" :class="{ 'spin-icon': isWf08Running }" />
-              {{ isWf08Running ? "Đang phân tích bằng GroqCloud…" : "Tạo / cập nhật tóm tắt (WF08)" }}
+              {{ isWf08Running ? "Đang tạo tóm tắt…" : "Tạo / cập nhật" }}
             </button>
           </div>
           <p v-if="wf08Error" class="wf08-error" role="alert">{{ wf08Error }}</p>
           <p v-if="selectedLaw.summary" class="summary-text">{{ selectedLaw.summary }}</p>
           <p v-else class="muted" style="margin: 10px 0; font-size: 12px;">
-            Chưa có bản tóm tắt. Chạy WF08 để phân tích nội dung văn bản đã lưu bằng GroqCloud.
+            Chưa có tóm tắt. Tạo từ nội dung nguồn đã lưu.
           </p>
 
           <div class="summary-actions">
@@ -1001,58 +987,20 @@ function dispatchAlertToWF12(law) {
             >
               <component :is="isCopied ? Check : Copy" :size="14" />
               {{
-                isCopied ? "Đã sao chép báo cáo!" : "Sao chép tóm tắt báo cáo"
+                isCopied ? "Đã sao chép" : "Sao chép tóm tắt"
               }}
             </button>
           </div>
 
-          <div class="detail-content-box" style="margin-top: 14px; background: #fff; border: 1px solid #e8edf6; border-radius: 8px; padding: 12px;">
-            <div class="section-title" style="margin-bottom: 8px; color: #233956; font-size: 11px;">
-              <FileText :size="15" />
-              <b>Nội dung Tavily WF07 đã lưu · nguồn WF08 sử dụng để tóm tắt</b>
-            </div>
-            <pre v-if="['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(selectedLaw.contentStatus) && selectedLaw.researchContent" style="margin: 0; white-space: pre-wrap; font-size: 10.8px; line-height: 1.7; color: #33455e; font-family: inherit;">{{ selectedLaw.researchContent }}</pre>
-            <div v-else class="muted" style="font-size: 12px;">
-              Chưa có nội dung Tavily hợp lệ. Hãy lấy nội dung trong tab WF07 trước khi tạo tóm tắt.
-              <button class="button secondary" style="margin-left: 8px;" @click="activeDetailTab = 'research'">Mở WF07</button>
-            </div>
-          </div>
-
-          <div v-if="selectedLaw.apiPayload" style="margin-top: 16px; background: #f7f9ff; border: 1px solid #dfe8fb; border-radius: 8px; padding: 10px 12px;">
-            <div class="section-title" style="margin-bottom: 8px; color: #2d5c9a; font-size: 11px;">
-              <Info :size="15" />
-              <b>Payload API gốc</b>
-            </div>
-            <pre style="margin: 0; white-space: pre-wrap; font-size: 9.5px; line-height: 1.6; color: #40516d; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto;">{{ JSON.stringify(selectedLaw.apiPayload, null, 2) }}</pre>
-          </div>
-
-          <h4 style="margin: 16px 0 8px; font-size: 12px; color: #2c4364">
-            Điểm đáng chú ý có dẫn chứng:
-          </h4>
-          <div class="change-list">
-            <div
-              v-for="(change, idx) in selectedLaw.keyChanges"
-              :key="idx"
-              class="change-item"
-            >
-              <span class="change-clause">{{ change.clause }}</span>
-              <div class="change-body">
-                <b>{{ change.change }}</b>
-                <p>Khuyến nghị: {{ change.note }}</p>
-                <p v-if="change.citation" class="change-citation">Căn cứ: “{{ change.citation }}”</p>
-              </div>
-            </div>
-          </div>
         </div>
 
-        <!-- TAB 2: Điểm đáng chú ý có dẫn chứng (WF08) -->
         <div v-else-if="activeDetailTab === 'diff'" class="legal-section">
           <div class="section-title">
             <RefreshCw :size="17" />
-            <b>WF08 · Điểm đáng chú ý và căn cứ nguồn</b>
+            <b>Điểm chính & căn cứ</b>
           </div>
           <p class="muted" style="font-size: 11px; margin-bottom: 12px">
-            Các nhận định được tạo từ văn bản đã lưu; trích dẫn nguồn được kiểm tra khớp với nội dung gốc.
+            Trích dẫn được đối chiếu với nội dung nguồn.
           </p>
 
           <div class="diff-table-container">
@@ -1063,41 +1011,39 @@ function dispatchAlertToWF12(law) {
             >
               <div class="diff-header">
                 <b>{{ change.clause }}</b>
-                <span class="badge neutral">Thay đổi trọng tâm</span>
+                <span class="badge neutral">Điểm chính</span>
               </div>
               <div class="diff-grid">
                 <div class="diff-col old">
-                  <span class="diff-label">TRÍCH DẪN NGUỒN ĐÃ ĐỐI CHIẾU</span>
-                  <p>{{ change.citation || "Chưa có trích dẫn nguồn cho điểm này." }}</p>
+                  <span class="diff-label">CĂN CỨ</span>
+                  <p>{{ change.citation || "Chưa có trích dẫn." }}</p>
                 </div>
                 <div class="diff-col new">
-                  <span class="diff-label">ĐIỂM ĐÁNG CHÚ Ý</span>
+                  <span class="diff-label">NỘI DUNG</span>
                   <p>{{ change.change }}</p>
                 </div>
               </div>
               <div class="diff-footer">
-                <small><b>Lưu ý pháp chế:</b> {{ change.note }}</small>
+                <small><b>Lưu ý:</b> {{ change.note }}</small>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 3: Phân tích tác động hợp đồng (WF09) -->
         <div v-else class="legal-section impact-box">
           <div class="section-title" style="color: #bd7270">
             <AlertTriangle :size="17" />
-            <b>WF09 · Đánh giá rủi ro & Danh sách hợp đồng chịu ảnh hưởng</b>
+            <b>Kết quả sàng lọc</b>
           </div>
           <p style="margin: 8px 0; font-size: 11px; color: #49586d">
             {{ selectedLaw.impactAssessment }}
           </p>
 
           <div class="action-recommendation">
-            <b>Khuyến nghị hành động:</b>
+            <b>Hướng xử lý</b>
             <span>{{ selectedLaw.actionRequired }}</span>
           </div>
 
-          <!-- Danh sách hợp đồng bị tác động trực tiếp -->
           <div class="affected-contracts-list" style="margin-top: 14px">
             <div
               style="
@@ -1108,19 +1054,8 @@ function dispatchAlertToWF12(law) {
               "
             >
               <h4 style="font-size: 11px; margin: 0; color: #233956">
-                Các hợp đồng trong kho có nguy cơ bị ảnh hưởng:
+                Hợp đồng liên quan
               </h4>
-              <button
-                v-if="
-                  selectedLaw.impactLevel === 'high' &&
-                  getAffectedContracts(selectedLaw).length
-                "
-                class="button secondary"
-                style="min-height: 28px; padding: 2px 10px; font-size: 9px"
-                @click="dispatchAlertToWF12(selectedLaw)"
-              >
-                <Send :size="12" /> Bắn cảnh báo sang WF12
-              </button>
             </div>
 
             <div
@@ -1141,11 +1076,11 @@ function dispatchAlertToWF12(law) {
                         getImpactBadge(selectedLaw.impactLevel).tone,
                       ]"
                     >
-                      Rủi ro: {{ getImpactBadge(selectedLaw.impactLevel).label }}
+                      {{ getImpactBadge(selectedLaw.impactLevel).label }}
                     </span>
                   </div>
                   <small
-                    >{{ c.partner }} · Loại: {{ c.type }} · Giai đoạn:
+                    >{{ c.partner }} · {{ c.type }} ·
                     {{ c.stage === "signed" ? "Đã ký" : "Bản nháp" }}</small
                   >
                 </div>
@@ -1154,14 +1089,13 @@ function dispatchAlertToWF12(law) {
                   style="min-height: 28px; padding: 2px 8px; font-size: 9px"
                   @click="handleOpenContract(c)"
                 >
-                  Mở hồ sơ <ExternalLink :size="12" />
+                  Mở <ExternalLink :size="12" />
                 </button>
               </div>
             </div>
 
             <p v-else class="muted" style="font-size: 11px; margin: 5px 0">
-              Không có hợp đồng nào hiện tại bị ảnh hưởng trực tiếp bởi văn bản
-              này.
+              Chưa có hợp đồng cần rà soát.
             </p>
           </div>
         </div>
@@ -1329,8 +1263,8 @@ function dispatchAlertToWF12(law) {
                     {{ doc.title }}
                   </p>
                   <small class="muted" style="font-size: 9.5px">
-                    {{ doc.issuer }} · Ban hành: {{ doc.issueDate }} · Hiệu
-                    lực: {{ doc.effectiveDate || "—" }} ·
+                    {{ doc.issuer }} · Ban hành {{ formatLawDate(doc.issueDate) }} ·
+                    Hiệu lực {{ formatLawDate(doc.effectiveDate) }} ·
                     <span
                       :style="{
                         color:
@@ -1594,49 +1528,100 @@ function dispatchAlertToWF12(law) {
     padding: 12px 16px;
   }
 }
-.workflow-scope-box {
-  background: linear-gradient(135deg, #f0fdf9 0%, #ffffff 100%);
-  border-left: 4px solid #16836e;
-  margin-bottom: 20px;
+.legal-page {
+  --legal-ink: #203d38;
+  --legal-green: #28715f;
+  min-width: 0;
+  max-width: 100%;
+}
+.legal-actions-panel {
+  background: linear-gradient(115deg, #f0f6f1 0%, #ffffff 76%);
+  border: 1px solid #dfe9e2;
+  box-shadow: 0 10px 24px rgba(32, 61, 56, 0.045);
+  margin-bottom: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 15px;
+  gap: 18px;
   flex-wrap: wrap;
 }
 .scope-header {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 }
 .scope-avatar {
-  background: #16836e;
+  background: var(--legal-ink);
   color: white;
-  font-weight: 700;
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: 0 5px 12px rgba(32, 61, 56, 0.16);
 }
 .scope-title-line {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 8px;
 }
 .scope-title-line h3 {
   margin: 0;
-  font-size: 15px;
+  color: var(--legal-ink);
+  font-size: 14px;
+  letter-spacing: -0.25px;
+}
+.scope-info p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 0;
+  color: #78877f;
+  font-size: 10px;
+}
+.workflow-divider {
+  color: #b7c2ba;
 }
 .scope-actions {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   align-items: center;
 }
+.legal-actions-panel .button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+.legal-actions-panel .button.secondary {
+  border-color: #d7e2da;
+  color: #416458;
+}
+.legal-actions-panel .button.primary {
+  background: var(--legal-ink);
+  box-shadow: 0 4px 9px rgba(32, 61, 56, 0.14);
+}
+.legal-actions-panel .button.primary:hover {
+  background: #2b574b;
+}
 .legal-stats article {
-  border-top: 3px solid #16836e;
+  min-width: 0;
+  border-top: 2px solid #4d8372;
+  box-shadow: 0 5px 16px rgba(35, 54, 48, 0.035);
+}
+.legal-stats article > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.legal-stats .source-value {
+  overflow-wrap: anywhere;
+  font-size: clamp(11px, 1.1vw, 15px);
+  letter-spacing: -0.35px;
 }
 .meta-pills {
   display: flex;
@@ -1842,10 +1827,55 @@ function dispatchAlertToWF12(law) {
 .legal-modal {
   max-width: 780px;
 }
+.legal-table {
+  white-space: normal;
+}
+.legal-table td {
+  vertical-align: middle;
+}
+.legal-table td small,
+.legal-table td b {
+  overflow-wrap: anywhere;
+}
+.legal-table .table-title > div {
+  min-width: 0;
+}
+.legal-table .row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.legal-table .row-actions .button {
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 10px;
+}
 .scan-results-panel {
-  background: linear-gradient(110deg, #f3fdf9 0%, #ffffff 100%);
-  border: 1px solid #c7ece0;
-  margin-bottom: 22px;
+  background: linear-gradient(115deg, #f4f8f4 0%, #ffffff 75%);
+  border: 1px solid #dce8df;
+  margin-bottom: 18px;
+}
+.scan-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scan-heading h2 {
+  color: var(--legal-ink);
+}
+.scan-heading p {
+  margin: 3px 0 0;
+  font-size: 10px;
+}
+.scan-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e7f1e9;
+  color: var(--legal-green);
 }
 .scan-summary-grid {
   display: grid;
@@ -1854,10 +1884,10 @@ function dispatchAlertToWF12(law) {
   margin-top: 12px;
 }
 .scan-stat-card {
-  padding: 14px;
-  border-radius: 8px;
+  padding: 13px 14px;
+  border-radius: 9px;
   background: white;
-  border: 1px solid #e4eaf3;
+  border: 1px solid #e6ebe7;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1872,17 +1902,17 @@ function dispatchAlertToWF12(law) {
   border-left: 4px solid #16836e;
 }
 .scan-stat-card span {
-  font-size: 9px;
-  letter-spacing: 0.6px;
+  font-size: 8px;
+  letter-spacing: 0.75px;
   color: #798a9f;
   font-weight: 600;
 }
 .scan-stat-card strong {
-  font-size: 16px;
-  color: #213958;
+  font-size: 17px;
+  color: var(--legal-ink);
 }
 .scan-stat-card small {
-  font-size: 10px;
+  font-size: 9px;
   color: #8393a7;
 }
 .spin-icon {
@@ -1914,7 +1944,7 @@ function dispatchAlertToWF12(law) {
   }
 }
 @media (max-width: 760px) {
-  .workflow-scope-box {
+  .legal-actions-panel {
     flex-direction: column;
     align-items: flex-start;
   }
@@ -1930,6 +1960,74 @@ function dispatchAlertToWF12(law) {
   }
   .scan-summary-grid {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1100px) {
+  .legal-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  }
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .toolbar .search {
+    flex-basis: 100%;
+  }
+  .legal-table,
+  .legal-table tbody,
+  .legal-table tr {
+    display: block;
+    width: 100%;
+  }
+  .legal-table thead {
+    display: none;
+  }
+  .legal-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .legal-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    padding: 6px 14px;
+    border: 1px solid #e5eae5;
+    border-radius: 10px;
+    background: #fff;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .legal-table tr:hover {
+    border-color: #c9d9cf;
+    box-shadow: 0 5px 14px rgba(32, 61, 56, 0.055);
+  }
+  .legal-table td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 9px 0;
+    border: 0;
+    white-space: normal;
+  }
+  .legal-table td::before {
+    content: attr(data-label);
+    color: #929e96;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.55px;
+    text-transform: uppercase;
+  }
+  .legal-table td:first-child,
+  .legal-table td:last-child {
+    grid-column: 1 / -1;
+  }
+  .legal-table td:first-child::before,
+  .legal-table td:last-child::before {
+    display: none;
+  }
+  .legal-table .row-actions {
+    width: 100%;
+    justify-content: flex-start;
   }
 }
 </style>

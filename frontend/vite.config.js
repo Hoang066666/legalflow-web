@@ -32,7 +32,7 @@ export default defineConfig({
             response.writeHead(503, { 'Content-Type': 'application/json' });
             response.end(JSON.stringify({
               code: 'N8N_UNAVAILABLE',
-              message: 'Không kết nối được n8n. Hãy khởi động n8n và kiểm tra workflow WF07/WF08 đã active.',
+              message: 'Không kết nối được n8n. Hãy khởi động n8n và kiểm tra workflow cần chạy đã được active.',
             }));
           });
         },
