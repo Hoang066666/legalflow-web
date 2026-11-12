@@ -18,7 +18,7 @@ function displayName(person) {
 
 function workflowStatus(w) {
   if (['WF10', 'WF11', 'WF12'].includes(w.id)) {
-    return 'Đã bổ sung giao diện';
+    return 'Đã hoàn thiện (Giao diện + n8n)';
   }
 
   if (w.member === 3) {
@@ -99,23 +99,35 @@ function workflowStatus(w) {
       <div v-if="selected === w.id" class="scope">
         <b>{{ members[w.member - 1].role }}</b>
 
-        <p v-if="w.id === 'WF10'">
-          Đã bổ sung giao diện kiểm tra checklist, đối chiếu điều khoản
-          và đặc tả 12 bước xử lý. Xem mục “Kiểm tra tuân thủ”
-          trên thanh menu để thử nghiệm.
-        </p>
+        <div v-if="w.id === 'WF10'">
+          <p>
+            Đã hoàn thiện giao diện kiểm tra checklist, đối chiếu điều khoản
+            và đặc tả 12 node n8n chuẩn hóa. Đã đồng bộ với CSDL PostgreSQL.
+          </p>
+          <button class="button small secondary" style="margin-top: 8px; font-size: 0.82rem;" @click="$emit('navigate', 'compliance')">
+            Mở Kiểm tra tuân thủ →
+          </button>
+        </div>
 
-        <p v-else-if="w.id === 'WF11'">
-          Đã bổ sung giao diện theo dõi thời hạn và nghĩa vụ hợp đồng,
-          mốc thanh toán, bàn giao và đặc tả 12 bước xử lý.
-          Xem mục “Thời hạn &amp; Nghĩa vụ” trên thanh menu để thử nghiệm.
-        </p>
+        <div v-else-if="w.id === 'WF11'">
+          <p>
+            Đã hoàn thiện giao diện theo dõi thời hạn và nghĩa vụ hợp đồng,
+            mốc thanh toán, bàn giao và 12 node n8n tự động nhắc hạn.
+          </p>
+          <button class="button small secondary" style="margin-top: 8px; font-size: 0.82rem;" @click="$emit('navigate', 'deadlines')">
+            Mở Thời hạn &amp; Nghĩa vụ →
+          </button>
+        </div>
 
-        <p v-else-if="w.id === 'WF12'">
-          Đã bổ sung giao diện tổng hợp cảnh báo rủi ro từ WF10 và WF11,
-          báo cáo điều hành pháp chế và đặc tả 12 bước xử lý.
-          Xem mục “Cảnh báo &amp; Báo cáo” trên thanh menu để thử nghiệm.
-        </p>
+        <div v-else-if="w.id === 'WF12'">
+          <p>
+            Đã hoàn thiện giao diện tổng hợp cảnh báo rủi ro từ WF10 và WF11,
+            báo cáo điều hành pháp chế Executive Dossier và 12 node n8n.
+          </p>
+          <button class="button small secondary" style="margin-top: 8px; font-size: 0.82rem;" @click="$emit('navigate', 'reports')">
+            Mở Cảnh báo &amp; Báo cáo →
+          </button>
+        </div>
 
         <p v-else-if="w.member === 3">
           Đã bổ sung đặc tả 12 bước quy trình n8n tại tài liệu

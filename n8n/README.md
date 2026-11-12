@@ -50,8 +50,22 @@ The web page posts `{ "lawId": "<saved-law-id>" }` to `/n8n-webhook/wf09-impact-
 
 Import `WF09_IMPACT_ANALYSIS.json` into n8n, review it, and activate it to enable the UI scan. In development the Vite proxy forwards `/n8n-webhook/*` to n8n.
 
+## Member 4 workflows
+
+### WF10 — Kiểm tra checklist tuân thủ (`WF10_CHECKLIST_VERIFICATION.json`)
+
+- Webhook Trigger (`POST /webhook/wf10-compliance-check`) $\rightarrow$ Lấy điều khoản hợp đồng từ Postgres $\rightarrow$ Nạp bộ tiêu chí chuẩn pháp lý $\rightarrow$ Tokenize từ khóa $\rightarrow$ LLM kiểm tra thẩm quyền ký kết (C01, C02) $\rightarrow$ LLM rà soát phạm vi & nghiệm thu (C03, C04) $\rightarrow$ Code kiểm tra tiền tệ VNĐ (C05, C06) $\rightarrow$ LLM đối chiếu trần phạt 8% theo Điều 301 Luật Thương mại (C07, C08) $\rightarrow$ LLM rà soát bảo mật NDA & SHTT (C09, C10) $\rightarrow$ LLM rà soát bất khả kháng & trọng tài (C11, C12) $\rightarrow$ Code tính Compliance Score % $\rightarrow$ Lưu `contract_compliance_checks` $\rightarrow$ Bắn cảnh báo vi phạm sang WF12.
+
+### WF11 — Theo dõi thời hạn & nghĩa vụ (`WF11_DEADLINES_TRACKING.json`)
+
+- Schedule Trigger (07:00 AM) / Webhook Trigger (`POST /webhook/wf11-deadlines-extract`) $\rightarrow$ Truy vấn hợp đồng đang chạy $\rightarrow$ RegEx bóc tách câu chứa mốc hạn $\rightarrow$ LLM phân loại 5 nhóm nghĩa vụ (Thanh toán, Bàn giao, Gia hạn, Bảo hành, Tuân thủ) $\rightarrow$ Code chuẩn hóa ngày tuyệt đối ISO $\rightarrow$ LLM xác định chủ thể chịu trách nhiệm (Nội bộ vs Đối tác) $\rightarrow$ Code bóc tách số tiền & căn cứ điều khoản $\rightarrow$ Code tính đếm ngược ngày giờ VN (UTC+7) $\rightarrow$ Code đánh giá rủi ro phạt hợp đồng $\rightarrow$ Lưu `contract_obligations` $\rightarrow$ IF lọc mốc khẩn (Quá hạn hoặc $\le 7$ ngày) $\rightarrow$ Bắn cảnh báo sang WF12.
+
+### WF12 — Tổng hợp cảnh báo & báo cáo (`WF12_ALERTS_REPORTING.json`)
+
+- Webhook Trigger (`POST /webhook/wf12-alert-ingestion`) / Schedule Trigger $\rightarrow$ Postgres truy vấn sự kiện vi phạm WF10 & quá hạn WF11 $\rightarrow$ Code chuẩn hóa thực thể Cảnh báo (ALT-ID) $\rightarrow$ Phân loại 3 cấp độ (Critical / Warning / Info) $\rightarrow$ Code định lượng rủi ro tài chính $\rightarrow$ LLM đối chiếu căn cứ pháp lý & án lệ $\rightarrow$ LLM đề xuất giải pháp khắc phục thực tế $\rightarrow$ Code phân bổ phòng ban $\rightarrow$ Code tính chỉ số sức khỏe danh mục Portfolio Health Score $\rightarrow$ Lưu `contract_alerts` $\rightarrow$ LLM biên soạn Báo cáo điều hành Executive Dossier 3 phần $\rightarrow$ Xuất bản lên giao diện ReportsPage.
+
 ## Import
 
 The n8n JSON files are the source of truth for their respective workflows. After changing one, update the existing workflow in n8n by importing the file while preserving its installed workflow ID, then publish/activate the updated workflow. Do not create a second active workflow with the same webhook path.
 
-In n8n, use **Workflows → Import from File...** and choose the required JSON file. Review credentials, webhook paths, and hostnames before activation. Do not commit provider tokens or other secrets in exported workflow files.
+In n8n, use **Workflows → Import from File...** and choose the required JSON file (`WF07_...` – `WF12_...`). Review credentials, webhook paths, and hostnames before activation. Do not commit provider tokens or other secrets in exported workflow files.

@@ -17,9 +17,9 @@ export const alertSources = [
 export const demoAlerts = [
   {
     id: 'ALT-001',
-    contractId: 'HD-2026-001',
-    contractTitle: 'Hợp đồng phát triển phần mềm quản lý kho',
-    partner: 'Công ty Cổ phần Công nghệ Alpha',
+    contractId: 'demo-1',
+    contractTitle: 'Hợp đồng thiết kế website',
+    partner: 'Công ty Minh Họa A',
     source: 'compliance',
     severity: 'critical',
     title: 'Mức phạt vi phạm 10% vượt quá trần luật định 8%',
@@ -33,9 +33,9 @@ export const demoAlerts = [
   },
   {
     id: 'ALT-002',
-    contractId: 'HD-2026-002',
-    contractTitle: 'Hợp đồng dịch vụ bảo trì hạ tầng mạng',
-    partner: 'Công ty TNHH Giải pháp Mạng VN',
+    contractId: 'demo-2',
+    contractTitle: 'Hợp đồng cung cấp thiết bị',
+    partner: 'Đối tác Minh Họa B',
     source: 'deadline',
     severity: 'critical',
     title: 'Quá hạn thanh toán phí dịch vụ Tháng 11/2026',
@@ -49,30 +49,30 @@ export const demoAlerts = [
   },
   {
     id: 'ALT-003',
-    contractId: 'HD-2026-001',
-    contractTitle: 'Hợp đồng phát triển phần mềm quản lý kho',
-    partner: 'Công ty Cổ phần Công nghệ Alpha',
+    contractId: 'demo-1',
+    contractTitle: 'Hợp đồng thiết kế website',
+    partner: 'Công ty Minh Họa A',
     source: 'deadline',
     severity: 'warning',
     title: 'Sắp đến hạn thanh toán Đợt 1 (Tạm ứng 30% sau 3 ngày)',
     description: 'Mốc thanh toán tạm ứng 144.000.000 VNĐ sẽ đến hạn vào ngày 08/11/2026. Cần yêu cầu bên Alpha cung cấp đề nghị thanh toán và phát hành hóa đơn điện tử đúng quy định.',
-    legalBasis: 'Điều 4.1 Hợp đồng & Nghị định 123/2020/NĐ-CP về hóa đơn chứng từ',
+    legalBasis: 'Điều 2 Hợp đồng & Nghị định 123/2020/NĐ-CP về hóa đơn chứng từ',
     financialRisk: '144.000.000 VNĐ',
-    recommendation: 'Gửi email tự động nhắc nhở Alpha xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.',
+    recommendation: 'Gửi email tự động nhắc nhở đối tác xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.',
     status: 'new',
     createdAt: '2026-11-05 09:00',
     assignedTo: 'Hoàng (Pháp chế)'
   },
   {
     id: 'ALT-004',
-    contractId: 'HD-2026-002',
-    contractTitle: 'Hợp đồng dịch vụ bảo trì hạ tầng mạng',
-    partner: 'Công ty TNHH Giải pháp Mạng VN',
+    contractId: 'demo-2',
+    contractTitle: 'Hợp đồng cung cấp thiết bị',
+    partner: 'Đối tác Minh Họa B',
     source: 'deadline',
     severity: 'warning',
     title: 'Cần gửi thông báo gia hạn/thanh lý hợp đồng trước ngày 01/12/2026',
-    description: 'Hợp đồng hết hạn vào 31/12/2026. Theo Điều 8.2, nếu không có nhu cầu tiếp tục, bên mình phải gửi thông báo bằng văn bản trước ít nhất 30 ngày, nếu không hợp đồng sẽ tự động tái gia hạn 01 năm nữa.',
-    legalBasis: 'Điều 8.2 — Điều kiện gia hạn tự động (Auto-renewal clause)',
+    description: 'Hợp đồng hết hạn vào 31/12/2026. Theo Điều 4, nếu không có nhu cầu tiếp tục, bên mình phải gửi thông báo bằng văn bản trước ít nhất 30 ngày, nếu không hợp đồng sẽ tự động tái gia hạn 01 năm nữa.',
+    legalBasis: 'Điều 4 — Điều kiện gia hạn tự động (Auto-renewal clause)',
     financialRisk: '300.000.000 VNĐ (Phí dịch vụ cả năm 2027 nếu bị tự động gia hạn)',
     recommendation: 'Lấy ý kiến bộ phận IT nội bộ về chất lượng dịch vụ trước ngày 20/11 để kịp ra quyết định.',
     status: 'new',
@@ -81,9 +81,9 @@ export const demoAlerts = [
   },
   {
     id: 'ALT-005',
-    contractId: 'HD-2026-003',
-    contractTitle: 'Thỏa thuận bảo mật thông tin dự án AI (NDA)',
-    partner: 'Viện Nghiên cứu Trí tuệ Nhân tạo',
+    contractId: 'demo-3',
+    contractTitle: 'Thỏa thuận bảo mật thông tin (NDA)',
+    partner: 'Đối tác Minh Họa C',
     source: 'compliance',
     severity: 'info',
     title: 'Thời hạn bảo mật dữ liệu kéo dài 2 năm sau thanh lý hợp đồng',
@@ -100,7 +100,7 @@ export const demoAlerts = [
 /**
  * Tự động tổng hợp cảnh báo từ kết quả của WF10 và WF11
  */
-export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = []) {
+export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [], complianceEvaluations = {}) {
   const generatedAlerts = [];
   const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
 
@@ -148,6 +148,62 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
         status: 'new',
         createdAt: nowStr,
         assignedTo: 'Hoàng (Quản lý tuân thủ & Thời hạn)'
+      });
+    }
+  });
+
+  // 2. Quét từ kết quả kiểm tra tuân thủ checklist (WF10)
+  contracts.forEach(c => {
+    let evalData = complianceEvaluations[c.id];
+    if (!evalData) {
+      try {
+        const saved = localStorage.getItem(`compliance_eval_${c.id}`);
+        if (saved) evalData = JSON.parse(saved);
+      } catch {}
+    }
+
+    if (evalData && evalData.results) {
+      // Kiểm tra tiêu chí C07 (Phạt vi phạm 8%)
+      const c07 = evalData.results['C07'];
+      if (c07 && (c07.status === 'warning' || c07.status === 'fail')) {
+        generatedAlerts.push({
+          id: `GEN-CMP-${c.id}-C07`,
+          contractId: c.id,
+          contractTitle: c.title,
+          partner: c.partner,
+          source: 'compliance',
+          severity: 'critical',
+          title: 'Mức phạt vi phạm vượt quá trần luật định 8% (Điều 301 LTM)',
+          description: c07.evidence || 'Phát hiện điều khoản phạt vi phạm có tỷ lệ vượt trần 8% theo Điều 301 Luật Thương mại 2005.',
+          legalBasis: 'Điều 301 Luật Thương mại 2005 & Án lệ số 42/2021/AL',
+          financialRisk: 'Nguy cơ vô hiệu điều khoản phạt và phát sinh khiếu kiện kéo dài',
+          recommendation: 'Ký Phụ lục hợp đồng điều chỉnh mức phạt vi phạm về đúng trần 8%.',
+          status: 'new',
+          createdAt: nowStr,
+          assignedTo: 'Hoàng (Phòng Pháp chế)'
+        });
+      }
+
+      // Kiểm tra các tiêu chí trạng thái fail khác
+      Object.entries(evalData.results).forEach(([critId, critRes]) => {
+        if (critId !== 'C07' && critRes.status === 'fail') {
+          generatedAlerts.push({
+            id: `GEN-CMP-${c.id}-${critId}`,
+            contractId: c.id,
+            contractTitle: c.title,
+            partner: c.partner,
+            source: 'compliance',
+            severity: 'critical',
+            title: `Không đạt tiêu chí tuân thủ ${critId}: Cần chỉnh sửa hợp đồng`,
+            description: critRes.evidence || 'Tiêu chí bị đánh giá không đạt chuẩn pháp lý bắt buộc.',
+            legalBasis: 'Quy chuẩn tuân thủ hợp đồng doanh nghiệp',
+            financialRisk: 'Rủi ro tranh chấp hợp đồng vô hiệu một phần',
+            recommendation: 'Tham vấn chuyên viên pháp chế và đàm phán lại với đối tác.',
+            status: 'new',
+            createdAt: nowStr,
+            assignedTo: 'Hoàng (Phòng Pháp chế)'
+          });
+        }
       });
     }
   });

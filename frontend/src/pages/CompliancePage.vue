@@ -25,6 +25,7 @@ import {
   calculateComplianceScore,
   autoScanContractContent
 } from '../data/compliance.js';
+import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
 
 const props = defineProps({
   contracts: {
@@ -50,6 +51,7 @@ const generalNote = ref('');
 const reportModalOpen = ref(false);
 const newCriteriaModalOpen = ref(false);
 const autoScanNotice = ref('');
+const isScanning = ref(false);
 
 // Tiêu chí mới cần thêm
 const newCriteria = ref({
@@ -148,23 +150,74 @@ function saveCurrentEvaluation() {
   }
 }
 
-// Thực hiện tự động quét từ khóa từ nội dung hợp đồng (WF10 Auto-scan demo)
-function triggerAutoScan() {
-  if (!currentContract.value) return;
+// Thực hiện rà soát tự động qua n8n WF10 (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
+async function triggerAutoScan() {
+  if (!currentContract.value || isScanning.value) return;
   const content = currentContract.value.content || '';
   if (!content.trim()) {
-    autoScanNotice.value = 'Hợp đồng này chưa có nội dung văn bản để quét từ khóa!';
+    autoScanNotice.value = 'Hợp đồng này chưa có nội dung văn bản để quét kiểm tra!';
     return;
   }
 
-  const scannedResults = autoScanContractContent(content, criteria.value);
-  evaluations.value = {
-    ...evaluations.value,
-    ...scannedResults
-  };
-  saveCurrentEvaluation();
-  autoScanNotice.value = `Đã quét đối chiếu xong 12 tiêu chí tuân thủ dựa trên văn bản hợp đồng!`;
-  setTimeout(() => autoScanNotice.value = '', 5000);
+  isScanning.value = true;
+  autoScanNotice.value = 'Đang gửi hợp đồng sang n8n (WF10) & Gemini AI để rà soát 12 tiêu chí...';
+
+  try {
+    const res = await callN8nWebhook('wf10-compliance-check', {
+      contractId: currentContract.value.id,
+      title: currentContract.value.title,
+      partner: currentContract.value.partner,
+      type: currentContract.value.type,
+      stage: currentContract.value.stage,
+      start: currentContract.value.start,
+      end: currentContract.value.end,
+      content,
+      criteria: criteria.value
+    });
+
+    if (res && res.evaluations && typeof res.evaluations === 'object') {
+      evaluations.value = {
+        ...evaluations.value,
+        ...res.evaluations
+      };
+      saveCurrentEvaluation();
+      autoScanNotice.value = `WF10 (n8n + Gemini + PostgreSQL) đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí! Điểm tuân thủ: ${res.complianceScore}% (${res.complianceStatus}).`;
+    } else {
+      throw new Error('Phản hồi WF10 chưa hợp lệ');
+    }
+  } catch (err) {
+    const scannedResults = autoScanContractContent(content, criteria.value);
+    evaluations.value = {
+      ...evaluations.value,
+      ...scannedResults
+    };
+    saveCurrentEvaluation();
+    autoScanNotice.value = `Không kết nối được n8n (${err.message}); đã tự động rà soát từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
+  } finally {
+    isScanning.value = false;
+    setTimeout(() => autoScanNotice.value = '', 7000);
+  }
+}
+
+function downloadComplianceReport() {
+  if (!currentContract.value) return;
+  const lines = [
+    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG (WF10)`,
+    `Hợp đồng: ${currentContract.value.title} (${currentContract.value.id})`,
+    `Đối tác: ${currentContract.value.partner}`,
+    `Tỷ lệ tuân thủ: ${stats.value.score}% - ${stats.value.statusText}`,
+    `Đạt: ${stats.value.passCount} | Cần lưu ý: ${stats.value.warningCount} | Vi phạm: ${stats.value.failCount}`,
+    ``,
+    `CHI TIẾT TIÊU CHÍ:`
+  ];
+  for (const c of criteria.value) {
+    const ev = evaluations.value[c.id] || { status: 'pending', evidence: '' };
+    lines.push(`- [${c.id}] ${c.title}: ${ev.status.toUpperCase()} | Dẫn chứng: ${ev.evidence || 'Chưa có'}`);
+  }
+  downloadTextFile(`bien-ban-tuan-thu-${currentContract.value.id}.txt`, '\uFEFF' + lines.join('\n'));
+  reportModalOpen.value = false;
+  autoScanNotice.value = 'Đã tải xuống biên bản kiểm tra tuân thủ!';
+  setTimeout(() => autoScanNotice.value = '', 4000);
 }
 
 // Đặt lại kết quả về mẫu ban đầu
@@ -260,8 +313,8 @@ const filteredCriteria = computed(() => {
           </p>
         </div>
         <div class="wf-actions">
-          <button class="button secondary" @click="triggerAutoScan" :disabled="!currentContract">
-            <Sparkles :size="16" /> Tự động rà soát (Auto-Scan)
+          <button class="button secondary" @click="triggerAutoScan" :disabled="!currentContract || isScanning">
+            <Sparkles :size="16" /> {{ isScanning ? 'Đang chạy WF10 (n8n + AI)...' : 'Tự động rà soát (Auto-Scan)' }}
           </button>
           <button class="button primary" @click="reportModalOpen = true" :disabled="!currentContract">
             <FileText :size="16" /> Xuất biên bản tuân thủ
@@ -545,7 +598,7 @@ const filteredCriteria = computed(() => {
 
         <div class="form-actions">
           <button class="button secondary" @click="reportModalOpen = false">Đóng</button>
-          <button class="button primary" @click="alert('Đã lưu biên bản kiểm tra tuân thủ!')">
+          <button class="button primary" @click="downloadComplianceReport">
             <Download :size="16" /> Lưu biên bản
           </button>
         </div>
