@@ -1,6 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['TXT', 'DOCX', 'PDF'];
+const CONTRACT_TYPES = ['Dịch vụ', 'Thương mại', 'Dân sự', 'Lao động'];
+
 const selectedFile = ref(null);
 const fileInput = ref(null);
 const errorMessage = ref('');
@@ -8,48 +12,66 @@ const readError = ref('');
 const documentText = ref('');
 const isReading = ref(false);
 const hasRead = ref(false);
-const numberedLines = computed(() => {
-  if (!hasRead.value) return [];
 
-  return documentText.value.split(/\r\n|\n|\r/).map((text, index) => ({
-    number: index + 1,
-    text
-  }));
-});
+const contractTitle = ref('');
+const contractPartner = ref('');
+const contractType = ref('Dịch vụ');
+const contractId = ref('');
+const savedContractId = ref('');
+const openedContract = ref(null);
+const contractError = ref('');
+const pendingAction = ref('');
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = ['TXT', 'DOCX', 'PDF'];
+const isTxt = computed(() => extension(selectedFile.value?.name ?? '') === 'TXT');
+const isBusy = computed(() => Boolean(pendingAction.value));
 
-// Mỗi lần đổi hoặc bỏ file sẽ tăng số phiên.
-// Kết quả đọc của phiên cũ sẽ không được hiển thị.
-let readVersion = 0;
-
-const isTxt = computed(() =>
-  selectedFile.value
-    ? extension(selectedFile.value.name) === 'TXT'
-    : false
+const numberedLines = computed(() =>
+  hasRead.value ? splitLines(documentText.value) : []
 );
 
+const openedLines = computed(() =>
+  openedContract.value ? splitLines(openedContract.value.content) : []
+);
+
+// Tách theo kiểu xuống dòng Windows, Linux hoặc CR; giữ cả dòng trống.
+function splitLines(text) {
+  return text.split(/\r\n|\n|\r/);
+}
+
+function formatNumberedLines(lines) {
+  return lines.map((text, index) => `${index + 1} | ${text}`).join('\n');
+}
+
+function extension(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && dot < name.length - 1
+    ? name.slice(dot + 1).toUpperCase()
+    : '';
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
 function resetReading() {
-  readVersion += 1;
   documentText.value = '';
   readError.value = '';
-  isReading.value = false;
   hasRead.value = false;
+  savedContractId.value = '';
 }
 
 function selectFile(event) {
   const file = event.target.files?.[0];
-
   if (!file) return;
 
   resetReading();
   selectedFile.value = null;
   errorMessage.value = '';
+  contractError.value = '';
 
-  const fileExtension = extension(file.name);
-
-  if (!ALLOWED_EXTENSIONS.includes(fileExtension)) {
+  if (!ALLOWED_EXTENSIONS.includes(extension(file.name))) {
     errorMessage.value = 'Chỉ hỗ trợ file TXT, DOCX hoặc PDF.';
   } else if (file.size === 0) {
     errorMessage.value = 'File đang rỗng. Hãy chọn file có nội dung.';
@@ -63,169 +85,174 @@ function selectFile(event) {
   }
 
   selectedFile.value = file;
+  contractTitle.value = file.name.slice(0, file.name.lastIndexOf('.')).slice(0, 255);
+  contractPartner.value = '';
+  contractType.value = 'Dịch vụ';
 }
 
 function clearFile() {
   resetReading();
   selectedFile.value = null;
   errorMessage.value = '';
-
-  if (fileInput.value) {
-    fileInput.value.value = '';
-  }
+  contractError.value = '';
+  if (fileInput.value) fileInput.value.value = '';
 }
 
-// async cho phép dùng await để chờ thao tác đọc file.
 async function readTxt() {
   const file = selectedFile.value;
+  if (!file || !isTxt.value || isReading.value || isBusy.value) return;
 
-  if (!file || !isTxt.value || isReading.value) return;
-
-  const currentVersion = ++readVersion;
-
+  resetReading();
   isReading.value = true;
-  readError.value = '';
-  documentText.value = '';
-  hasRead.value = false;
 
   try {
-    // Đọc byte trên máy, không gửi file lên mạng.
-    const buffer = await file.arrayBuffer();
+    const bytes = await file.arrayBuffer();
+    let text;
 
-    if (currentVersion !== readVersion) return;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      readError.value = 'Không giải mã được UTF-8. Hãy lưu lại file dưới dạng TXT UTF-8.';
+      return;
+    }
 
-    // fatal: true để báo lỗi khi dữ liệu không phải UTF-8 hợp lệ.
-    const decoder = new TextDecoder('utf-8', { fatal: true });
-    const text = decoder.decode(buffer);
-
-    // Một số file nhị phân có thể bị đổi đuôi thành TXT.
-    // Đây chỉ là kiểm tra sơ bộ, không phải xác thực toàn diện.
     if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text)) {
-      readError.value =
-        'File chứa ký tự điều khiển không phù hợp văn bản TXT.';
+      readError.value = 'File chứa ký tự điều khiển không phù hợp văn bản TXT.';
       return;
     }
 
     if (!text.trim()) {
-      readError.value =
-        'File chỉ chứa khoảng trắng hoặc xuống dòng, chưa có nội dung.';
+      readError.value = 'File chỉ chứa khoảng trắng hoặc xuống dòng.';
       return;
     }
 
-    // Giữ nguyên nội dung đã giải mã, không trim khi lưu kết quả.
     documentText.value = text;
     hasRead.value = true;
-  } catch (error) {
-    if (currentVersion !== readVersion) return;
-
-    readError.value = error instanceof TypeError
-      ? 'Không giải mã được UTF-8. Hãy lưu lại file TXT với mã hóa UTF-8.'
-      : 'Không đọc được file. Hãy kiểm tra file và chọn lại.';
+  } catch {
+    readError.value = 'Không đọc được file. Hãy chọn lại.';
   } finally {
-    if (currentVersion === readVersion) {
-      isReading.value = false;
+    isReading.value = false;
+  }
+}
+
+async function requestContract(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data) {
+    throw new Error(
+      data?.error || `Không nhận được dữ liệu từ API (HTTP ${response.status}).`
+    );
+  }
+
+  return data;
+}
+
+async function saveContract() {
+  if (isBusy.value || !hasRead.value || savedContractId.value) return;
+
+  pendingAction.value = 'save';
+  contractError.value = '';
+
+  try {
+    const data = await requestContract('/api/contracts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: contractTitle.value.trim(),
+        partner: contractPartner.value.trim(),
+        type: contractType.value,
+        // Gửi nguyên nội dung đã đọc để giữ khoảng trắng và xuống dòng.
+        content: documentText.value,
+      }),
+    });
+
+    if (typeof data.id !== 'string' || !data.id) {
+      throw new Error('API không trả mã hợp đồng.');
     }
+
+    savedContractId.value = data.id;
+    contractId.value = data.id;
+  } catch (error) {
+    contractError.value = error.message;
+  } finally {
+    pendingAction.value = '';
   }
 }
 
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
+async function openContract() {
+  const id = contractId.value.trim();
+  if (isBusy.value || !id) return;
 
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KiB`;
+  pendingAction.value = 'open';
+  contractError.value = '';
+  openedContract.value = null;
+
+  try {
+    const data = await requestContract(`/api/contracts/${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+    });
+
+    if (data.id !== id || typeof data.content !== 'string') {
+      throw new Error('API không trả nội dung hợp đồng hợp lệ.');
+    }
+
+    openedContract.value = data;
+  } catch (error) {
+    contractError.value = error.message;
+  } finally {
+    pendingAction.value = '';
   }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
-
-function extension(name) {
-  const dot = name.lastIndexOf('.');
-
-  return dot > 0 && dot < name.length - 1
-    ? name.slice(dot + 1).toUpperCase()
-    : 'Không có phần mở rộng';
 }
 </script>
 
 <template>
-  <section
-    class="panel upload-step"
-    aria-labelledby="upload-title"
-  >
-    <span class="eyebrow">WF01 · BƯỚC 3</span>
-
-    <h2 id="upload-title">Tiếp nhận và đọc tài liệu TXT</h2>
-
-    <p>
-      Kiểm tra file và đọc nội dung TXT UTF-8 ngay trên trình duyệt.
-      File và văn bản chưa được gửi lên máy chủ hoặc lưu lâu dài.
-      Tải lại trang sẽ xóa lựa chọn và kết quả đọc.
-    </p>
+  <section class="panel upload-step" aria-labelledby="upload-title">
+    <span class="eyebrow">WF01 · TIẾP NHẬN TÀI LIỆU</span>
+    <h2 id="upload-title">Tiếp nhận và lưu hợp đồng TXT</h2>
+    <p>Đọc file trên trình duyệt. Khi bấm Lưu hợp đồng, nội dung văn bản sẽ được gửi để lưu vào hệ thống.</p>
 
     <label for="contract-document">File hợp đồng</label>
-
     <input
       id="contract-document"
       ref="fileInput"
       type="file"
       accept=".txt,.docx,.pdf"
-      :aria-invalid="errorMessage ? 'true' : 'false'"
-      :aria-describedby="
-        errorMessage ? 'upload-help upload-error' : 'upload-help'
-      "
+      :disabled="isReading || isBusy"
+      :aria-invalid="Boolean(errorMessage)"
+      :aria-describedby="errorMessage ? 'upload-help upload-error' : 'upload-help'"
       @change="selectFile"
     >
-
     <p id="upload-help" class="upload-help">
-      Nhận phần mở rộng TXT, DOCX hoặc PDF, tối đa 10 MiB,
-      dung lượng lớn hơn 0 byte. Bước này chỉ đọc nội dung TXT UTF-8;
-      DOCX và PDF sẽ được bổ sung sau.
+      Dung lượng tối đa 10 MiB. Hiện chỉ hỗ trợ đọc nội dung TXT UTF-8.
     </p>
-
-    <p
-      v-if="errorMessage"
-      id="upload-error"
-      class="upload-error"
-      role="alert"
-    >
+    <p v-if="errorMessage" id="upload-error" class="upload-error" role="alert">
       {{ errorMessage }}
     </p>
 
     <div v-if="selectedFile" class="file-details">
       <h3>File đang chọn</h3>
-
       <dl>
-        <dt>Tên file</dt>
-        <dd>{{ selectedFile.name }}</dd>
-
-        <dt>Dung lượng</dt>
-        <dd>{{ formatSize(selectedFile.size) }}</dd>
-
-        <dt>Phần mở rộng</dt>
-        <dd>{{ extension(selectedFile.name) }}</dd>
-
-        <dt>MIME do trình duyệt cung cấp</dt>
-        <dd>{{ selectedFile.type || 'Không được cung cấp' }}</dd>
+        <dt>Tên file</dt><dd>{{ selectedFile.name }}</dd>
+        <dt>Dung lượng</dt><dd>{{ formatSize(selectedFile.size) }}</dd>
+        <dt>Phần mở rộng</dt><dd>{{ extension(selectedFile.name) }}</dd>
+        <dt>MIME</dt><dd>{{ selectedFile.type || 'Không được cung cấp' }}</dd>
       </dl>
-
-      <p class="upload-success">
-        Đạt kiểm tra phần mở rộng và dung lượng · chưa tải lên
-      </p>
 
       <div class="file-actions">
         <button
           v-if="isTxt"
           type="button"
           class="button primary"
-          :disabled="isReading"
+          :disabled="isReading || isBusy"
           @click="readTxt"
         >
           {{ isReading ? 'Đang đọc…' : 'Đọc nội dung TXT' }}
         </button>
-
         <button
           type="button"
           class="button secondary"
+          :disabled="isReading || isBusy"
           @click="clearFile"
         >
           Bỏ chọn file
@@ -233,99 +260,112 @@ function extension(name) {
       </div>
 
       <p v-if="!isTxt" class="upload-help">
-        Đã chọn file {{ extension(selectedFile.name) }}.
-        Chức năng đọc định dạng này chưa được triển khai.
+        Chưa hỗ trợ đọc nội dung {{ extension(selectedFile.name) }}. Hãy chọn file TXT.
       </p>
     </div>
 
-    <p v-else class="upload-help">
-      Chưa có tài liệu được nhận.
-    </p>
+    <p v-if="readError" class="upload-error" role="alert">{{ readError }}</p>
 
-    <p v-if="isReading" role="status">
-      Đang đọc nội dung file…
-    </p>
-
-    <p v-if="readError" class="upload-error" role="alert">
-      {{ readError }}
-    </p>
-
-    <section
-      v-if="hasRead"
-      class="text-result"
-      aria-labelledby="text-result-title"
-    >
+    <section v-if="hasRead" class="text-result" aria-labelledby="text-result-title">
       <h3 id="text-result-title">Nội dung TXT đã đọc</h3>
-
-      <p class="upload-success" role="status">
-        Đã đọc xong {{ selectedFile.name }}.
-      </p>
-
       <label for="document-text">Văn bản gốc — chỉ xem</label>
+      <textarea id="document-text" :value="documentText" readonly spellcheck="false" rows="10"></textarea>
 
-      <textarea
-        id="document-text"
-        :value="documentText"
-        readonly
-        spellcheck="false"
-        rows="16"
-      ></textarea>
+      <h4>Văn bản có số dòng</h4>
+      <p class="upload-help">{{ numberedLines.length }} dòng, kể cả dòng trống.</p>
+      <pre>{{ formatNumberedLines(numberedLines) }}</pre>
 
-     <h4>Văn bản có số dòng</h4>
-<p class="upload-help">{{ numberedLines.length }} dòng, kể cả dòng trống.</p>
-<pre style="max-height: 320px; overflow: auto;">{{ numberedLines.map(line => `${line.number} | ${line.text}`).join('\n') }}</pre>
+      <h4>Lưu hợp đồng</h4>
+      <form @submit.prevent="saveContract">
+        <fieldset :disabled="isBusy || Boolean(savedContractId)">
+          <label for="wf01-title">Tiêu đề</label>
+          <input id="wf01-title" v-model.trim="contractTitle" required maxlength="255">
+
+          <label for="wf01-partner">Đối tác</label>
+          <input id="wf01-partner" v-model.trim="contractPartner" required maxlength="255">
+
+          <label for="wf01-type">Loại hợp đồng</label>
+          <select id="wf01-type" v-model="contractType">
+            <option v-for="type in CONTRACT_TYPES" :key="type">{{ type }}</option>
+          </select>
+
+          <button
+            type="submit"
+            class="button primary form-button"
+            :disabled="!contractTitle || !contractPartner"
+          >
+            {{ pendingAction === 'save' ? 'Đang lưu…' : 'Lưu hợp đồng' }}
+          </button>
+        </fieldset>
+      </form>
+
+      <p v-if="savedContractId" class="upload-success" role="status">
+        Đã lưu. Sao chép mã để mở lại: <code>{{ savedContractId }}</code>
+      </p>
+    </section>
+
+    <section class="text-result" aria-labelledby="open-contract-title">
+      <h3 id="open-contract-title">Mở hợp đồng đã lưu</h3>
+      <form @submit.prevent="openContract">
+        <label for="wf01-contract-id">Mã hợp đồng</label>
+        <input
+          id="wf01-contract-id"
+          v-model.trim="contractId"
+          :disabled="isBusy"
+          required
+          maxlength="64"
+          spellcheck="false"
+        >
+        <button type="submit" class="button secondary form-button" :disabled="isBusy">
+          {{ pendingAction === 'open' ? 'Đang mở…' : 'Mở theo mã' }}
+        </button>
+      </form>
+
+      <p v-if="contractError" class="upload-error" role="alert">{{ contractError }}</p>
+
+      <article v-if="openedContract" class="file-details">
+        <h4>{{ openedContract.title }}</h4>
+        <p>{{ openedContract.partner }} · {{ openedContract.type }}</p>
+        <p class="upload-help">{{ openedLines.length }} dòng, kể cả dòng trống.</p>
+        <pre>{{ formatNumberedLines(openedLines) }}</pre>
+      </article>
     </section>
   </section>
 </template>
 
 <style scoped>
-.upload-step {
-  padding: 24px;
-  max-width: 850px;
-}
-
-.upload-step h2 {
-  margin: 12px 0;
-}
-
-.upload-step p {
-  line-height: 1.7;
-}
-
-.upload-step label {
-  display: block;
-  margin: 24px 0 10px;
-  font-weight: 600;
-}
+.upload-step { padding: 24px; max-width: 850px; }
+.upload-step h2 { margin: 12px 0; }
+.upload-step p { line-height: 1.7; }
+.upload-step label { display: block; margin: 16px 0 8px; font-weight: 600; }
 
 .upload-step input,
+.upload-step select,
 .upload-step textarea {
   box-sizing: border-box;
   width: 100%;
-  max-width: 100%;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-}
-
-.upload-step input[aria-invalid="true"] {
-  border-color: #dc2626;
-}
-
-.upload-step textarea {
-  resize: vertical;
-  min-height: 240px;
-  font: inherit;
-  line-height: 1.7;
-  color: #0f172a;
   background: #fff;
+  color: #0f172a;
+  font: inherit;
 }
 
-.upload-help {
-  color: #64748b;
-  font-size: 14px;
+.upload-step input[aria-invalid="true"] { border-color: #dc2626; }
+.upload-step textarea { resize: vertical; line-height: 1.7; }
+.upload-step fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.upload-step pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
 }
-
+.upload-step code { overflow-wrap: anywhere; }
+.upload-step button:disabled { opacity: 0.6; cursor: not-allowed; }
+.upload-help { color: #64748b; font-size: 14px; }
 .upload-error {
   padding: 12px 16px;
   color: #991b1b;
@@ -333,59 +373,21 @@ function extension(name) {
   border: 1px solid #fecaca;
   border-radius: 10px;
 }
-
-.upload-success {
-  color: #166534;
-  font-weight: 500;
-}
-
-.file-details {
-  margin-top: 20px;
-  padding: 20px;
-  background: #f1f5f9;
-  border-radius: 12px;
-}
-
+.upload-success { color: #166534; }
+.file-details { margin-top: 20px; padding: 20px; background: #f1f5f9; border-radius: 12px; }
 .file-details dl {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
   gap: 12px;
 }
-
-.file-details dt {
-  color: #64748b;
-}
-
-.file-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.file-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.file-actions button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.text-result {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid #e2e8f0;
-}
+.file-details dt { color: #64748b; }
+.file-details dd { margin: 0; overflow-wrap: anywhere; }
+.file-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.form-button { margin-top: 12px; }
+.text-result { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
 
 @media (max-width: 600px) {
-  .file-details dl {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .file-details dd {
-    margin-bottom: 12px;
-  }
+  .file-details dl { grid-template-columns: 1fr; gap: 6px; }
+  .file-details dd { margin-bottom: 12px; }
 }
 </style>
