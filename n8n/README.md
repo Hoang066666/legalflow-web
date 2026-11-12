@@ -46,7 +46,9 @@ WF08 references environment variables in n8n expressions, so `N8N_BLOCK_ENV_ACCE
 
 ### WF09 — Contract impact analysis
 
-The definition is intended to analyze legal changes against contracts. Configure and validate its database and model credentials before relying on its output.
+The web page posts `{ "lawId": "<saved-law-id>" }` to `/n8n-webhook/wf09-impact-analysis`. WF09 reads the law, active contracts, and clauses from PostgreSQL through `GET http://backend:3001/api/wf09/scan-context`; it persists per-contract risks and audit results through `POST http://backend:3001/api/wf09/impact-results`. Results can be read from `GET /api/laws/:id/wf09-impacts`. Screening and generated addendum text are preliminary heuristics/templates, not legal conclusions. WF08 does not currently invoke WF09 automatically. WF12 is not connected yet; the workflow returns `wf12Dispatched: false`.
+
+Import `WF09_IMPACT_ANALYSIS.json` into n8n, review it, and activate it to enable the UI scan. In development the Vite proxy forwards `/n8n-webhook/*` to n8n.
 
 ## Member 4 workflows
 
@@ -64,6 +66,6 @@ The definition is intended to analyze legal changes against contracts. Configure
 
 ## Import
 
-The n8n file is the source of truth for WF07. After changing it, update the existing workflow in n8n by importing the file while preserving its installed workflow ID, then publish/activate the updated workflow. Do not create a second active workflow with the same webhook path.
+The n8n JSON files are the source of truth for their respective workflows. After changing one, update the existing workflow in n8n by importing the file while preserving its installed workflow ID, then publish/activate the updated workflow. Do not create a second active workflow with the same webhook path.
 
 In n8n, use **Workflows → Import from File...** and choose the required JSON file (`WF07_...` – `WF12_...`). Review credentials, webhook paths, and hostnames before activation. Do not commit provider tokens or other secrets in exported workflow files.

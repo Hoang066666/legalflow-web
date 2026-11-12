@@ -184,6 +184,52 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contracts (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      partner VARCHAR(255) NOT NULL,
+      type VARCHAR(100) NOT NULL,
+      stage VARCHAR(50) NOT NULL DEFAULT 'draft',
+      start_date DATE,
+      end_date DATE,
+      content TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_clauses (
+      id BIGSERIAL PRIMARY KEY,
+      contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+      clause_number VARCHAR(50),
+      clause_title VARCHAR(255) NOT NULL,
+      clause_content TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_law_impacts (
+      id BIGSERIAL PRIMARY KEY,
+      law_id VARCHAR(64) NOT NULL REFERENCES laws(id) ON DELETE CASCADE,
+      contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+      risk_level VARCHAR(20) NOT NULL CHECK (risk_level IN ('HIGH', 'MEDIUM', 'LOW')),
+      matched_clause VARCHAR(255),
+      impact_assessment TEXT NOT NULL,
+      action_required TEXT,
+      addendum_sample TEXT,
+      status VARCHAR(50) NOT NULL DEFAULT 'PENDING_REVIEW',
+      scanned_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT unique_law_contract UNIQUE (law_id, contract_id)
+    )
+  `);
+  await pool.query(`
+    ALTER TABLE contract_law_impacts
+      ADD COLUMN IF NOT EXISTS addendum_sample TEXT
+  `);
 }
 
 function requireApiToken() {
@@ -296,6 +342,218 @@ app.get('/api/laws/:id', asyncRoute(async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM laws WHERE id = $1', [req.params.id]);
   if (!rows.length) throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
   res.json({ success: true, data: mapLaw(rows[0]) });
+}));
+
+app.get('/api/wf09/scan-context', asyncRoute(async (req, res) => {
+  const lawId = String(req.query.lawId || '').trim();
+  if (!lawId) {
+    throw new HttpError(400, 'Thiếu lawId để quét tác động hợp đồng.', 'LAW_ID_REQUIRED');
+  }
+
+  const lawResult = await pool.query(
+    `SELECT id, code, title, field, effective_date, summary, key_changes
+     FROM laws WHERE id = $1`,
+    [lawId],
+  );
+  if (!lawResult.rows.length) {
+    throw new HttpError(404, 'Không tìm thấy văn bản pháp luật cần quét.', 'LAW_NOT_FOUND');
+  }
+
+  const contractResult = await pool.query(
+    `SELECT c.id, c.title, c.partner, c.type, c.stage,
+            c.start_date AS start, c.end_date AS "end", c.content,
+            COALESCE(
+              json_agg(json_build_object(
+                'id', cc.id,
+                'number', cc.clause_number,
+                'title', cc.clause_title,
+                'content', cc.clause_content
+              ) ORDER BY cc.id) FILTER (WHERE cc.id IS NOT NULL),
+              '[]'::json
+            ) AS clauses
+     FROM contracts c
+     LEFT JOIN contract_clauses cc ON cc.contract_id = c.id
+     WHERE c.stage IN ('draft', 'signed', 'in_progress')
+     GROUP BY c.id
+     ORDER BY c.updated_at DESC, c.id`,
+  );
+  const law = lawResult.rows[0];
+  res.json({
+    success: true,
+    data: {
+      lawContext: {
+        lawId: law.id,
+        lawCode: law.code,
+        lawTitle: law.title,
+        field: law.field || '',
+        effectiveDate: law.effective_date || null,
+        summary: law.summary || '',
+        keyChanges: parseJson(law.key_changes, []),
+      },
+      activeContracts: contractResult.rows,
+      totalContractsLoaded: contractResult.rowCount,
+    },
+  });
+}));
+
+app.get('/api/laws/:id/wf09-impacts', asyncRoute(async (req, res) => {
+  const lawResult = await pool.query('SELECT id FROM laws WHERE id = $1', [req.params.id]);
+  if (!lawResult.rows.length) {
+    throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
+  }
+  const { rows } = await pool.query(
+    `SELECT i.contract_id AS "contractId", c.title AS "contractTitle",
+            c.partner, c.type AS "contractType", c.stage, i.risk_level AS "riskLevel",
+            i.matched_clause AS "matchedClause", i.impact_assessment AS "impactAssessment",
+            i.action_required AS "actionRequired", i.addendum_sample AS "addendumSample",
+            i.status, i.scanned_at AS "scannedAt"
+     FROM contract_law_impacts i
+     JOIN contracts c ON c.id = i.contract_id
+     WHERE i.law_id = $1
+     ORDER BY CASE i.risk_level WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END,
+              c.title`,
+    [req.params.id],
+  );
+  res.json({ success: true, data: rows });
+}));
+
+app.post('/api/wf09/impact-results', asyncRoute(async (req, res) => {
+  const lawId = typeof req.body?.lawId === 'string' ? req.body.lawId.trim() : '';
+  const details = req.body?.details;
+  if (!lawId) {
+    throw new HttpError(400, 'Thiếu lawId để lưu kết quả WF09.', 'LAW_ID_REQUIRED');
+  }
+  if (!Array.isArray(details) || details.length > 500) {
+    throw new HttpError(400, 'Danh sách kết quả WF09 không hợp lệ.', 'INVALID_IMPACT_RESULTS');
+  }
+
+  const normalizedDetails = details.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new HttpError(400, `Kết quả hợp đồng ${index + 1} không hợp lệ.`, 'INVALID_IMPACT_RESULT');
+    }
+    const contractId = typeof item.contractId === 'string' ? item.contractId.trim() : '';
+    const riskLevel = typeof item.riskLevel === 'string' ? item.riskLevel.trim().toUpperCase() : '';
+    const matchedClause = typeof item.matchedClause === 'string' ? item.matchedClause.trim() : '';
+    const impactAssessment = typeof item.impactAssessment === 'string' ? item.impactAssessment.trim() : '';
+    const actionRequired = typeof item.actionRequired === 'string' ? item.actionRequired.trim() : '';
+    const addendumSample = typeof item.addendumClauseSample === 'string'
+      ? item.addendumClauseSample.trim()
+      : typeof item.addendumSample === 'string' ? item.addendumSample.trim() : '';
+    if (!contractId || !['HIGH', 'MEDIUM', 'LOW'].includes(riskLevel) || !impactAssessment) {
+      throw new HttpError(400, `Kết quả hợp đồng ${index + 1} thiếu mã hợp đồng, mức rủi ro hoặc đánh giá.`, 'INVALID_IMPACT_RESULT');
+    }
+    if (contractId.length > 64 || matchedClause.length > 255 || impactAssessment.length > 10000 ||
+        actionRequired.length > 10000 || addendumSample.length > 10000) {
+      throw new HttpError(400, `Kết quả hợp đồng ${index + 1} vượt giới hạn dữ liệu.`, 'IMPACT_RESULT_TOO_LARGE');
+    }
+    return { contractId, riskLevel, matchedClause, impactAssessment, actionRequired, addendumSample };
+  });
+  const contractIds = normalizedDetails.map((item) => item.contractId);
+  if (new Set(contractIds).size !== contractIds.length) {
+    throw new HttpError(400, 'Danh sách kết quả WF09 có hợp đồng trùng lặp.', 'DUPLICATE_IMPACT_CONTRACT');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const lawResult = await client.query('SELECT id, code FROM laws WHERE id = $1 FOR UPDATE', [lawId]);
+    if (!lawResult.rows.length) {
+      throw new HttpError(404, 'Không tìm thấy văn bản pháp luật cần lưu kết quả.', 'LAW_NOT_FOUND');
+    }
+    if (contractIds.length) {
+      const contractResult = await client.query(
+        `SELECT id, title, partner, type, stage
+         FROM contracts WHERE id = ANY($1::varchar[])`,
+        [contractIds],
+      );
+      if (contractResult.rowCount !== contractIds.length) {
+        throw new HttpError(422, 'Kết quả WF09 có hợp đồng không tồn tại trong kho.', 'CONTRACT_NOT_FOUND');
+      }
+
+      const contractById = new Map(contractResult.rows.map((row) => [row.id, row]));
+      await client.query('DELETE FROM contract_law_impacts WHERE law_id = $1', [lawId]);
+      for (const item of normalizedDetails) {
+        await client.query(
+          `INSERT INTO contract_law_impacts (
+             law_id, contract_id, risk_level, matched_clause, impact_assessment,
+             action_required, addendum_sample, scanned_at
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)`,
+          [
+            lawId, item.contractId, item.riskLevel, item.matchedClause || null,
+            item.impactAssessment, item.actionRequired || null, item.addendumSample || null,
+          ],
+        );
+        const contract = contractById.get(item.contractId);
+        item.contractTitle = contract.title;
+        item.partner = contract.partner;
+        item.contractType = contract.type;
+        item.stage = contract.stage;
+      }
+    } else {
+      await client.query('DELETE FROM contract_law_impacts WHERE law_id = $1', [lawId]);
+    }
+
+    const highRiskCount = normalizedDetails.filter((item) => item.riskLevel === 'HIGH').length;
+    const mediumRiskCount = normalizedDetails.filter((item) => item.riskLevel === 'MEDIUM').length;
+    const impacted = normalizedDetails.filter((item) => item.riskLevel !== 'LOW');
+    const impactLevel = highRiskCount ? 'high' : mediumRiskCount ? 'medium' : 'low';
+    const actionRequired = [...new Set(impacted.map((item) => item.actionRequired).filter(Boolean))].join('\n');
+    const affectedTypes = [...new Set(impacted.map((item) => item.contractType).filter(Boolean))];
+    const affectedContractIds = impacted.map((item) => item.contractId);
+    const impactAssessment = impacted.length
+      ? `WF09 phát hiện ${highRiskCount} hợp đồng rủi ro cao và ${mediumRiskCount} hợp đồng rủi ro vừa. Cần chuyên viên pháp chế rà soát các kết quả chi tiết.`
+      : `WF09 đã quét ${normalizedDetails.length} hợp đồng đang hoạt động và chưa phát hiện hợp đồng có rủi ro vừa hoặc cao theo tiêu chí sàng lọc hiện tại.`;
+
+    await client.query(
+      `UPDATE laws SET impact_level = $2, action_required = $3,
+         affected_contract_types = $4::jsonb, affected_demo_contract_ids = $5::jsonb,
+         impact_assessment = $6, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [
+        lawId, impactLevel, actionRequired || null, JSON.stringify(affectedTypes),
+        JSON.stringify(affectedContractIds), impactAssessment,
+      ],
+    );
+    await client.query(
+      `INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)
+       VALUES ('WF09', 'IMPACT_ANALYSIS_COMPLETED', 'SUCCESS', $1, $2::jsonb)`,
+      [
+        `Đã quét ${normalizedDetails.length} hợp đồng cho văn bản ${lawResult.rows[0].code}.`,
+        JSON.stringify({
+          lawId,
+          lawCode: lawResult.rows[0].code,
+          totalContractsScanned: normalizedDetails.length,
+          affectedContractsCount: impacted.length,
+          highRiskCount,
+          mediumRiskCount,
+        }),
+      ],
+    );
+    await client.query('COMMIT');
+
+    const hasHighRisk = highRiskCount > 0;
+    res.json({
+      status: 'ANALYSIS_COMPLETED',
+      summaryRecord: {
+        lawId,
+        lawCode: lawResult.rows[0].code,
+        scannedAt: new Date().toISOString(),
+        totalContractsScanned: normalizedDetails.length,
+        impactedContractsCount: impacted.length,
+        highRiskCount,
+        mediumRiskCount,
+        overallImpactLevel: highRiskCount ? 'HIGH' : mediumRiskCount ? 'MEDIUM' : 'LOW',
+        details: normalizedDetails,
+      },
+      hasHighRisk,
+      highRiskItems: normalizedDetails.filter((item) => item.riskLevel === 'HIGH'),
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }));
 
 app.put('/api/laws/:id/wf08-summary', asyncRoute(async (req, res) => {

@@ -24,23 +24,16 @@ export default defineConfig({
         target: n8nTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/n8n-webhook/, '/webhook'),
-        configure: proxyError(
-          'N8N_UNAVAILABLE',
-          'Không kết nối được n8n. Hãy kiểm tra n8n và workflow WF07/WF08.',
-        ),
-      },
-      '/api-n8n': {
-        target: n8nTarget,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api-n8n/, ''),
-      },
-      '/api': {
-        target: apiTarget,
-        changeOrigin: true,
-        configure: proxyError(
-          'BACKEND_UNAVAILABLE',
-          'Không kết nối được LegalFlow API. Hãy kiểm tra backend và PostgreSQL.',
-        ),
+        configure(proxy) {
+          proxy.on('error', (_error, _request, response) => {
+            if (response.headersSent) return;
+            response.writeHead(503, { 'Content-Type': 'application/json' });
+            response.end(JSON.stringify({
+              code: 'N8N_UNAVAILABLE',
+              message: 'Không kết nối được n8n. Hãy khởi động n8n và kiểm tra workflow cần chạy đã được active.',
+            }));
+          });
+        },
       },
     },
   },

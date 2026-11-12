@@ -66,7 +66,9 @@ Trang pháp luật tải dữ liệu đã lưu từ PostgreSQL qua `GET /api/law
 
 Sau khi kiểm tra trùng lặp, n8n yêu cầu backend dùng Tavily Extract để lấy nội dung; nếu không có văn bản, backend thử dùng nội dung thô từ Tavily Search. WF07 lưu tối đa 5.000 từ vào `laws.content`, giữ bản xem trước gốc trong `api_payload` và lưu riêng URL nguồn. Nội dung Tavily thu thập được có thể chưa đầy đủ và cần đối chiếu với nguồn. WF07 không tự kích hoạt WF08.
 
-Sau khi đổi khóa, tạo lại container backend:
+WF09 posts each saved law ID to the n8n webhook. The workflow loads active contracts from `GET /api/wf09/scan-context`, screens contract content, then persists per-contract results and audit data through `POST /api/wf09/impact-results`. These heuristic results are preliminary and require legal review. WF12 alert delivery is not connected.
+
+If WF07 reports a missing `LEGAL_API_TOKEN` or `TAVILY_API_KEY`, configure the appropriate credential in the root `.env` and recreate the backend with `docker compose up -d --force-recreate backend`. Never reuse a token shared previously or paste credentials into chat. If Tavily or the legal provider returns an authentication/quota error, verify the key and available plan credits before retrying. WF07 does not automatically retry billable requests. A timeout does not establish whether a provider counted or completed the request, so avoid repeated submissions. The database-backed law list works without provider keys; WF07 collection needs both keys. The API intentionally does not fall back to demo laws.
 
 ```bash
 docker compose up -d --force-recreate backend

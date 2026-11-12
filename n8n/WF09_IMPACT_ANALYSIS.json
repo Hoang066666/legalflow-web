@@ -12,7 +12,10 @@
       "name": "Bước 01a - Webhook Trigger (Từ WF08/UI)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 320]
+      "position": [
+        100,
+        320
+      ]
     },
     {
       "parameters": {},
@@ -20,87 +23,146 @@
       "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [100, 160]
+      "position": [
+        100,
+        160
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 02: Nạp dữ liệu hợp đồng đang hoạt động (Data Engine / Postgres Fallback)\n// Lấy input từ Webhook hoặc tạo input mẫu thử nghiệm nếu bấm Manual Test\nlet inputPayload = null;\n\ntry {\n  const rawBody = $input.first()?.json?.body;\n  if (rawBody && rawBody.lawId) {\n    inputPayload = rawBody;\n  }\n} catch (e) {}\n\nif (!inputPayload) {\n  // Dữ liệu mẫu kiểm thử chuẩn cho WF09: Nghị định 13/2023/NĐ-CP\n  inputPayload = {\n    lawId: 'law-1',\n    lawCode: '13/2023/NĐ-CP',\n    lawTitle: 'Nghị định về Bảo vệ dữ liệu cá nhân',\n    field: 'Công nghệ & Dữ liệu',\n    effectiveDate: '2023-07-01',\n    keyChanges: [\n      {\n        clause: 'Điều 9, 13',\n        change: 'Bắt buộc phải có sự đồng ý rõ ràng của chủ thể dữ liệu trước khi thu thập, xử lý hoặc chia sẻ cho bên thứ ba.',\n        note: 'Cần cập nhật điều khoản bảo mật thông tin trong hợp đồng dịch vụ công nghệ.'\n      },\n      {\n        clause: 'Điều 24',\n        change: 'Lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA) và lưu giữ tại doanh nghiệp.',\n        note: 'Bổ sung nghĩa vụ phối hợp lập hồ sơ giữa bên thuê và bên cung cấp dịch vụ.'\n      }\n    ]\n  };\n}\n\n// Danh mục hợp đồng thực tế trong kho LegalFlow (Tương đương SELECT từ Postgres)\nconst activeContracts = [\n  {\n    id: 'demo-1',\n    title: 'Hợp đồng thiết kế website',\n    partner: 'Công ty Minh Họa A',\n    type: 'Dịch vụ',\n    stage: 'draft',\n    start: '2026-11-01',\n    end: '2027-04-30',\n    content: 'HỢP ĐỒNG DỊCH VỤ THIẾT KẾ WEBSITE\\n\\nĐiều 1: Phạm vi công việc\\nThiết kế giao diện website thương mại điện tử, thu thập thông tin người dùng qua form đăng ký tài khoản.\\n\\nĐiều 2: Thanh toán\\nThanh toán chia làm 3 đợt gắn liền với nghiệm thu tính năng.\\n\\nĐiều 3: Bảo mật\\nBên B cam kết giữ bí mật thông tin mã nguồn dự án.'\n  },\n  {\n    id: 'demo-2',\n    title: 'Hợp đồng cung cấp thiết bị',\n    partner: 'Đối tác Minh Họa B',\n    type: 'Thương mại',\n    stage: 'signed',\n    start: '2026-01-01',\n    end: '2026-11-15',\n    content: 'HỢP ĐỒNG THƯƠNG MẠI MUA BÁN THIẾT BỊ\\n\\nĐiều 1: Bên B bàn giao máy chủ và thiết bị phần cứng theo danh mục phê duyệt.\\nĐiều 2: Bảo hành thiết bị 24 tháng kể từ ngày ký biên bản bàn giao.'\n  },\n  {\n    id: 'demo-3',\n    title: 'Thỏa thuận bảo mật thông tin (NDA)',\n    partner: 'Đối tác Minh Họa C',\n    type: 'Dân sự',\n    stage: 'signed',\n    start: '2026-01-01',\n    end: '2026-09-30',\n    content: 'THỎA THUẬN BẢO MẬT THÔNG TIN VÀ DỮ LIỆU\\n\\nĐiều 1: Phạm vi thông tin bảo mật\\nThông tin kỹ thuật, bí mật kinh doanh và danh sách khách hàng của các bên.\\n\\nĐiều 2: Nghĩa vụ bảo mật\\nKhông tiết lộ cho bên thứ ba khi chưa có văn bản đồng ý.'\n  }\n];\n\nreturn [{\n  json: {\n    lawContext: inputPayload,\n    activeContracts: activeContracts,\n    totalContractsLoaded: activeContracts.length\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json || {};\nconst payload = input.body && typeof input.body === 'object' ? input.body : input;\nconst lawId = typeof payload.lawId === 'string' ? payload.lawId.trim() : '';\nif (!lawId) throw new Error('Thiếu lawId. Hãy gửi lawId của văn bản đã lưu trong PostgreSQL.');\nreturn [{ json: { lawId } }];"
       },
       "id": "wf09-node-02",
-      "name": "Bước 02 - Truy vấn kho hợp đồng (Data Engine)",
+      "name": "Bước 02 - Kiểm tra lawId",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [360, 240]
+      "position": [
+        360,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 03: Lọc sơ bộ loại hợp đồng theo lĩnh vực luật (Pre-filtering)\nconst item = $input.first().json;\nconst lawField = item.lawContext.field || 'Công nghệ & Dữ liệu';\nconst allContracts = item.activeContracts || [];\n\n// Bản đồ liên kết lĩnh vực luật với loại hình hợp đồng rủi ro cao\nconst domainMapping = {\n  'Công nghệ & Dữ liệu': ['Dịch vụ', 'Dân sự', 'NDA'],\n  'Bất động sản & Đất đai': ['Thương mại', 'Thuê địa điểm'],\n  'Lao động & Tiền lương': ['Dịch vụ', 'Lao động'],\n  'Thương mại & Dịch vụ': ['Thương mại', 'Dịch vụ']\n};\n\nconst relevantTypes = domainMapping[lawField] || ['Dịch vụ', 'Thương mại', 'Dân sự'];\nconst candidateContracts = allContracts.filter(c => relevantTypes.includes(c.type));\n\nreturn [{\n  json: {\n    ...item,\n    relevantTypes: relevantTypes,\n    candidateContracts: candidateContracts.length ? candidateContracts : allContracts,\n    candidateCount: candidateContracts.length\n  }\n}];"
+        "method": "GET",
+        "url": "={{ 'http://backend:3001/api/wf09/scan-context?lawId=' + encodeURIComponent($json.lawId) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        }
       },
       "id": "wf09-node-03",
-      "name": "Bước 03 - Code (Lọc loại hợp đồng liên quan)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [580, 240]
+      "name": "Bước 03 - Nạp luật và hợp đồng từ Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        240
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Bước 04: Bóc tách điều khoản hợp đồng ứng viên (Clause Parser Engine)\nconst item = $input.first().json;\nconst candidates = item.candidateContracts || [];\n\nconst enrichedContracts = candidates.map(c => {\n  const lines = c.content.split('\\n\\n');\n  const clauses = [];\n  \n  for (const block of lines) {\n    if (block.includes('Điều ')) {\n      const match = block.match(/Điều\\s+\\d+[.:]\\s*([^\\n]+)/);\n      clauses.push({\n        title: match ? match[0].trim() : 'Điều khoản hợp đồng',\n        body: block.trim()\n      });\n    }\n  }\n  \n  return {\n    ...c,\n    parsedClauses: clauses\n  };\n});\n\nreturn [{\n  json: {\n    ...item,\n    parsedCandidates: enrichedContracts\n  }\n}];"
+        "jsCode": "const response = $input.first()?.json || {};\nconst context = response.data;\nif (!response.success || !context?.lawContext?.lawId || !Array.isArray(context.activeContracts)) {\n  throw new Error(response.message || 'Backend không trả dữ liệu luật và hợp đồng cho WF09.');\n}\nconst lawContext = context.lawContext;\nconst activeContracts = context.activeContracts;\nconst domainMapping = {\n  'Công nghệ & Dữ liệu': ['Dịch vụ', 'Dân sự', 'NDA'],\n  'Bất động sản & Đất đai': ['Thương mại', 'Thuê địa điểm'],\n  'Lao động & Tiền lương': ['Dịch vụ', 'Lao động'],\n  'Thương mại & Dịch vụ': ['Thương mại', 'Dịch vụ'],\n};\nconst relevantTypes = domainMapping[lawContext.field] || ['Dịch vụ', 'Thương mại', 'Dân sự'];\nconst matched = activeContracts.filter(contract => relevantTypes.includes(contract.type));\nconst candidateContracts = matched.length ? matched : activeContracts;\nconst parsedCandidates = candidateContracts.map(contract => {\n  const clauses = Array.isArray(contract.clauses) ? contract.clauses : [];\n  const parsedClauses = clauses.length\n    ? clauses.map(clause => ({ title: [clause.number, clause.title].filter(Boolean).join(': ') || 'Điều khoản hợp đồng', body: clause.content || '' }))\n    : String(contract.content || '').split(/\\n\\s*\\n/).filter(block => /Điều\\s+\\d+/i.test(block)).map(body => {\n        const match = body.match(/Điều\\s+\\d+[^\\n]*/i);\n        return { title: match ? match[0].trim() : 'Điều khoản hợp đồng', body: body.trim() };\n      });\n  return { ...contract, content: String(contract.content || ''), parsedClauses };\n});\nreturn [{ json: {\n  lawContext,\n  activeContracts,\n  totalContractsLoaded: activeContracts.length,\n  relevantTypes,\n  candidateContracts,\n  parsedCandidates,\n  candidateCount: candidateContracts.length,\n} }];"
       },
       "id": "wf09-node-04",
-      "name": "Bước 04 - Bóc tách điều khoản hợp đồng (Clause Engine)",
+      "name": "Bước 04 - Lọc loại hợp đồng liên quan",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [800, 240]
+      "position": [
+        800,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 05: Đối chiếu ngữ nghĩa & Xung đột pháp lý (AI Semantic Engine)\nconst item = $input.first().json;\nconst lawField = item.lawContext.field;\nconst keyChanges = item.lawContext.keyChanges || [];\nconst candidates = item.parsedCandidates || [];\n\nconst matchedResults = [];\n\nfor (const contract of candidates) {\n  let conflictFound = false;\n  let matchedClause = 'Toàn bộ nội dung hợp đồng';\n  let reason = '';\n  \n  if (lawField === 'Công nghệ & Dữ liệu') {\n    // Kiểm tra thiếu điều khoản bảo vệ dữ liệu cá nhân (Nghị định 13)\n    const hasDataPrivacy = contract.content.toLowerCase().includes('dữ liệu cá nhân');\n    const hasUserForm = contract.content.toLowerCase().includes('người dùng') || contract.content.toLowerCase().includes('khách hàng');\n    \n    if (hasUserForm && !hasDataPrivacy) {\n      conflictFound = true;\n      matchedClause = contract.parsedClauses.find(cl => cl.body.toLowerCase().includes('người dùng'))?.title || 'Điều 1: Phạm vi công việc';\n      reason = 'Hợp đồng có hoạt động thu thập thông tin cá nhân khách hàng/người dùng nhưng hoàn toàn thiếu điều khoản thỏa thuận bảo vệ dữ liệu cá nhân theo Điều 9, 13 Nghị định 13/2023/NĐ-CP.';\n    } else if (contract.type === 'Dân sự') {\n      conflictFound = true;\n      matchedClause = 'Điều 1: Phạm vi thông tin bảo mật';\n      reason = 'Thỏa thuận bảo mật chỉ quy định bí mật kinh doanh, chưa quy định cơ chế phân loại và xử lý dữ liệu cá nhân nhạy cảm.';\n    }\n  } else if (lawField === 'Bất động sản & Đất đai') {\n    if (contract.type === 'Thương mại') {\n      conflictFound = true;\n      matchedClause = 'Điều 1: Danh mục thiết bị & địa điểm';\n      reason = 'Cần thẩm định lại chi phí kho bãi và địa điểm gắn liền với bảng giá đất mới.';\n    }\n  }\n  \n  matchedResults.push({\n    contractId: contract.id,\n    contractTitle: contract.title,\n    partner: contract.partner,\n    contractType: contract.type,\n    stage: contract.stage,\n    conflictFound: conflictFound,\n    matchedClause: matchedClause,\n    conflictReason: reason\n  });\n}\n\nreturn [{\n  json: {\n    ...item,\n    semanticMatches: matchedResults\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst field = String(item.lawContext.field || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();\nconst lawCode = item.lawContext.lawCode;\nconst candidates = item.parsedCandidates || [];\nconst normalize = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();\nconst matches = [];\nfor (const contract of candidates) {\n  const text = normalize(contract.content);\n  let conflictFound = false;\n  let potentialImpact = false;\n  let matchedClause = '';\n  let reason = '';\n  if (field.includes('cong nghe') || field.includes('du lieu')) {\n    const processesPersonalData = /du lieu ca nhan|thong tin ca nhan|khach hang|nguoi dung|so dien thoai|email/.test(text);\n    const hasSpecificSafeguard = /du lieu ca nhan.{0,100}(dong y|xu ly|bao ve|thoi han)|(dong y|xu ly|bao ve).{0,100}du lieu ca nhan/.test(text);\n    potentialImpact = processesPersonalData;\n    conflictFound = processesPersonalData && !hasSpecificSafeguard;\n    if (potentialImpact) reason = conflictFound\n      ? 'Hợp đồng đề cập dữ liệu/thông tin khách hàng hoặc người dùng nhưng chưa thấy cam kết xử lý dữ liệu cá nhân cụ thể; cần chuyên viên pháp chế đối chiếu với ' + lawCode + '.'\n      : 'Hợp đồng có nội dung liên quan dữ liệu cá nhân; cần rà soát mức độ đáp ứng ' + lawCode + '.';\n    const clause = contract.parsedClauses.find(c => /du lieu|khach hang|nguoi dung|thong tin/.test(normalize(c.body)));\n    matchedClause = clause ? clause.title + ' — ' + clause.body.slice(0, 500) : '';\n  } else if (field.includes('lao dong') || field.includes('tien luong')) {\n    potentialImpact = /nhan vien|nguoi lao dong|tien luong|luong|thu viec|cham dut hop dong/.test(text);\n    if (potentialImpact) {\n      matchedClause = contract.parsedClauses.find(c => /nhan vien|nguoi lao dong|tien luong|luong/.test(normalize(c.body)))?.title || '';\n      reason = 'Hợp đồng có nội dung liên quan lao động/tiền lương; cần đối chiếu điều khoản cụ thể với ' + lawCode + '.';\n    }\n  } else if (field.includes('bat dong san') || field.includes('dat dai')) {\n    potentialImpact = /dat dai|mat bang|cho thue|thue dia diem|quyen su dung dat|kho bai/.test(text);\n    if (potentialImpact) {\n      matchedClause = contract.parsedClauses.find(c => /dat dai|mat bang|cho thue|thue dia diem|kho bai/.test(normalize(c.body)))?.title || '';\n      reason = 'Hợp đồng có nội dung về đất đai, mặt bằng hoặc thuê địa điểm; cần đối chiếu điều khoản với ' + lawCode + '.';\n    }\n  } else {\n    const changes = (item.lawContext.keyChanges || []).map(change => normalize([change.clause, change.change, change.note].join(' '))).filter(Boolean);\n    const matchingClause = contract.parsedClauses.find(clause => changes.some(change => {\n      const terms = change.split(/[^a-z0-9]+/).filter(term => term.length >= 5);\n      return terms.filter(term => normalize(clause.body).includes(term)).length >= 2;\n    }));\n    potentialImpact = Boolean(matchingClause);\n    if (matchingClause) {\n      matchedClause = matchingClause.title;\n      reason = 'Có nội dung tương đồng sơ bộ với điểm đáng chú ý của ' + lawCode + '; cần chuyên viên pháp chế xác minh.';\n    }\n  }\n  matches.push({\n    contractId: contract.id,\n    contractTitle: contract.title,\n    partner: contract.partner,\n    contractType: contract.type,\n    stage: contract.stage,\n    conflictFound,\n    potentialImpact,\n    matchedClause: matchedClause || 'Chưa xác định điều khoản liên quan',\n    conflictReason: reason || 'Không phát hiện dấu hiệu liên quan theo tiêu chí sàng lọc tự động; không thay thế rà soát pháp lý thủ công.',\n  });\n}\nreturn [{ json: { ...item, semanticMatches: matches } }];"
       },
       "id": "wf09-node-05",
       "name": "Bước 05 - Đối chiếu ngữ nghĩa & Xung đột (AI Engine)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1020, 240]
+      "position": [
+        1020,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 06: Chấm điểm và phân loại rủi ro (HIGH / MEDIUM / LOW)\nconst item = $input.first().json;\nconst matches = item.semanticMatches || [];\n\nconst assessedImpacts = [];\nlet highRiskCount = 0;\n\nfor (const m of matches) {\n  let risk = 'LOW';\n  let score = 30;\n  \n  if (m.conflictFound) {\n    if (m.contractType === 'Dịch vụ' || m.contractTitle.toLowerCase().includes('website')) {\n      risk = 'HIGH';\n      score = 90;\n      highRiskCount++;\n    } else if (m.contractType === 'Dân sự') {\n      risk = 'HIGH';\n      score = 85;\n      highRiskCount++;\n    } else {\n      risk = 'MEDIUM';\n      score = 60;\n    }\n  } else {\n    risk = 'LOW';\n    score = 15;\n  }\n  \n  assessedImpacts.push({\n    ...m,\n    riskLevel: risk,\n    riskScore: score\n  });\n}\n\nreturn [{\n  json: {\n    ...item,\n    assessedImpacts: assessedImpacts,\n    highRiskCount: highRiskCount,\n    hasHighRisk: highRiskCount > 0\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst assessedImpacts = (item.semanticMatches || []).map(match => ({\n  ...match,\n  riskLevel: match.conflictFound ? 'HIGH' : match.potentialImpact ? 'MEDIUM' : 'LOW',\n}));\nconst highRiskCount = assessedImpacts.filter(impact => impact.riskLevel === 'HIGH').length;\nreturn [{ json: {\n  ...item,\n  assessedImpacts,\n  highRiskCount,\n  hasHighRisk: highRiskCount > 0,\n} }];"
       },
       "id": "wf09-node-06",
       "name": "Bước 06 - Code (Phân loại rủi ro tác động)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1240, 240]
+      "position": [
+        1240,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 07: Trích xuất điều khoản xung đột và gắn dẫn chứng bằng chứng pháp lý\nconst item = $input.first().json;\nconst impacts = item.assessedImpacts || [];\nconst lawTitle = item.lawContext.lawTitle;\nconst lawCode = item.lawContext.lawCode;\n\nconst withEvidence = impacts.map(imp => {\n  return {\n    ...imp,\n    evidence: {\n      contractClauseEvidence: `${imp.matchedClause} trong ${imp.contractTitle}`,\n      governingLawEvidence: `${lawTitle} (Số hiệu: ${lawCode})`,\n      legalDuty: 'Bổ sung cam kết tuân thủ và lập hồ sơ đánh giá tác động DPIA'\n    }\n  };\n});\n\nreturn [{\n  json: {\n    ...item,\n    enrichedImpacts: withEvidence\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst impacts = item.assessedImpacts || [];\nconst lawContext = item.lawContext;\nreturn [{ json: {\n  ...item,\n  enrichedImpacts: impacts.map(impact => ({\n    ...impact,\n    evidence: {\n      contractClauseEvidence: impact.matchedClause,\n      governingLawEvidence: lawContext.lawTitle + ' (Số hiệu: ' + lawContext.lawCode + ')',\n      legalBasis: (lawContext.keyChanges || []).map(change => change.clause).filter(Boolean),\n    },\n  })),\n} }];"
       },
       "id": "wf09-node-07",
       "name": "Bước 07 - Code (Gắn trích dẫn bằng chứng)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1460, 240]
+      "position": [
+        1460,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 08: Sinh khuyến nghị hành động pháp lý & Mẫu phụ lục (Action Guidance Engine)\nconst item = $input.first().json;\nconst list = item.enrichedImpacts || [];\nconst lawCode = item.lawContext.lawCode;\n\nconst actionableList = list.map(c => {\n  let action = '';\n  let addendumClauseSample = '';\n  \n  if (c.riskLevel === 'HIGH') {\n    action = `Ký phụ lục hợp đồng bổ sung cam kết bảo vệ dữ liệu cá nhân theo ${lawCode}.`;\n    addendumClauseSample = `\"Điều bổ sung: Các bên cam kết tuân thủ nghiêm ngặt quy định về bảo vệ dữ liệu cá nhân theo ${lawCode}. Bên xử lý dữ liệu phải áp dụng các biện pháp kỹ thuật và tổ chức cần thiết để bảo vệ thông tin chủ thể dữ liệu.\"`;\n  } else if (c.riskLevel === 'MEDIUM') {\n    action = 'Rà soát lại quy trình thanh toán và chi phí mặt bằng khi quyết toán.';\n    addendumClauseSample = '\"Điều bổ sung: Đơn giá và chi phí liên quan sẽ được cập nhật phù hợp với bảng giá mới ban hành của cơ quan có thẩm quyền.\"';\n  } else {\n    action = 'Hợp đồng an toàn; tiếp tục theo dõi hiệu lực định kỳ.';\n    addendumClauseSample = 'Không yêu cầu phụ lục sửa đổi.';\n  }\n  \n  return {\n    ...c,\n    actionRequired: action,\n    addendumClauseSample: addendumClauseSample\n  };\n});\n\nreturn [{\n  json: {\n    ...item,\n    finalImpacts: actionableList\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst lawCode = item.lawContext.lawCode;\nconst finalImpacts = (item.enrichedImpacts || []).map(impact => {\n  let actionRequired = 'Chưa phát hiện vấn đề theo sàng lọc tự động; vẫn cần chuyên viên rà soát trước khi kết luận tuân thủ.';\n  let addendumClauseSample = 'Chưa đề xuất phụ lục; cần chuyên viên pháp chế xác định nội dung sửa đổi nếu cần.';\n  if (impact.riskLevel === 'HIGH') {\n    actionRequired = 'Ưu tiên chuyên viên pháp chế rà soát điều khoản được đánh dấu và đánh giá việc sửa đổi/phụ lục để đáp ứng ' + lawCode + '.';\n    addendumClauseSample = 'Dự thảo tham khảo, cần pháp chế hiệu chỉnh: “Các bên sẽ phối hợp rà soát và cập nhật điều khoản liên quan để phù hợp với quy định áp dụng tại ' + lawCode + '.”';\n  } else if (impact.riskLevel === 'MEDIUM') {\n    actionRequired = 'Đối chiếu điều khoản được đánh dấu với ' + lawCode + '; cập nhật nếu nghĩa vụ thực tế bị ảnh hưởng.';\n    addendumClauseSample = 'Chưa soạn điều khoản cụ thể khi chưa xác minh phạm vi áp dụng; chuyển pháp chế rà soát.';\n  }\n  return { ...impact, actionRequired, addendumClauseSample };\n});\nreturn [{ json: { ...item, finalImpacts } }];"
       },
       "id": "wf09-node-08",
       "name": "Bước 08 - Sinh khuyến nghị & Phụ lục mẫu (AI Engine)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, 240]
+      "position": [
+        1680,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 09: Ghi nhận và lưu trữ kết quả phân tích tác động (Audit Store)\nconst item = $input.first().json;\nconst impacts = item.finalImpacts || [];\n\nconst summaryRecord = {\n  lawId: item.lawContext.lawId,\n  lawCode: item.lawContext.lawCode,\n  scannedAt: new Date().toISOString(),\n  totalContractsScanned: item.totalContractsLoaded,\n  impactedContractsCount: impacts.filter(i => i.riskLevel !== 'LOW').length,\n  highRiskCount: item.highRiskCount,\n  details: impacts\n};\n\nreturn [{\n  json: {\n    status: 'ANALYSIS_COMPLETED',\n    summaryRecord: summaryRecord,\n    hasHighRisk: item.hasHighRisk,\n    highRiskItems: impacts.filter(i => i.riskLevel === 'HIGH')\n  }\n}];"
+        "method": "POST",
+        "url": "http://backend:3001/api/wf09/impact-results",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  lawId: $json.lawContext.lawId,\n  details: $json.finalImpacts.map(item => ({\n    contractId: item.contractId,\n    riskLevel: item.riskLevel,\n    matchedClause: item.matchedClause,\n    impactAssessment: item.conflictReason || 'Không phát hiện xung đột trực tiếp theo tiêu chí sàng lọc hiện tại.',\n    actionRequired: item.actionRequired,\n    addendumClauseSample: item.addendumClauseSample,\n  })),\n} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
       },
       "id": "wf09-node-09",
-      "name": "Bước 09 - Lưu kết quả phân tích (Audit Store)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1900, 240]
+      "name": "Bước 09 - Lưu kết quả WF09 qua Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        240
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -128,27 +190,36 @@
       "name": "Bước 10 - IF (Có rủi ro HIGH?)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [2120, 240]
+      "position": [
+        2120,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 11: Đóng gói và phát cảnh báo rủi ro cao sang WF12 (Tổng hợp cảnh báo & Báo cáo)\nconst item = $input.first().json;\n\nconst alertPayload = {\n  event: 'LEGAL_COMPLIANCE_HIGH_RISK_ALERT',\n  sourceWorkflow: 'WF09',\n  targetWorkflow: 'WF12',\n  dispatchedAt: new Date().toISOString(),\n  summary: `Phát hiện ${item.highRiskItems.length} hợp đồng có nguy cơ vi phạm pháp lý cao`,\n  highRiskContracts: item.highRiskItems\n};\n\nreturn [{\n  json: {\n    ...item,\n    alertPayload: alertPayload,\n    wf12Notified: true\n  }\n}];"
+        "jsCode": "// Bước 11: Đóng gói dữ liệu cảnh báo để tích hợp WF12 khi webhook sẵn sàng\nconst item = $input.first().json;\n\nconst alertPayload = {\n  event: 'LEGAL_COMPLIANCE_HIGH_RISK_ALERT',\n  sourceWorkflow: 'WF09',\n  targetWorkflow: 'WF12',\n  dispatchedAt: new Date().toISOString(),\n  summary: `Phát hiện ${item.highRiskItems.length} hợp đồng có nguy cơ vi phạm pháp lý cao`,\n  highRiskContracts: item.highRiskItems\n};\n\nreturn [{\n  json: {\n    ...item,\n    alertPayload: alertPayload,\n    wf12Notified: false\n  }\n}];"
       },
       "id": "wf09-node-11",
-      "name": "Bước 11 - Gửi cảnh báo rủi ro sang WF12",
+      "name": "Bước 11 - Chuẩn bị cảnh báo WF12",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2340, 160]
+      "position": [
+        2340,
+        160
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Bước 12: Audit Log & Trả kết quả phân tích tác động hợp đồng hoàn tất\nconst prev = $input.first()?.json || {};\n\nreturn [{\n  json: {\n    status: \"SUCCESS\",\n    message: \"Quy trình WF09 phân tích tác động hợp đồng hoàn tất 12/12 bước\",\n    scannedAt: prev.summaryRecord ? prev.summaryRecord.scannedAt : new Date().toISOString(),\n    totalContracts: prev.summaryRecord ? prev.summaryRecord.totalContractsScanned : 3,\n    highRiskCount: prev.summaryRecord ? prev.summaryRecord.highRiskCount : 2,\n    hasHighRisk: prev.hasHighRisk || false,\n    wf12Dispatched: prev.wf12Notified || false,\n    impactDetails: prev.summaryRecord ? prev.summaryRecord.details : [],\n    completedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const prev = $input.first()?.json || {};\nif (prev.error || !prev.summaryRecord?.lawId) {\n  const error = prev.error;\n  return [{ json: {\n    status: 'ERROR',\n    code: error?.code || prev.code || 'WF09_UPSTREAM_ERROR',\n    message: error?.message || prev.message || 'WF09 không thể nạp dữ liệu hoặc lưu kết quả phân tích.',\n  } }];\n}\nconst summary = prev.summaryRecord;\nreturn [{ json: {\n  status: 'SUCCESS',\n  message: 'WF09 đã quét hợp đồng từ PostgreSQL và lưu kết quả vào database.',\n  lawId: summary.lawId,\n  lawCode: summary.lawCode,\n  scannedAt: summary.scannedAt,\n  totalContracts: summary.totalContractsScanned,\n  impactedContractsCount: summary.impactedContractsCount,\n  highRiskCount: summary.highRiskCount,\n  mediumRiskCount: summary.mediumRiskCount,\n  overallImpactLevel: summary.overallImpactLevel,\n  hasHighRisk: Boolean(prev.hasHighRisk),\n  wf12Dispatched: Boolean(prev.wf12Notified),\n  impactDetails: summary.details,\n  completedAt: new Date().toISOString(),\n} }];"
       },
       "id": "wf09-node-12",
       "name": "Bước 12 - Phản hồi & Cập nhật UI",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2560, 240]
+      "position": [
+        2560,
+        240
+      ]
     }
   ],
   "connections": {
@@ -156,7 +227,7 @@
       "main": [
         [
           {
-            "node": "Bước 02 - Truy vấn kho hợp đồng (Data Engine)",
+            "node": "Bước 02 - Kiểm tra lawId",
             "type": "main",
             "index": 0
           }
@@ -167,40 +238,7 @@
       "main": [
         [
           {
-            "node": "Bước 02 - Truy vấn kho hợp đồng (Data Engine)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bước 02 - Truy vấn kho hợp đồng (Data Engine)": {
-      "main": [
-        [
-          {
-            "node": "Bước 03 - Code (Lọc loại hợp đồng liên quan)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bước 03 - Code (Lọc loại hợp đồng liên quan)": {
-      "main": [
-        [
-          {
-            "node": "Bước 04 - Bóc tách điều khoản hợp đồng (Clause Engine)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bước 04 - Bóc tách điều khoản hợp đồng (Clause Engine)": {
-      "main": [
-        [
-          {
-            "node": "Bước 05 - Đối chiếu ngữ nghĩa & Xung đột (AI Engine)",
+            "node": "Bước 02 - Kiểm tra lawId",
             "type": "main",
             "index": 0
           }
@@ -244,18 +282,7 @@
       "main": [
         [
           {
-            "node": "Bước 09 - Lưu kết quả phân tích (Audit Store)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bước 09 - Lưu kết quả phân tích (Audit Store)": {
-      "main": [
-        [
-          {
-            "node": "Bước 10 - IF (Có rủi ro HIGH?)",
+            "node": "Bước 09 - Lưu kết quả WF09 qua Backend",
             "type": "main",
             "index": 0
           }
@@ -266,7 +293,7 @@
       "main": [
         [
           {
-            "node": "Bước 11 - Gửi cảnh báo rủi ro sang WF12",
+            "node": "Bước 11 - Chuẩn bị cảnh báo WF12",
             "type": "main",
             "index": 0
           }
@@ -280,7 +307,65 @@
         ]
       ]
     },
-    "Bước 11 - Gửi cảnh báo rủi ro sang WF12": {
+    "Bước 02 - Kiểm tra lawId": {
+      "main": [
+        [
+          {
+            "node": "Bước 03 - Nạp luật và hợp đồng từ Backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 03 - Nạp luật và hợp đồng từ Backend": {
+      "main": [
+        [
+          {
+            "node": "Bước 04 - Lọc loại hợp đồng liên quan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bước 12 - Phản hồi & Cập nhật UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 04 - Lọc loại hợp đồng liên quan": {
+      "main": [
+        [
+          {
+            "node": "Bước 05 - Đối chiếu ngữ nghĩa & Xung đột (AI Engine)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 09 - Lưu kết quả WF09 qua Backend": {
+      "main": [
+        [
+          {
+            "node": "Bước 10 - IF (Có rủi ro HIGH?)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bước 12 - Phản hồi & Cập nhật UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 11 - Chuẩn bị cảnh báo WF12": {
       "main": [
         [
           {
