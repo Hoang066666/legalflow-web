@@ -1,9 +1,9 @@
 {
-  "name": "WF01 - Tiếp nhận tài liệu (LegalFlow)",
+  "name": "WF01 - Tiếp nhận tài liệu (LegalFlow) — Yes-No",
   "nodes": [
     {
       "name": "1. Nhận yêu cầu",
-      "id": "df388b89-88e3-4b8f-b922-11a294ab76b0",
+      "id": "2a9522af-94df-453e-bbd7-8da6b8db7661",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
@@ -12,88 +12,190 @@
       ],
       "parameters": {
         "httpMethod": "POST",
-        "path": "legalflow-wf01-v2",
+        "path": "legalflow-wf01-v3",
         "responseMode": "responseNode"
       },
-      "webhookId": "81b85647-c829-4962-8ef0-a378a4c778fe"
+      "webhookId": "c5d842b6-b10c-4aa6-b03d-246e91096349"
     },
     {
       "name": "2. Đọc JSON đầu vào",
-      "id": "abe6df4b-279f-46a9-8665-0dddfb5401c4",
+      "id": "806ee29b-4088-418c-bd51-03ad5cb2f692",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        220,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); Object.assign(d,b); delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); for(const k of ['fileName','text','lines']) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k]; delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
       }
     },
     {
+      "id": "897c580e-0090-45ab-902a-0cc03556bd4f",
+      "name": "Có JSON hợp lệ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1453311a-2bb2-4772-9877-15f1b0189e05",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
       "name": "3. Kiểm tra tên tệp",
-      "id": "f6eb21c0-29ad-4107-9827-c9d3d0994c69",
+      "id": "7843459c-09d7-4b9d-9010-e1e81301d65d",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        480,
+        660,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(typeof d.fileName!=='string'||!d.fileName.trim()||d.fileName.length>255||/[\\\\/\\x00-\\x1f]/.test(d.fileName)) throw Error('fileName không hợp lệ');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(typeof d.fileName!=='string'||!d.fileName.trim()||d.fileName.length>255||/[\\\\/\\x00-\\x1f]/.test(d.fileName)) throw Error('fileName không hợp lệ');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_FILENAME\",message:String(e.message),status:400}}}; }"
       }
     },
     {
       "name": "4. Kiểm tra định dạng TXT",
-      "id": "15b8afa9-fddd-4739-bbc3-31ae815f7f75",
+      "id": "31d623d5-bf3d-4bd6-81f7-947aecf639b0",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        880,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(!/\\.txt$/i.test(d.fileName)) throw Error('Bản demo chỉ xử lý TXT');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(!/\\.txt$/i.test(d.fileName)) throw Error('Bản demo chỉ xử lý TXT');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"UNSUPPORTED_FILE\",message:String(e.message),status:415}}}; }"
       }
     },
     {
+      "id": "44460f1b-8efd-4014-9b44-c977c00e2333",
+      "name": "Đúng định dạng TXT?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6c70da54-502f-4d1b-a772-f8d81488b322",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
       "name": "5. Kiểm tra kiểu dữ liệu văn bản",
-      "id": "340c344b-90ab-4e61-a673-4f325b14d7cb",
+      "id": "77866fed-e463-46f2-9d26-fac4b3179e9a",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
+        1320,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(typeof d.text!=='string') throw Error('text phải là chuỗi UTF-8 đã giải mã');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(typeof d.text!=='string') throw Error('text phải là chuỗi UTF-8 đã giải mã');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_TEXT\",message:String(e.message),status:400}}}; }"
       }
     },
     {
       "name": "6. Kiểm tra dung lượng",
-      "id": "d74bbf0e-3503-4398-984e-98226549be67",
+      "id": "a7e497b7-9008-4d61-af8f-544f26604dae",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1200,
+        1540,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nd.byteCount=Buffer.byteLength(d.text,'utf8'); if(d.byteCount>1048576) throw Error('Giới hạn demo: 1 MiB');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nd.byteCount=Buffer.byteLength(d.text,'utf8'); if(d.byteCount>1048576) throw Error('Giới hạn demo: 1 MiB');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"FILE_TOO_LARGE\",message:String(e.message),status:413}}}; }"
       }
     },
     {
+      "id": "14a617e1-6951-42b8-9977-a711b6fe933e",
+      "name": "Trong giới hạn dung lượng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a861fc55-983e-44f4-94ae-e11657112182",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
       "name": "7. Bỏ BOM đầu văn bản",
-      "id": "7c27c82b-0fce-4f50-ac28-028d56a6725e",
+      "id": "1e8503bf-1dce-40cb-9039-4805d0df8737",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1440,
+        1980,
         0
       ],
       "parameters": {
@@ -103,39 +205,73 @@
     },
     {
       "name": "8. Phát hiện ký tự điều khiển",
-      "id": "e71f22bf-7828-4fb3-a01c-52093ca73a89",
+      "id": "31c069eb-4e0f-4840-946c-acd4a106a6b6",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
+        2200,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]/.test(d.text)) throw Error('Văn bản có ký tự điều khiển');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]/.test(d.text)) throw Error('Văn bản có ký tự điều khiển');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_CHARACTERS\",message:String(e.message),status:422}}}; }"
       }
     },
     {
       "name": "9. Kiểm tra văn bản rỗng",
-      "id": "2705160a-5460-45e5-a14c-af808aa2fbeb",
+      "id": "02670aa3-e9b5-40e6-86a4-e629d0e7544b",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1920,
+        2420,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(!d.text.trim()) throw Error('Văn bản rỗng');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(!d.text.trim()) throw Error('Văn bản rỗng');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"EMPTY_TEXT\",message:String(e.message),status:422}}}; }"
       }
     },
     {
+      "id": "bd09565e-d9ca-451d-8d52-80b73a2cc614",
+      "name": "Có nội dung để xử lý?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f8e59262-4300-44df-ac5e-f18418ee2838",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
       "name": "10. Tách dòng theo CRLF, LF hoặc CR",
-      "id": "d1136600-9635-4df1-aec7-9efe81273977",
+      "id": "6ed7fb78-7b4a-4518-8298-141b3f731849",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2160,
+        2860,
         0
       ],
       "parameters": {
@@ -145,25 +281,59 @@
     },
     {
       "name": "11. Kiểm tra giới hạn số dòng",
-      "id": "d03f567f-7432-4256-83a6-a755eecead75",
+      "id": "749bd787-947b-4c2e-b4dc-62cbff67a5ef",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2400,
+        3080,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(d.parts.length>5000) throw Error('Tối đa 5000 dòng');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(d.parts.length>5000) throw Error('Tối đa 5000 dòng');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"TOO_MANY_LINES\",message:String(e.message),status:413}}}; }"
       }
     },
     {
+      "id": "c1badc7d-9e07-47c2-a58b-8f4e491f3a9f",
+      "name": "Trong giới hạn số dòng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "800c581b-7e3a-40f1-a1ae-e05828714114",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        3300,
+        0
+      ]
+    },
+    {
       "name": "12. Đánh số và giữ dòng trống",
-      "id": "38b99404-e188-4476-88f8-dc9399cafb17",
+      "id": "bbc9390d-61b5-4781-b75a-b0f22b308611",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        3520,
         0
       ],
       "parameters": {
@@ -173,11 +343,11 @@
     },
     {
       "name": "13. Đóng gói kết quả tiếp nhận",
-      "id": "80f30b70-d89b-4e52-a10f-c87e82cdfdbb",
+      "id": "57252b82-1cef-4c38-a86e-bec9702fe8a7",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2880,
+        3740,
         0
       ],
       "parameters": {
@@ -187,17 +357,34 @@
     },
     {
       "name": "14. Trả kết quả",
-      "id": "a1bf8fae-e2a4-4c63-bea4-a2ba66fce499",
+      "id": "1c730206-74cb-4d2f-b9d2-22547ec60a2b",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3120,
+        3960,
         0
       ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}"
       }
+    },
+    {
+      "id": "f9b2bab0-0be4-437c-84a0-8707cdb5b913",
+      "name": "NO · Trả lỗi cho bên gọi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false, code:$json._lfError.code, message:$json._lfError.message} }}",
+        "options": {
+          "responseCode": "={{ $json._lfError.status }}"
+        }
+      },
+      "position": [
+        3960,
+        360
+      ]
     }
   ],
   "connections": {
@@ -216,7 +403,25 @@
       "main": [
         [
           {
+            "node": "Có JSON hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có JSON hợp lệ?": {
+      "main": [
+        [
+          {
             "node": "3. Kiểm tra tên tệp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -238,7 +443,25 @@
       "main": [
         [
           {
+            "node": "Đúng định dạng TXT?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đúng định dạng TXT?": {
+      "main": [
+        [
+          {
             "node": "5. Kiểm tra kiểu dữ liệu văn bản",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -260,7 +483,25 @@
       "main": [
         [
           {
+            "node": "Trong giới hạn dung lượng?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trong giới hạn dung lượng?": {
+      "main": [
+        [
+          {
             "node": "7. Bỏ BOM đầu văn bản",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -293,7 +534,25 @@
       "main": [
         [
           {
+            "node": "Có nội dung để xử lý?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có nội dung để xử lý?": {
+      "main": [
+        [
+          {
             "node": "10. Tách dòng theo CRLF, LF hoặc CR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -315,7 +574,25 @@
       "main": [
         [
           {
+            "node": "Trong giới hạn số dòng?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trong giới hạn số dòng?": {
+      "main": [
+        [
+          {
             "node": "12. Đánh số và giữ dòng trống",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }

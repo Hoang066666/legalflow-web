@@ -1,9 +1,9 @@
 {
-  "name": "WF03 - Rà soát rủi ro với Ollama (LegalFlow)",
+  "name": "WF03 - Rà soát rủi ro với Ollama (LegalFlow) — Yes-No",
   "nodes": [
     {
       "name": "1. Nhận yêu cầu",
-      "id": "ddc67c3c-e2ba-428a-b0e0-901deca8c9fc",
+      "id": "390bdfaf-db59-48d5-96df-78737ed7f7c4",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
@@ -12,46 +12,114 @@
       ],
       "parameters": {
         "httpMethod": "POST",
-        "path": "legalflow-wf03-v2",
+        "path": "legalflow-wf03-v3",
         "responseMode": "responseNode"
       },
-      "webhookId": "32cd5431-2ac6-43a3-ae75-3c50dffa733a"
+      "webhookId": "58ffedd6-4d2c-4b48-baf9-2fd95cf59f33"
     },
     {
       "name": "2. Đọc JSON đầu vào",
-      "id": "3dbd3839-9e84-4d67-b48d-90b39b0f005f",
+      "id": "70d1d47a-fd77-4651-8894-40faf04251ef",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        220,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); Object.assign(d,b); delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); for(const k of ['fileName','text','lines']) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k]; delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
       }
+    },
+    {
+      "id": "d5bf0962-a405-4b7f-94c5-9ea05b27acdd",
+      "name": "Có JSON hợp lệ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6483a80b-549e-4f32-8fbb-d7d1031d3092",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        440,
+        0
+      ]
     },
     {
       "name": "3. Kiểm tra số dòng và nội dung",
-      "id": "c743e009-d926-4cb2-b840-5aaae28a08fb",
+      "id": "4481b6e0-98bc-4ee3-9924-b3ec9d4507a0",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        480,
+        660,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(!Array.isArray(d.lines)||!d.lines.length||d.lines.length>5000||d.lines.some((l,i)=>!l||l.number!==i+1||typeof l.text!=='string'||/[\\r\\n]/.test(l.text))) throw Error('lines cần 1–5000 dòng, number liên tiếp từ 1 và text không chứa xuống dòng');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(!Array.isArray(d.lines)||!d.lines.length||d.lines.length>5000||d.lines.some((l,i)=>!l||l.number!==i+1||typeof l.text!=='string'||/[\\r\\n]/.test(l.text))) throw Error('lines cần 1–5000 dòng, number liên tiếp từ 1 và text không chứa xuống dòng');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_LINES\",message:String(e.message),status:422}}}; }"
       }
     },
     {
+      "id": "7454e97c-0225-4558-994b-c6c8ff31fb8f",
+      "name": "Danh sách dòng hợp lệ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "15816415-0162-4a9a-b3b5-c21656b84d50",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
       "name": "4. Lập chỉ mục dẫn chứng",
-      "id": "788564cf-61b2-4753-aefa-924701e38c14",
+      "id": "c3984b56-82e3-4062-abee-eb62a44fe516",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        1100,
         0
       ],
       "parameters": {
@@ -61,25 +129,59 @@
     },
     {
       "name": "5. Giới hạn văn bản gửi AI",
-      "id": "04f9eac8-d9f8-4aba-a0e5-75b16c31717c",
+      "id": "47ba3caa-5d7c-4c4f-9d1a-dadec0577355",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
+        1320,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nif(d.lines.reduce((n,l)=>n+l.text.length,0)>12000)throw Error('Giới hạn demo WF03: 12000 ký tự');\nreturn {json:d};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nif(d.lines.reduce((n,l)=>n+l.text.length,0)>12000)throw Error('Giới hạn demo WF03: 12000 ký tự');\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"TEXT_TOO_LARGE\",message:String(e.message),status:413}}}; }"
       }
     },
     {
+      "id": "1f15f2bb-b177-41bb-99a1-604ae2bfa663",
+      "name": "Trong giới hạn gửi AI?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4954da68-2c2f-4983-af8a-9e67485bcbad",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
       "name": "6. Tạo yêu cầu rà soát",
-      "id": "40b48d2e-e566-413f-8165-f754e7d7cf7b",
+      "id": "f155d446-8322-4c79-b71f-49892cd09673",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1200,
+        1760,
         0
       ],
       "parameters": {
@@ -89,11 +191,11 @@
     },
     {
       "name": "7. Gọi Ollama",
-      "id": "7ca89db5-b484-461c-bc79-0f6183c16c2e",
+      "id": "072cbb9a-d6e3-4aac-be92-d46abdc53699",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1440,
+        1980,
         0
       ],
       "parameters": {
@@ -105,29 +207,64 @@
         "options": {
           "timeout": 180000
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "name": "8. Giải mã phản hồi AI",
-      "id": "d7de06ce-632e-4a01-ba32-70fcde9b7d5b",
+      "id": "fd5bda1b-3248-4047-af01-f673f104e730",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
+        2200,
         0
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d=$('4. Lập chỉ mục dẫn chứng').first().json; const raw=$json.message?.content; if(typeof raw!=='string') throw Error('Ollama không trả message.content'); const result=JSON.parse(raw); if(!Array.isArray(result?.issues))throw Error('AI không trả mảng issues'); return {json:{...d,issues:result.issues,inputIssueCount:result.issues.length}};"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d=$('4. Lập chỉ mục dẫn chứng').first().json; const raw=$json.message?.content; if(typeof raw!=='string') throw Error('Ollama không trả message.content'); const result=JSON.parse(raw); if(!Array.isArray(result?.issues))throw Error('AI không trả mảng issues'); return {json:{...d,issues:result.issues,inputIssueCount:result.issues.length}};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_AI_RESPONSE\",message:\"Không nhận được kết quả hợp lệ từ Ollama. Kiểm tra kết nối, tên model và phản hồi ở node gọi Ollama.\",status:502}}}; }"
       }
     },
     {
+      "id": "ad129de2-87c6-4594-a6bd-0d9bc59e8281",
+      "name": "Ollama trả JSON hợp lệ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a915a767-ede8-4703-97ec-e35bac31c088",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2420,
+        0
+      ]
+    },
+    {
       "name": "9. Kiểm tra cấu trúc phát hiện",
-      "id": "21985e49-7c6b-4096-a2f0-4596df4dd688",
+      "id": "95f16f81-390a-4434-a049-29a6caf4c044",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1920,
+        2640,
         0
       ],
       "parameters": {
@@ -137,11 +274,11 @@
     },
     {
       "name": "10. Đối chiếu dẫn chứng nguyên văn",
-      "id": "bf1c74bb-6760-4788-9747-f8272015ff36",
+      "id": "28952b61-3f56-4041-828b-22732e4b6618",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2160,
+        2860,
         0
       ],
       "parameters": {
@@ -151,11 +288,11 @@
     },
     {
       "name": "11. Xác minh dòng liên quan",
-      "id": "bf289f5b-8c37-4c4e-88f0-90676b540a2d",
+      "id": "958970bd-2c4e-42ae-8c6f-71b5bb8172e4",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2400,
+        3080,
         0
       ],
       "parameters": {
@@ -165,11 +302,11 @@
     },
     {
       "name": "12. Loại phát hiện trùng",
-      "id": "78c54251-de1d-4695-bd65-0ef92497988c",
+      "id": "6079044f-5ce9-4ec8-b0b4-97c1a1859899",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        3300,
         0
       ],
       "parameters": {
@@ -179,11 +316,11 @@
     },
     {
       "name": "13. Thống kê mức độ và đóng gói",
-      "id": "4045d828-9ea0-4e2e-9659-bdff060cf71c",
+      "id": "91d07415-29e0-40f8-bfb5-df15f74410bf",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2880,
+        3520,
         0
       ],
       "parameters": {
@@ -193,17 +330,34 @@
     },
     {
       "name": "14. Trả kết quả",
-      "id": "9a4b7ac3-df14-4094-b98b-3da181440bd0",
+      "id": "e8c42d98-87b2-4002-8ff5-f369317581ed",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3120,
+        3740,
         0
       ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}"
       }
+    },
+    {
+      "id": "31001bd8-d3e9-432b-8f29-266fcf70ad91",
+      "name": "NO · Trả lỗi cho bên gọi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false, code:$json._lfError.code, message:$json._lfError.message} }}",
+        "options": {
+          "responseCode": "={{ $json._lfError.status }}"
+        }
+      },
+      "position": [
+        3740,
+        360
+      ]
     }
   ],
   "connections": {
@@ -222,7 +376,25 @@
       "main": [
         [
           {
+            "node": "Có JSON hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có JSON hợp lệ?": {
+      "main": [
+        [
+          {
             "node": "3. Kiểm tra số dòng và nội dung",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -233,7 +405,25 @@
       "main": [
         [
           {
+            "node": "Danh sách dòng hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Danh sách dòng hợp lệ?": {
+      "main": [
+        [
+          {
             "node": "4. Lập chỉ mục dẫn chứng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -255,7 +445,25 @@
       "main": [
         [
           {
+            "node": "Trong giới hạn gửi AI?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trong giới hạn gửi AI?": {
+      "main": [
+        [
+          {
             "node": "6. Tạo yêu cầu rà soát",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
@@ -288,7 +496,25 @@
       "main": [
         [
           {
+            "node": "Ollama trả JSON hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama trả JSON hợp lệ?": {
+      "main": [
+        [
+          {
             "node": "9. Kiểm tra cấu trúc phát hiện",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
             "type": "main",
             "index": 0
           }
