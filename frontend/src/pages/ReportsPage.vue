@@ -68,6 +68,61 @@ function initialAlerts() {
 const alerts = ref(initialAlerts());
 const activeTab = ref('alerts'); // 'alerts' | 'report'
 
+// Đồng bộ từ PostgreSQL Backend
+async function syncFromBackend() {
+  try {
+    const res = await fetch('/api/alerts');
+    if (res.ok) {
+      const dbRows = await res.json();
+      if (Array.isArray(dbRows) && dbRows.length > 0) {
+        dbRows.forEach(row => {
+          const alertCode = row.alertId || row.id;
+          const idx = alerts.value.findIndex(
+            a => a.id === alertCode || a.title.toLowerCase() === row.title.toLowerCase()
+          );
+          const mappedItem = {
+            id: alertCode,
+            contractId: row.contractId,
+            contractTitle: row.contractTitle || 'Hợp đồng',
+            partner: row.partner || 'Đối tác',
+            source: row.source || 'compliance',
+            severity: row.severity || 'warning',
+            title: row.title,
+            description: row.description || '',
+            legalBasis: row.legalBasis || '',
+            financialRisk: row.financialRisk || '',
+            recommendation: row.recommendation || '',
+            status: row.status || 'new',
+            createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
+            assignedTo: row.assignedTo || 'Hoàng (Phòng Pháp chế)'
+          };
+
+          if (idx >= 0) {
+            alerts.value[idx] = {
+              ...alerts.value[idx],
+              ...mappedItem
+            };
+          } else {
+            alerts.value.unshift(mappedItem);
+          }
+        });
+        persistAlerts();
+      }
+    }
+  } catch (err) {
+    // Backend offline: hiển thị local
+  }
+}
+
+syncFromBackend();
+
+// Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
+watch(() => props.contracts, (newList) => {
+  if (newList && newList.length > 0 && !newAlert.value.contractId) {
+    newAlert.value.contractId = newList[0].id;
+  }
+}, { immediate: true });
+
 // Bộ lọc
 const filterSeverity = ref('all');
 const filterSource = ref('all');
@@ -117,16 +172,37 @@ function persistAlerts() {
 }
 
 // Cập nhật trạng thái cảnh báo
-function setAlertStatus(alertItem, newStatus) {
+async function setAlertStatus(alertItem, newStatus) {
   alertItem.status = newStatus;
   persistAlerts();
+
+  // Đồng bộ lên PostgreSQL
+  try {
+    const targetId = alertItem.id || alertItem.alertId;
+    await fetch(`/api/alerts/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+  } catch (e) {
+    // Offline
+  }
 }
 
 // Xóa cảnh báo
-function deleteAlert(id) {
+async function deleteAlert(id) {
   if (confirm('Xóa cảnh báo này khỏi hệ thống tổng hợp?')) {
     alerts.value = alerts.value.filter(a => a.id !== id);
     persistAlerts();
+
+    // Đồng bộ lên PostgreSQL
+    try {
+      await fetch(`/api/alerts/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {
+      // Offline
+    }
   }
 }
 
@@ -243,7 +319,7 @@ function downloadAlertsCsv() {
 }
 
 // Thêm cảnh báo mới thủ công
-function submitNewAlert() {
+async function submitNewAlert() {
   if (!newAlert.value.title.trim()) return;
 
   const contract = props.contracts.find(c => c.id === newAlert.value.contractId);
@@ -270,6 +346,33 @@ function submitNewAlert() {
   alerts.value.unshift(item);
   persistAlerts();
   addModalOpen.value = false;
+
+  // Lưu lên PostgreSQL
+  try {
+    const res = await fetch('/api/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        alertId: item.id,
+        contractId: item.contractId,
+        source: item.source,
+        severity: item.severity,
+        title: item.title,
+        financialRisk: item.financialRisk,
+        legalBasis: item.legalBasis,
+        recommendation: item.recommendation,
+        assignedTo: item.assignedTo,
+        status: item.status
+      })
+    });
+    if (res.ok) {
+      const saved = await res.json();
+      if (saved && saved.alertId) item.id = saved.alertId;
+      persistAlerts();
+    }
+  } catch (e) {
+    // Offline
+  }
 
   newAlert.value = {
     contractId: props.contracts.length > 0 ? props.contracts[0].id : '',

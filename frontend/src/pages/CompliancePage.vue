@@ -69,34 +69,46 @@ const currentContract = computed(() => {
 });
 
 // Nạp dữ liệu đánh giá khi đổi hợp đồng
-function loadEvaluation(contractId) {
+async function loadEvaluation(contractId) {
   if (!contractId) {
     evaluations.value = {};
     generalNote.value = '';
     return;
   }
 
-  // Ưu tiên nạp từ localStorage nếu người dùng đã lưu
+  // 1. Nạp tức thì từ localStorage nếu người dùng đã lưu
   const savedLocal = localStorage.getItem(`compliance_eval_${contractId}`);
   if (savedLocal) {
     try {
       const parsed = JSON.parse(savedLocal);
       evaluations.value = parsed.results || {};
       generalNote.value = parsed.note || '';
-      return;
     } catch (e) {
       console.error(e);
     }
-  }
-
-  // Nếu có dữ liệu mẫu ban đầu
-  if (demoEvaluations[contractId]) {
+  } else if (demoEvaluations[contractId]) {
     evaluations.value = structuredClone(demoEvaluations[contractId].results);
     generalNote.value = demoEvaluations[contractId].note || '';
   } else {
-    // Mặc định rỗng
     evaluations.value = {};
-    generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát từ khóa" để bắt đầu.';
+    generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát (Auto-Scan)" để bắt đầu.';
+  }
+
+  // 2. Đồng bộ ngầm từ PostgreSQL backend
+  try {
+    const resp = await fetch(`/api/compliance/${encodeURIComponent(contractId)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.evaluations && Object.keys(data.evaluations).length > 0) {
+        evaluations.value = {
+          ...evaluations.value,
+          ...data.evaluations
+        };
+        saveCurrentEvaluation(false); // Lưu lại cache local
+      }
+    }
+  } catch (err) {
+    // Backend offline: dữ liệu local vẫn hiển thị bình thường
   }
 }
 
@@ -108,7 +120,12 @@ watch(selectedContractId, (newId) => {
 
 // Cập nhật khi danh sách hợp đồng thay đổi
 watch(() => props.contracts, (newList) => {
-  if (!selectedContractId.value && newList.length > 0) {
+  if (!newList || newList.length === 0) {
+    selectedContractId.value = '';
+    return;
+  }
+  const exists = newList.some(c => c.id === selectedContractId.value);
+  if (!exists) {
     selectedContractId.value = newList[0].id;
   }
 }, { immediate: true });
@@ -120,7 +137,7 @@ function setStatus(criteriaId, status) {
   } else {
     evaluations.value[criteriaId].status = status;
   }
-  saveCurrentEvaluation();
+  saveCurrentEvaluation(true);
 }
 
 // Cập nhật dẫn chứng / ghi chú của tiêu chí
@@ -130,11 +147,11 @@ function setEvidence(criteriaId, text) {
   } else {
     evaluations.value[criteriaId].evidence = text;
   }
-  saveCurrentEvaluation();
+  saveCurrentEvaluation(true);
 }
 
-// Lưu đánh giá vào localStorage
-function saveCurrentEvaluation() {
+// Lưu đánh giá vào localStorage và PostgreSQL
+async function saveCurrentEvaluation(syncBackend = true) {
   if (!selectedContractId.value) return;
   const data = {
     contractId: selectedContractId.value,
@@ -147,6 +164,21 @@ function saveCurrentEvaluation() {
     localStorage.setItem(`compliance_eval_${selectedContractId.value}`, JSON.stringify(data));
   } catch (e) {
     console.warn('Không thể lưu localStorage:', e);
+  }
+
+  if (syncBackend) {
+    try {
+      await fetch(`/api/compliance/${encodeURIComponent(selectedContractId.value)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          evaluations: evaluations.value,
+          criteria: criteria.value
+        })
+      });
+    } catch (e) {
+      // Backend offline: không chặn luồng UI
+    }
   }
 }
 

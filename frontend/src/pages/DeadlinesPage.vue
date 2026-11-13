@@ -62,6 +62,45 @@ function initialObligations() {
 
 const obligations = ref(initialObligations());
 
+// Đồng bộ từ PostgreSQL Backend
+async function syncFromBackend() {
+  try {
+    const res = await fetch('/api/obligations');
+    if (res.ok) {
+      const dbRows = await res.json();
+      if (Array.isArray(dbRows) && dbRows.length > 0) {
+        // Hợp nhất dữ liệu từ database vào danh sách hiện tại
+        dbRows.forEach(row => {
+          const idx = obligations.value.findIndex(
+            o => o.contractId === row.contractId && o.title.toLowerCase() === row.title.toLowerCase()
+          );
+          if (idx >= 0) {
+            obligations.value[idx] = {
+              ...obligations.value[idx],
+              ...row
+            };
+          } else {
+            obligations.value.unshift(row);
+          }
+        });
+        persistObligations();
+      }
+    }
+  } catch (err) {
+    // Backend offline: dữ liệu local vẫn hoạt động
+  }
+}
+
+// Khởi chạy đồng bộ khi trang được nạp
+syncFromBackend();
+
+// Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
+watch(() => props.contracts, (newList) => {
+  if (newList && newList.length > 0 && !newObligation.value.contractId) {
+    newObligation.value.contractId = newList[0].id;
+  }
+}, { immediate: true });
+
 // Bộ lọc
 const selectedContractFilter = ref('all');
 const selectedTypeFilter = ref('all');
@@ -98,22 +137,44 @@ function persistObligations() {
 }
 
 // Đánh dấu hoàn thành / chưa hoàn thành
-function toggleCompleted(obl) {
-  if (obl.status === 'completed') {
-    obl.status = 'pending';
-    obl.completedAt = null;
-  } else {
-    obl.status = 'completed';
-    obl.completedAt = props.today;
-  }
+async function toggleCompleted(obl) {
+  const newStatus = obl.status === 'completed' ? 'pending' : 'completed';
+  const completedDate = newStatus === 'completed' ? props.today : null;
+
+  obl.status = newStatus;
+  obl.completedAt = completedDate;
   persistObligations();
+
+  // Đồng bộ lên PostgreSQL
+  try {
+    const targetId = obl.id || obl.title;
+    await fetch(`/api/obligations/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status: newStatus,
+        completedAt: completedDate
+      })
+    });
+  } catch (e) {
+    // Không chặn UI nếu mạng ngắt quãng
+  }
 }
 
 // Xóa một nghĩa vụ
-function deleteObligation(id) {
+async function deleteObligation(id) {
   if (confirm('Xóa mốc nghĩa vụ này khỏi danh sách theo dõi?')) {
     obligations.value = obligations.value.filter(o => o.id !== id);
     persistObligations();
+
+    // Đồng bộ lên PostgreSQL
+    try {
+      await fetch(`/api/obligations/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {
+      // Bỏ qua nếu offline
+    }
   }
 }
 
@@ -205,7 +266,7 @@ function downloadScheduleCsv() {
 }
 
 // Thêm mốc nghĩa vụ mới
-function submitNewObligation() {
+async function submitNewObligation() {
   if (!newObligation.value.title.trim() || !newObligation.value.dueDate) return;
 
   const contract = props.contracts.find(c => c.id === newObligation.value.contractId);
@@ -233,6 +294,32 @@ function submitNewObligation() {
   obligations.value.unshift(item);
   persistObligations();
   addModalOpen.value = false;
+
+  // Lưu lên PostgreSQL
+  try {
+    const res = await fetch('/api/obligations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contractId: item.contractId,
+        type: item.type,
+        title: item.title,
+        dueDate: item.dueDate,
+        responsibleParty: item.responsibleParty,
+        responsiblePartyName: item.responsiblePartyName,
+        clauseRef: item.clauseRef,
+        amount: item.amount,
+        notes: item.notes
+      })
+    });
+    if (res.ok) {
+      const saved = await res.json();
+      if (saved && saved.id) item.id = saved.id;
+      persistObligations();
+    }
+  } catch (e) {
+    // Offline fallback
+  }
 
   newObligation.value = {
     contractId: props.contracts.length > 0 ? props.contracts[0].id : '',

@@ -425,6 +425,345 @@ app.delete('/api/contracts/:id', asyncRoute(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ==========================================
+// WF10: Kiểm tra tuân thủ (Compliance Checks)
+// ==========================================
+app.get('/api/compliance/:contractId', asyncRoute(async (req, res) => {
+  const { contractId } = req.params;
+  const { rows } = await pool.query(
+    `SELECT criteria_id, category, title, status, evidence, law_reference, notes, created_at
+     FROM contract_compliance_checks
+     WHERE contract_id = $1
+     ORDER BY criteria_id`,
+    [contractId]
+  );
+
+  const evaluations = {};
+  for (const r of rows) {
+    evaluations[r.criteria_id] = {
+      status: r.status,
+      evidence: r.evidence || '',
+      title: r.title,
+      category: r.category,
+      lawReference: r.law_reference,
+      notes: r.notes
+    };
+  }
+
+  res.json({
+    contractId,
+    count: rows.length,
+    evaluations
+  });
+}));
+
+app.post('/api/compliance/:contractId', asyncRoute(async (req, res) => {
+  const { contractId } = req.params;
+  const { evaluations = {}, criteria = [] } = req.body ?? {};
+
+  if (!contractId || typeof evaluations !== 'object') {
+    return res.status(400).json({ error: 'Dữ liệu đánh giá tuân thủ không hợp lệ.' });
+  }
+
+  const entries = Object.entries(evaluations);
+  if (!entries.length) {
+    return res.json({ ok: true, savedCount: 0 });
+  }
+
+  const critMap = {};
+  if (Array.isArray(criteria)) {
+    criteria.forEach(c => { if (c && c.id) critMap[c.id] = c; });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const [critId, val] of entries) {
+      const status = typeof val === 'object' ? (val.status || 'pending') : 'pending';
+      const evidence = typeof val === 'object' ? (val.evidence || '') : String(val || '');
+      const critInfo = critMap[critId] || {};
+      const title = val?.title || critInfo.title || `Tiêu chí ${critId}`;
+      const category = val?.category || critInfo.categoryId || 'general';
+      const lawRef = val?.lawReference || critInfo.lawReference || '';
+
+      await client.query(
+        `INSERT INTO contract_compliance_checks (contract_id, criteria_id, category, title, status, evidence, law_reference, notes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (contract_id, criteria_id) DO UPDATE
+         SET status = EXCLUDED.status,
+             evidence = EXCLUDED.evidence,
+             title = COALESCE(NULLIF(EXCLUDED.title, ''), contract_compliance_checks.title),
+             category = COALESCE(NULLIF(EXCLUDED.category, ''), contract_compliance_checks.category),
+             law_reference = COALESCE(NULLIF(EXCLUDED.law_reference, ''), contract_compliance_checks.law_reference)`,
+        [contractId, critId, category, title, status, evidence, lawRef, 'Cập nhật từ LegalFlow UI']
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true, savedCount: entries.length });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+// ==========================================
+// WF11: Thời hạn & Nghĩa vụ (Contract Obligations)
+// ==========================================
+app.get('/api/obligations', asyncRoute(async (req, res) => {
+  const contractId = req.query.contractId;
+  let query = `
+    SELECT o.id, o.contract_id AS "contractId", c.title AS "contractTitle", c.partner,
+           o.type, o.title, TO_CHAR(o.due_date, 'YYYY-MM-DD') AS "dueDate",
+           o.responsible_party AS "responsibleParty", o.responsible_party_name AS "responsiblePartyName",
+           o.clause_ref AS "clauseRef", o.amount, o.status,
+           TO_CHAR(o.completed_at, 'YYYY-MM-DD') AS "completedAt",
+           o.urgency, o.notes, o.created_at AS "createdAt"
+    FROM contract_obligations o
+    LEFT JOIN contracts c ON o.contract_id = c.id
+  `;
+  const params = [];
+  if (contractId) {
+    query += ' WHERE o.contract_id = $1';
+    params.push(contractId);
+  }
+  query += ' ORDER BY o.due_date ASC, o.id DESC';
+
+  const { rows } = await pool.query(query, params);
+  res.json(rows);
+}));
+
+app.post('/api/obligations', asyncRoute(async (req, res) => {
+  const {
+    contractId, type, title, dueDate, responsibleParty,
+    responsiblePartyName, clauseRef, amount, notes
+  } = req.body ?? {};
+
+  if (!contractId || !title?.trim() || !dueDate) {
+    return res.status(400).json({ error: 'Thiếu thông tin hợp đồng, tiêu đề hoặc ngày đến hạn.' });
+  }
+
+  const validTypes = ['payment', 'deliverable', 'renewal', 'warranty', 'compliance'];
+  const oblType = validTypes.includes(type) ? type : 'payment';
+  const party = ['internal', 'partner'].includes(responsibleParty) ? responsibleParty : 'internal';
+
+  const { rows } = await pool.query(
+    `INSERT INTO contract_obligations (
+       contract_id, type, title, due_date, responsible_party,
+       responsible_party_name, clause_ref, amount, notes, status
+     )
+     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, 'pending')
+     ON CONFLICT (contract_id, title) DO UPDATE
+     SET type = EXCLUDED.type,
+         due_date = EXCLUDED.due_date,
+         responsible_party = EXCLUDED.responsible_party,
+         responsible_party_name = EXCLUDED.responsible_party_name,
+         clause_ref = EXCLUDED.clause_ref,
+         amount = EXCLUDED.amount,
+         notes = EXCLUDED.notes
+     RETURNING id, contract_id AS "contractId", type, title,
+               TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
+               responsible_party AS "responsibleParty",
+               responsible_party_name AS "responsiblePartyName",
+               clause_ref AS "clauseRef", amount, status, notes`,
+    [
+      contractId, oblType, title.trim(), dueDate, party,
+      responsiblePartyName?.trim() || '', clauseRef?.trim() || '',
+      amount?.trim() || null, notes?.trim() || ''
+    ]
+  );
+
+  res.status(201).json(rows[0]);
+}));
+
+app.patch('/api/obligations/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const { status, completedAt, notes } = req.body ?? {};
+
+  const isNumeric = /^\d+$/.test(String(id));
+  const updates = [];
+  const params = [isNumeric ? parseInt(id, 10) : String(id)];
+
+  if (status && ['pending', 'completed'].includes(status)) {
+    params.push(status);
+    updates.push(`status = $${params.length}`);
+    if (status === 'completed') {
+      params.push(completedAt || new Date().toISOString().slice(0, 10));
+      updates.push(`completed_at = $${params.length}::date`);
+    } else {
+      updates.push(`completed_at = NULL`);
+    }
+  }
+
+  if (typeof notes === 'string') {
+    params.push(notes);
+    updates.push(`notes = $${params.length}`);
+  }
+
+  if (!updates.length) {
+    return res.status(400).json({ error: 'Không có trường dữ liệu nào cần cập nhật.' });
+  }
+
+  const idCondition = isNumeric ? 'id = $1' : 'title = $1';
+  const { rows } = await pool.query(
+    `UPDATE contract_obligations
+     SET ${updates.join(', ')}
+     WHERE ${idCondition}
+     RETURNING id, contract_id AS "contractId", type, title,
+               TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
+               status, TO_CHAR(completed_at, 'YYYY-MM-DD') AS "completedAt", notes`,
+    params
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy mốc nghĩa vụ.' });
+  }
+
+  res.json(rows[0]);
+}));
+
+app.delete('/api/obligations/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const isNumeric = /^\d+$/.test(String(id));
+  const { rowCount } = await pool.query(
+    isNumeric
+      ? 'DELETE FROM contract_obligations WHERE id = $1'
+      : 'DELETE FROM contract_obligations WHERE title = $1',
+    [isNumeric ? parseInt(id, 10) : String(id)]
+  );
+  if (!rowCount) {
+    return res.status(404).json({ error: 'Không tìm thấy nghĩa vụ cần xóa.' });
+  }
+  res.json({ ok: true });
+}));
+
+// ==========================================
+// WF12: Cảnh báo & Báo cáo (Contract Alerts)
+// ==========================================
+app.get('/api/alerts', asyncRoute(async (req, res) => {
+  const contractId = req.query.contractId;
+  let query = `
+    SELECT a.id, a.alert_id AS "alertId", a.contract_id AS "contractId",
+           c.title AS "contractTitle", c.partner,
+           a.source, a.severity, a.title,
+           a.financial_risk AS "financialRisk", a.legal_basis AS "legalBasis",
+           a.recommendation, a.assigned_to AS "assignedTo",
+           a.status, TO_CHAR(a.created_at, 'YYYY-MM-DD HH24:MI') AS "createdAt"
+    FROM contract_alerts a
+    LEFT JOIN contracts c ON a.contract_id = c.id
+  `;
+  const params = [];
+  if (contractId) {
+    query += ' WHERE a.contract_id = $1';
+    params.push(contractId);
+  }
+  query += ' ORDER BY a.created_at DESC, a.id DESC';
+
+  const { rows } = await pool.query(query, params);
+  res.json(rows);
+}));
+
+app.post('/api/alerts', asyncRoute(async (req, res) => {
+  const {
+    alertId, contractId, source, severity, title,
+    financialRisk, legalBasis, recommendation, assignedTo, status
+  } = req.body ?? {};
+
+  if (!title?.trim()) {
+    return res.status(400).json({ error: 'Thiếu tiêu đề cảnh báo.' });
+  }
+
+  const idCode = alertId?.trim() || `ALT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+  const sev = ['critical', 'warning', 'info'].includes(severity) ? severity : 'warning';
+  const stat = ['new', 'in_progress', 'resolved'].includes(status) ? status : 'new';
+  const src = source?.trim() || 'compliance';
+
+  const { rows } = await pool.query(
+    `INSERT INTO contract_alerts (
+       alert_id, contract_id, source, severity, title,
+       financial_risk, legal_basis, recommendation, assigned_to, status
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (alert_id) DO UPDATE
+     SET severity = EXCLUDED.severity,
+         title = EXCLUDED.title,
+         financial_risk = EXCLUDED.financial_risk,
+         legal_basis = EXCLUDED.legal_basis,
+         recommendation = EXCLUDED.recommendation,
+         assigned_to = EXCLUDED.assigned_to,
+         status = EXCLUDED.status
+     RETURNING id, alert_id AS "alertId", contract_id AS "contractId",
+               source, severity, title, financial_risk AS "financialRisk",
+               legal_basis AS "legalBasis", recommendation, assigned_to AS "assignedTo",
+               status, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI') AS "createdAt"`,
+    [
+      idCode, contractId || null, src, sev, title.trim(),
+      financialRisk?.trim() || '', legalBasis?.trim() || '',
+      recommendation?.trim() || '', assignedTo?.trim() || 'Hoàng (Phòng Pháp chế)', stat
+    ]
+  );
+
+  res.status(201).json(rows[0]);
+}));
+
+app.patch('/api/alerts/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const { status, assignedTo, recommendation } = req.body ?? {};
+
+  const isNumeric = /^\d+$/.test(String(id));
+  const updates = [];
+  const params = [isNumeric ? parseInt(id, 10) : String(id)];
+
+  if (status && ['new', 'in_progress', 'resolved'].includes(status)) {
+    params.push(status);
+    updates.push(`status = $${params.length}`);
+  }
+  if (typeof assignedTo === 'string') {
+    params.push(assignedTo.trim());
+    updates.push(`assigned_to = $${params.length}`);
+  }
+  if (typeof recommendation === 'string') {
+    params.push(recommendation.trim());
+    updates.push(`recommendation = $${params.length}`);
+  }
+
+  if (!updates.length) {
+    return res.status(400).json({ error: 'Không có thông tin cần cập nhật.' });
+  }
+
+  const idCondition = isNumeric ? '(id = $1 OR alert_id = $1::text)' : 'alert_id = $1';
+  const { rows } = await pool.query(
+    `UPDATE contract_alerts
+     SET ${updates.join(', ')}
+     WHERE ${idCondition}
+     RETURNING id, alert_id AS "alertId", contract_id AS "contractId",
+               source, severity, title, status, assigned_to AS "assignedTo"`,
+    params
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy cảnh báo.' });
+  }
+
+  res.json(rows[0]);
+}));
+
+app.delete('/api/alerts/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const isNumeric = /^\d+$/.test(String(id));
+  const { rowCount } = await pool.query(
+    isNumeric
+      ? 'DELETE FROM contract_alerts WHERE id = $1 OR alert_id = $1::text'
+      : 'DELETE FROM contract_alerts WHERE alert_id = $1',
+    [isNumeric ? parseInt(id, 10) : String(id)]
+  );
+  if (!rowCount) {
+    return res.status(404).json({ error: 'Không tìm thấy cảnh báo cần xóa.' });
+  }
+  res.json({ ok: true });
+}));
+
 
 app.get('/api/laws', asyncRoute(async (_req, res) => {
   const { rows } = await pool.query('SELECT * FROM laws ORDER BY created_at DESC, code');
@@ -526,7 +865,7 @@ app.post('/api/wf09/impact-results', asyncRoute(async (req, res) => {
     }
     const contractId = typeof item.contractId === 'string' ? item.contractId.trim() : '';
     const riskLevel = typeof item.riskLevel === 'string' ? item.riskLevel.trim().toUpperCase() : '';
-    const matchedClause = typeof item.matchedClause === 'string' ? item.matchedClause.trim() : '';
+    const matchedClause = typeof item.matchedClause === 'string' ? item.matchedClause.trim().slice(0, 255) : '';
     const impactAssessment = typeof item.impactAssessment === 'string' ? item.impactAssessment.trim() : '';
     const actionRequired = typeof item.actionRequired === 'string' ? item.actionRequired.trim() : '';
     const addendumSample = typeof item.addendumClauseSample === 'string'
@@ -535,7 +874,7 @@ app.post('/api/wf09/impact-results', asyncRoute(async (req, res) => {
     if (!contractId || !['HIGH', 'MEDIUM', 'LOW'].includes(riskLevel) || !impactAssessment) {
       throw new HttpError(400, `Kết quả hợp đồng ${index + 1} thiếu mã hợp đồng, mức rủi ro hoặc đánh giá.`, 'INVALID_IMPACT_RESULT');
     }
-    if (contractId.length > 64 || matchedClause.length > 255 || impactAssessment.length > 10000 ||
+    if (contractId.length > 64 || impactAssessment.length > 10000 ||
         actionRequired.length > 10000 || addendumSample.length > 10000) {
       throw new HttpError(400, `Kết quả hợp đồng ${index + 1} vượt giới hạn dữ liệu.`, 'IMPACT_RESULT_TOO_LARGE');
     }
