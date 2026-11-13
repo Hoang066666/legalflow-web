@@ -356,7 +356,7 @@ function resetDemo() {
             @new="createContract"
             @open="editing = { ...$event }"
           />
-          <ContractStudioPage v-else-if="view === 'studio'" />
+          <ContractStudioPage v-else-if="view === 'studio'" @navigate="navigate" />
           <LegalPage
             v-else-if="view === 'laws'"
             :contracts="contracts"
