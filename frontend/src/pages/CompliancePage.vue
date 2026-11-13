@@ -576,7 +576,8 @@ const filteredCriteria = computed(() => {
     </div>
 
     <!-- Modal xuất biên bản tuân thủ -->
-    <div v-if="reportModalOpen" class="modal-backdrop" @click.self="reportModalOpen = false">
+    <Teleport to="body">
+      <div v-if="reportModalOpen" class="modal-backdrop" @click.self="reportModalOpen = false">
       <div class="modal report-modal">
         <div class="section-head">
           <div>
@@ -658,9 +659,11 @@ const filteredCriteria = computed(() => {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Modal thêm tiêu chí mới -->
-    <div v-if="newCriteriaModalOpen" class="modal-backdrop" @click.self="newCriteriaModalOpen = false">
+    <Teleport to="body">
+      <div v-if="newCriteriaModalOpen" class="modal-backdrop" @click.self="newCriteriaModalOpen = false">
       <div class="modal">
         <div class="section-head">
           <div>
@@ -717,6 +720,7 @@ const filteredCriteria = computed(() => {
         </form>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 

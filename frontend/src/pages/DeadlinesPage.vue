@@ -10,7 +10,6 @@ import {
   XCircle,
   Search,
   Plus,
-  Filter,
   Sparkles,
   Download,
   ArrowUpRight,
@@ -711,146 +710,150 @@ const upcomingThirtyDays = computed(() => {
     </div>
 
     <!-- Modal thêm mốc nghĩa vụ mới -->
-    <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
-      <div class="modal">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">WF11 OBLIGATION MANAGER</span>
-            <h2>Thêm mốc thời hạn & nghĩa vụ mới</h2>
+    <Teleport to="body">
+      <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
+        <div class="modal">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">WF11 OBLIGATION MANAGER</span>
+              <h2>Thêm mốc thời hạn & nghĩa vụ mới</h2>
+            </div>
+            <button class="icon-button" @click="addModalOpen = false">✕</button>
           </div>
-          <button class="icon-button" @click="addModalOpen = false">✕</button>
-        </div>
 
-        <form @submit.prevent="submitNewObligation">
-          <label>
-            <span>Hợp đồng liên quan:</span>
-            <select v-model="newObligation.contractId" required>
-              <option v-for="c in contracts" :key="c.id" :value="c.id">
-                {{ c.title }} ({{ c.partner }})
-              </option>
-            </select>
-          </label>
-
-          <label>
-            <span>Tên nghĩa vụ / Công việc cần làm:</span>
-            <input v-model="newObligation.title" required placeholder="Ví dụ: Thanh toán Đợt 2 (40%) sau nghiệm thu..." />
-          </label>
-
-          <div class="form-grid">
+          <form @submit.prevent="submitNewObligation">
             <label>
-              <span>Loại nghĩa vụ:</span>
-              <select v-model="newObligation.type">
-                <option v-for="t in obligationTypes" :key="t.id" :value="t.id">
-                  {{ t.name }}
+              <span>Hợp đồng liên quan:</span>
+              <select v-model="newObligation.contractId" required>
+                <option v-for="c in contracts" :key="c.id" :value="c.id">
+                  {{ c.title }} ({{ c.partner }})
                 </option>
               </select>
             </label>
 
             <label>
-              <span>Ngày đến hạn (Deadline):</span>
-              <input v-model="newObligation.dueDate" type="date" required />
+              <span>Tên nghĩa vụ / Công việc cần làm:</span>
+              <input v-model="newObligation.title" required placeholder="Ví dụ: Thanh toán Đợt 2 (40%) sau nghiệm thu..." />
             </label>
-          </div>
 
-          <div class="form-grid">
+            <div class="form-grid">
+              <label>
+                <span>Loại nghĩa vụ:</span>
+                <select v-model="newObligation.type">
+                  <option v-for="t in obligationTypes" :key="t.id" :value="t.id">
+                    {{ t.name }}
+                  </option>
+                </select>
+              </label>
+
+              <label>
+                <span>Ngày đến hạn (Deadline):</span>
+                <input v-model="newObligation.dueDate" type="date" required />
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                <span>Bên chịu trách nhiệm:</span>
+                <select v-model="newObligation.responsibleParty">
+                  <option value="internal">Bên mình (Nội bộ)</option>
+                  <option value="partner">Bên đối tác</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Số tiền / Giá trị (nếu có):</span>
+                <input v-model="newObligation.amount" placeholder="Ví dụ: 120.000.000 VNĐ" />
+              </label>
+            </div>
+
             <label>
-              <span>Bên chịu trách nhiệm:</span>
-              <select v-model="newObligation.responsibleParty">
-                <option value="internal">Bên mình (Nội bộ)</option>
-                <option value="partner">Bên đối tác</option>
-              </select>
+              <span>Đơn vị / Bộ phận cụ thể:</span>
+              <input v-model="newObligation.responsiblePartyName" placeholder="Ví dụ: Phòng Kế toán / Ban IT..." />
             </label>
 
             <label>
-              <span>Số tiền / Giá trị (nếu có):</span>
-              <input v-model="newObligation.amount" placeholder="Ví dụ: 120.000.000 VNĐ" />
+              <span>Căn cứ điều khoản hợp đồng:</span>
+              <input v-model="newObligation.clauseRef" placeholder="Ví dụ: Điều 4.2 Hợp đồng dịch vụ..." />
             </label>
-          </div>
 
-          <label>
-            <span>Đơn vị / Bộ phận cụ thể:</span>
-            <input v-model="newObligation.responsiblePartyName" placeholder="Ví dụ: Phòng Kế toán / Ban IT..." />
-          </label>
+            <label>
+              <span>Ghi chú bổ sung:</span>
+              <textarea v-model="newObligation.notes" rows="2" placeholder="Điều kiện thanh toán, tài liệu nghiệm thu cần kèm theo..."></textarea>
+            </label>
 
-          <label>
-            <span>Căn cứ điều khoản hợp đồng:</span>
-            <input v-model="newObligation.clauseRef" placeholder="Ví dụ: Điều 4.2 Hợp đồng dịch vụ..." />
-          </label>
-
-          <label>
-            <span>Ghi chú bổ sung:</span>
-            <textarea v-model="newObligation.notes" rows="2" placeholder="Điều kiện thanh toán, tài liệu nghiệm thu cần kèm theo..."></textarea>
-          </label>
-
-          <div class="form-actions">
-            <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
-            <button type="submit" class="button primary">Lưu mốc nghĩa vụ</button>
-          </div>
-        </form>
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary">Lưu mốc nghĩa vụ</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </Teleport>
 
     <!-- Modal xuất lịch nhắc hạn -->
-    <div v-if="exportModalOpen" class="modal-backdrop" @click.self="exportModalOpen = false">
-      <div class="modal export-modal">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">LEGALFLOW · WF11 DEADLINES REPORT</span>
-            <h2>Lịch trình thời hạn & Nghĩa vụ hợp đồng</h2>
+    <Teleport to="body">
+      <div v-if="exportModalOpen" class="modal-backdrop" @click.self="exportModalOpen = false">
+        <div class="modal export-modal">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">LEGALFLOW · WF11 DEADLINES REPORT</span>
+              <h2>Lịch trình thời hạn & Nghĩa vụ hợp đồng</h2>
+            </div>
+            <button class="icon-button" @click="exportModalOpen = false">✕</button>
           </div>
-          <button class="icon-button" @click="exportModalOpen = false">✕</button>
-        </div>
 
-        <div class="report-box">
-          <p class="muted">
-            Tổng hợp các mốc nghĩa vụ cần hoàn thành theo thứ tự thời gian. Dữ liệu này sẵn sàng đồng bộ sang WF12 (Cảnh báo & Báo cáo).
-          </p>
+          <div class="report-box">
+            <p class="muted">
+              Tổng hợp các mốc nghĩa vụ cần hoàn thành theo thứ tự thời gian. Dữ liệu này sẵn sàng đồng bộ sang WF12 (Cảnh báo & Báo cáo).
+            </p>
 
-          <div class="report-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>HẠN CHÓT</th>
-                  <th>NGHĨA VỤ</th>
-                  <th>HỢP ĐỒNG</th>
-                  <th>TRÁCH NHIỆM</th>
-                  <th>TRẠNG THÁI</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in upcomingThirtyDays" :key="item.id">
-                  <td><b>{{ item.dueDate }}</b></td>
-                  <td>
-                    <span>{{ item.title }}</span>
-                    <small v-if="item.amount" class="text-primary">{{ item.amount }}</small>
-                  </td>
-                  <td>{{ item.contractTitle }}</td>
-                  <td>{{ item.responsiblePartyName }}</td>
-                  <td>
-                    <span
-                      class="badge"
-                      :style="{
-                        color: evaluateObligationUrgency(item, today).color,
-                        background: evaluateObligationUrgency(item, today).bg
-                      }"
-                    >
-                      {{ evaluateObligationUrgency(item, today).label }}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="report-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>HẠN CHÓT</th>
+                    <th>NGHĨA VỤ</th>
+                    <th>HỢP ĐỒNG</th>
+                    <th>TRÁCH NHIỆM</th>
+                    <th>TRẠNG THÁI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in upcomingThirtyDays" :key="item.id">
+                    <td><b>{{ item.dueDate }}</b></td>
+                    <td>
+                      <span>{{ item.title }}</span>
+                      <small v-if="item.amount" class="text-primary">{{ item.amount }}</small>
+                    </td>
+                    <td>{{ item.contractTitle }}</td>
+                    <td>{{ item.responsiblePartyName }}</td>
+                    <td>
+                      <span
+                        class="badge"
+                        :style="{
+                          color: evaluateObligationUrgency(item, today).color,
+                          background: evaluateObligationUrgency(item, today).bg
+                        }"
+                      >
+                        {{ evaluateObligationUrgency(item, today).label }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
 
-        <div class="form-actions">
-          <button class="button secondary" @click="exportModalOpen = false">Đóng</button>
-          <button class="button primary" @click="downloadScheduleCsv">
-            <Download :size="16" /> Tải lịch (.CSV)
-          </button>
+          <div class="form-actions">
+            <button class="button secondary" @click="exportModalOpen = false">Đóng</button>
+            <button class="button primary" @click="downloadScheduleCsv">
+              <Download :size="16" /> Tải lịch (.CSV)
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 

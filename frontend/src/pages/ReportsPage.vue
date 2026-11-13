@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Search,
-  Filter,
   Plus,
   Sparkles,
   Printer,
@@ -832,85 +831,87 @@ function printReport() {
     </div>
 
     <!-- Modal tạo cảnh báo mới -->
-    <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
-      <div class="modal">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">WF12 ALERT ENGINE</span>
-            <h2>Tạo cảnh báo rủi ro mới</h2>
+    <Teleport to="body">
+      <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
+        <div class="modal">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">WF12 ALERT ENGINE</span>
+              <h2>Tạo cảnh báo rủi ro mới</h2>
+            </div>
+            <button class="icon-button" @click="addModalOpen = false">✕</button>
           </div>
-          <button class="icon-button" @click="addModalOpen = false">✕</button>
+
+          <form @submit.prevent="submitNewAlert">
+            <label>
+              <span>Hợp đồng liên quan:</span>
+              <select v-model="newAlert.contractId" required>
+                <option v-for="c in contracts" :key="c.id" :value="c.id">
+                  {{ c.title }} ({{ c.partner }})
+                </option>
+              </select>
+            </label>
+
+            <label>
+              <span>Tiêu đề cảnh báo:</span>
+              <input v-model="newAlert.title" required placeholder="Ví dụ: Thiếu điều khoản bồi thường thiệt hại thực tế..." />
+            </label>
+
+            <div class="form-grid">
+              <label>
+                <span>Mức độ nghiêm trọng:</span>
+                <select v-model="newAlert.severity">
+                  <option v-for="s in alertSeverities" :key="s.id" :value="s.id">
+                    {{ s.name }} — {{ s.desc }}
+                  </option>
+                </select>
+              </label>
+
+              <label>
+                <span>Nguồn phát hiện:</span>
+                <select v-model="newAlert.source">
+                  <option v-for="src in alertSources" :key="src.id" :value="src.id">
+                    {{ src.name }}
+                  </option>
+                </select>
+              </label>
+            </div>
+
+            <label>
+              <span>Căn cứ pháp lý / Điều khoản:</span>
+              <input v-model="newAlert.legalBasis" placeholder="Ví dụ: Điều 302 Luật Thương mại 2005..." />
+            </label>
+
+            <label>
+              <span>Mô tả chi tiết rủi ro:</span>
+              <textarea v-model="newAlert.description" rows="2" placeholder="Giải thích hậu quả pháp lý hoặc nguy cơ tranh chấp..."></textarea>
+            </label>
+
+            <div class="form-grid">
+              <label>
+                <span>Thiệt hại / Rủi ro tài chính:</span>
+                <input v-model="newAlert.financialRisk" placeholder="Ví dụ: 50.000.000 VNĐ hoặc Vô hiệu điều khoản" />
+              </label>
+
+              <label>
+                <span>Người phụ trách xử lý:</span>
+                <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Hoàng (Pháp chế)..." />
+              </label>
+            </div>
+
+            <label>
+              <span>Đề xuất giải pháp khắc phục:</span>
+              <textarea v-model="newAlert.recommendation" rows="2" placeholder="Biện pháp xử lý: Ký phụ lục, gửi công văn, thanh toán ngay..."></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary">Lưu cảnh báo</button>
+            </div>
+          </form>
         </div>
-
-        <form @submit.prevent="submitNewAlert">
-          <label>
-            <span>Hợp đồng liên quan:</span>
-            <select v-model="newAlert.contractId" required>
-              <option v-for="c in contracts" :key="c.id" :value="c.id">
-                {{ c.title }} ({{ c.partner }})
-              </option>
-            </select>
-          </label>
-
-          <label>
-            <span>Tiêu đề cảnh báo:</span>
-            <input v-model="newAlert.title" required placeholder="Ví dụ: Thiếu điều khoản bồi thường thiệt hại thực tế..." />
-          </label>
-
-          <div class="form-grid">
-            <label>
-              <span>Mức độ nghiêm trọng:</span>
-              <select v-model="newAlert.severity">
-                <option v-for="s in alertSeverities" :key="s.id" :value="s.id">
-                  {{ s.name }} — {{ s.desc }}
-                </option>
-              </select>
-            </label>
-
-            <label>
-              <span>Nguồn phát hiện:</span>
-              <select v-model="newAlert.source">
-                <option v-for="src in alertSources" :key="src.id" :value="src.id">
-                  {{ src.name }}
-                </option>
-              </select>
-            </label>
-          </div>
-
-          <label>
-            <span>Căn cứ pháp lý / Điều khoản:</span>
-            <input v-model="newAlert.legalBasis" placeholder="Ví dụ: Điều 302 Luật Thương mại 2005..." />
-          </label>
-
-          <label>
-            <span>Mô tả chi tiết rủi ro:</span>
-            <textarea v-model="newAlert.description" rows="2" placeholder="Giải thích hậu quả pháp lý hoặc nguy cơ tranh chấp..."></textarea>
-          </label>
-
-          <div class="form-grid">
-            <label>
-              <span>Thiệt hại / Rủi ro tài chính:</span>
-              <input v-model="newAlert.financialRisk" placeholder="Ví dụ: 50.000.000 VNĐ hoặc Vô hiệu điều khoản" />
-            </label>
-
-            <label>
-              <span>Người phụ trách xử lý:</span>
-              <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Hoàng (Pháp chế)..." />
-            </label>
-          </div>
-
-          <label>
-            <span>Đề xuất giải pháp khắc phục:</span>
-            <textarea v-model="newAlert.recommendation" rows="2" placeholder="Biện pháp xử lý: Ký phụ lục, gửi công văn, thanh toán ngay..."></textarea>
-          </label>
-
-          <div class="form-actions">
-            <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
-            <button type="submit" class="button primary">Lưu cảnh báo</button>
-          </div>
-        </form>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 

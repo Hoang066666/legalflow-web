@@ -940,11 +940,12 @@ async function runFullImpactScan() {
     </section>
 
     <!-- Modal Chi tiết văn bản, Tóm tắt (WF08) & Tác động (WF09) -->
-    <div
-      v-if="selectedLaw"
-      class="modal-backdrop"
-      @click.self="selectedLaw = null"
-    >
+    <Teleport to="body">
+      <div
+        v-if="selectedLaw"
+        class="modal-backdrop"
+        @click.self="selectedLaw = null"
+      >
       <div class="modal legal-modal">
         <div class="section-head">
           <div>
@@ -1199,13 +1200,15 @@ async function runFullImpactScan() {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Modal Thu thập văn bản mới (WF07) — Tìm kiếm từ API dulieuphapluat.vn HOẶC Tạo văn bản mới -->
-    <div
-      v-if="showAddModal"
-      class="modal-backdrop"
-      @click.self="showAddModal = false; resetManualForm()"
-    >
+    <Teleport to="body">
+      <div
+        v-if="showAddModal"
+        class="modal-backdrop"
+        @click.self="showAddModal = false; resetManualForm()"
+      >
       <div class="modal law-editor-modal">
         <div class="section-head">
           <div>
@@ -1565,6 +1568,7 @@ async function runFullImpactScan() {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Toast thông báo cục bộ -->
     <transition name="fade">
