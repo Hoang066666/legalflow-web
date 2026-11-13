@@ -19,6 +19,7 @@ function proxyError(code, message) {
 export default defineConfig({
   plugins: [vue()],
   server: {
+    allowedHosts: true,
     proxy: {
       '/api-n8n': {
         target: n8nTarget,

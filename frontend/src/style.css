@@ -2300,3 +2300,99 @@ html:not(.light) .wf-tag-pill {
   color: #38bdf8 !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
+
+/* Badge & Tag Text Contrast Guarantees */
+html:not(.light) .urgency-badge b,
+html:not(.light) .severity-badge b,
+html:not(.light) .badge b,
+html:not(.light) .status-badge b,
+html:not(.light) .pill-btn b {
+  color: inherit !important;
+  font-weight: 700 !important;
+}
+
+html:not(.light) .urgency-badge,
+html:not(.light) .severity-badge {
+  border: 1px solid currentColor !important;
+}
+
+html:not(.light) .obl-card,
+html:not(.light) .alert-card {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3) !important;
+}
+
+html:not(.light) .obl-card:hover,
+html:not(.light) .alert-card:hover {
+  border-color: rgba(59, 130, 246, 0.45) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+html:not(.light) .obl-type-tag {
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.15) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+}
+
+html:not(.light) .party-internal {
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+}
+
+html:not(.light) .party-partner {
+  background: rgba(168, 85, 247, 0.18) !important;
+  color: #c084fc !important;
+  border: 1px solid rgba(168, 85, 247, 0.35) !important;
+}
+
+html:not(.light) .recommendation-box {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-left: 3px solid #fbbf24 !important;
+  color: #fde68a !important;
+}
+
+html:not(.light) .recommendation-box b,
+html:not(.light) .recommendation-box strong {
+  color: #fbbf24 !important;
+}
+
+html:not(.light) .obl-notes-box {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.18) !important;
+  color: #e2e8f0 !important;
+}
+
+html:not(.light) .action-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #f1f5f9 !important;
+}
+
+html:not(.light) .action-btn:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+html:not(.light) .btn-status-toggle {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+
+html:not(.light) .btn-status-toggle:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+html:not(.light) .btn-status-toggle.active {
+  background: var(--color-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--color-primary) !important;
+}
+
+html:not(.light) .btn-status-toggle.btn-resolve.active {
+  background: #10b981 !important;
+  border-color: #34d399 !important;
+}
