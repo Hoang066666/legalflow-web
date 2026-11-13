@@ -764,6 +764,17 @@ app.delete('/api/alerts/:id', asyncRoute(async (req, res) => {
   res.json({ ok: true });
 }));
 
+app.get('/api/audit-logs', asyncRoute(async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, workflow_code AS "workflowCode", event_type AS "eventType", status,
+            message, TO_CHAR(created_at, 'HH24:MI') AS "time"
+     FROM system_audit_logs
+     ORDER BY id DESC
+     LIMIT 8`
+  );
+  res.json(rows);
+}));
+
 
 app.get('/api/laws', asyncRoute(async (_req, res) => {
   const { rows } = await pool.query('SELECT * FROM laws ORDER BY created_at DESC, code');

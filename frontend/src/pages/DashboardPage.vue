@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   ArrowUpRight, Files, GitBranch, Users, Clock3, ArrowRight,
   Sparkles, ShieldCheck, CheckCircle2, Play, Activity, Database,
@@ -154,13 +154,42 @@ const teamMatrix = [
   }
 ];
 
-// Operational Audit Feed
-const auditEvents = [
-  { time: '20:15', title: 'WF10 hoàn tất kiểm tra checklist hợp đồng dịch vụ công nghệ', status: '10/10 Tiêu chí Pass', tone: '#10b981' },
-  { time: '19:40', title: 'WF04 sinh dự thảo hợp đồng giải pháp số (Đan Trường)', status: 'Hoàn thành bản nháp', tone: '#8b5cf6' },
-  { time: '18:55', title: 'WF09 quét tác động Nghị định 13/2023/NĐ-CP bảo vệ dữ liệu', status: '3 Hợp đồng ảnh hưởng', tone: '#3b82f6' },
-  { time: '17:20', title: 'WF11 đồng bộ lịch bàn giao & thanh toán đợt 2 cho Bên B', status: 'Hạn: 7 ngày tới', tone: '#f59e0b' }
+// Operational Audit Feed từ cơ sở dữ liệu chung của nhóm
+const defaultAuditEvents = [
+  { time: 'Vừa xong', title: 'WF09 quét tác động quy định mới lên danh mục hợp đồng', status: 'Đã cập nhật', tone: '#3b82f6' },
+  { time: 'Hôm nay', title: 'WF10 hoàn tất kiểm tra checklist hợp đồng dịch vụ', status: 'Tuân thủ đạt chuẩn', tone: '#10b981' },
+  { time: 'Hôm nay', title: 'WF11 đồng bộ lịch bàn giao & thanh toán từ PostgreSQL', status: 'Đã đồng bộ', tone: '#f59e0b' },
+  { time: 'Hôm nay', title: 'WF12 tổng hợp cảnh báo rủi ro & báo cáo điều hành', status: 'Hoàn thành', tone: '#8b5cf6' }
 ];
+
+const auditEvents = ref(defaultAuditEvents);
+
+async function fetchAuditLogs() {
+  try {
+    const res = await fetch('/api/audit-logs');
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        auditEvents.value = rows.map(r => ({
+          time: r.time || 'Vừa xong',
+          title: `[${r.workflowCode || 'Hệ thống'}] ${r.message || r.eventType}`,
+          status: r.status === 'SUCCESS' ? 'Hoàn thành' : (r.status === 'WARNING' ? 'Cảnh báo' : r.status),
+          tone: r.status === 'SUCCESS' ? '#10b981' : (r.status === 'WARNING' ? '#f59e0b' : '#3b82f6')
+        }));
+      }
+    }
+  } catch {}
+}
+
+let auditTimer = null;
+onMounted(() => {
+  fetchAuditLogs();
+  auditTimer = setInterval(fetchAuditLogs, 5000);
+});
+
+onUnmounted(() => {
+  if (auditTimer) clearInterval(auditTimer);
+});
 </script>
 
 <template>

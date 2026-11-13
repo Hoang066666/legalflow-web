@@ -73,16 +73,25 @@ const health = ref({
 function initialContracts() {
   try {
     const saved = localStorage.getItem(storageKey);
-    if (!saved) return structuredClone(demoContracts);
-    const rows = JSON.parse(saved);
-    if (!Array.isArray(rows) || rows.some(c => !c || !['id', 'title', 'partner', 'type', 'stage', 'start', 'end', 'content'].every(k => typeof c[k] === 'string'))) {
-      throw new Error();
+    if (saved) {
+      const rows = JSON.parse(saved);
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map(c => ({
+          id: c.id,
+          title: c.title || 'Hợp đồng không tên',
+          partner: c.partner || 'Đối tác chưa xác định',
+          type: c.type || 'Dịch vụ',
+          stage: c.stage || 'draft',
+          start: c.start || '',
+          end: c.end || '',
+          content: c.content || ''
+        }));
+      }
     }
-    return rows;
   } catch {
-    warning.value = 'Không đọc được dữ liệu đã lưu. Đang hiển thị bộ demo ban đầu; dữ liệu cũ chưa bị ghi đè.';
-    return structuredClone(demoContracts);
+    // Không chặn UI
   }
+  return [];
 }
 
 const contracts = ref(initialContracts());

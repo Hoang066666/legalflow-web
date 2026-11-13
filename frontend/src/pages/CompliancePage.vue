@@ -94,16 +94,13 @@ async function loadEvaluation(contractId) {
     generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát (Auto-Scan)" để bắt đầu.';
   }
 
-  // 2. Đồng bộ ngầm từ PostgreSQL backend
+  // 2. Đồng bộ ngầm từ PostgreSQL backend (ưu tiên tuyệt đối nguồn từ cơ sở dữ liệu chung)
   try {
     const resp = await fetch(`/api/compliance/${encodeURIComponent(contractId)}`);
     if (resp.ok) {
       const data = await resp.json();
       if (data && data.evaluations && Object.keys(data.evaluations).length > 0) {
-        evaluations.value = {
-          ...evaluations.value,
-          ...data.evaluations
-        };
+        evaluations.value = data.evaluations;
         saveCurrentEvaluation(false); // Lưu lại cache local
       }
     }
