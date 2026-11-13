@@ -25,9 +25,10 @@ async function runWF04() {
   errorMsg.value = '';
   wf04Result.value = null;
   try {
-    const res = await callN8nWebhook('wf04-contract-draft-v2', wf04Form.value, 90000);
+    const payload04 = { ...wf04Form.value, fields: { ...wf04Form.value } };
+    const res = await callN8nWebhook('wf04-contract-draft-v2', payload04, 90000);
     if (res && res.success === false) {
-      errorMsg.value = res.error || 'Lỗi khi soạn bản nháp hợp đồng.';
+      errorMsg.value = typeof res.error === 'object' ? res.error.message : (res.error || 'Lỗi khi soạn bản nháp hợp đồng.');
     } else {
       wf04Result.value = res.data || res;
     }
