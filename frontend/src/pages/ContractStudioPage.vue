@@ -14,8 +14,8 @@ const wf04Form = ref({
   scope: 'Thiết kế, lập trình và bàn giao hệ thống tự động hóa rà soát, tóm tắt hợp đồng tích hợp AI.',
   contractValue: '150.000.000 VNĐ',
   paymentTerms: 'Thanh toán 2 đợt (50% tạm ứng, 50% sau nghiệm thu)',
-  startDate: '15/11/2026',
-  endDate: '30/01/2027',
+  startDate: '2026-11-15',
+  endDate: '2027-01-30',
   customNotes: 'Bổ sung điều khoản bảo mật dữ liệu và phạt vi phạm 8%.'
 });
 const wf04Result = ref(null);
@@ -25,9 +25,24 @@ async function runWF04() {
   errorMsg.value = '';
   wf04Result.value = null;
   try {
-    const res = await callN8nWebhook('wf04-contract-draft-v2', wf04Form.value, 90000);
+    const numericVal = Number(String(wf04Form.value.contractValue || '0').replace(/[^0-9]/g, '')) || 150000000;
+    const payload04 = {
+      contractType: wf04Form.value.contractType,
+      templateId: 'TPL-SERVICE-01',
+      partyA: { name: wf04Form.value.partyA, representative: 'Đại diện Bên A', address: 'Đà Nẵng' },
+      partyB: { name: wf04Form.value.partyB, representative: 'Đại diện Bên B', address: 'Đà Nẵng' },
+      startDate: wf04Form.value.startDate,
+      endDate: wf04Form.value.endDate,
+      scope: wf04Form.value.scope,
+      contractValue: numericVal,
+      currency: 'VND',
+      paymentTerms: wf04Form.value.paymentTerms,
+      customNotes: wf04Form.value.customNotes,
+      createdBy: 'dantruong'
+    };
+    const res = await callN8nWebhook('wf04-contract-draft-v2', payload04, 90000);
     if (res && res.success === false) {
-      errorMsg.value = res.error || 'Lỗi khi soạn bản nháp hợp đồng.';
+      errorMsg.value = typeof res.error === 'object' ? res.error.message : (res.error || 'Lỗi khi soạn bản nháp hợp đồng.');
     } else {
       wf04Result.value = res.data || res;
     }
@@ -109,13 +124,44 @@ async function runWF06() {
   }
 }
 
+function formatDraftText(res) {
+  if (!res) return "";
+  const direct = res.previewContent || res.preview_content || res.content || res.documentText;
+  if (direct && typeof direct === "string") return direct;
+  const pA = typeof res.partyA === "object" ? res.partyA.name : (res.partyA || wf04Form.value.partyA);
+  const pB = typeof res.partyB === "object" ? res.partyB.name : (res.partyB || wf04Form.value.partyB);
+  const val = res.contractValue ? Number(res.contractValue).toLocaleString("vi-VN") + " " + (res.currency || "VNĐ") : wf04Form.value.contractValue;
+  return `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Độc lập - Tự do - Hạnh phúc
+
+HỢP ĐỒNG CUNG CẤP DỊCH VỤ
+Mã bản nháp: ${res.draftId || res.id || "DRAFT"}
+
+Bên A (Bên sử dụng dịch vụ): ${pA}
+Bên B (Bên cung cấp dịch vụ): ${pB}
+
+Điều 1: Nội dung công việc
+${res.scope || wf04Form.value.scope}
+
+Điều 2: Giá trị hợp đồng và phương thức thanh toán
+Tổng giá trị hợp đồng: ${val}.
+Phương thức thanh toán: ${res.paymentTerms || wf04Form.value.paymentTerms}.
+
+Điều 3: Thời hạn thực hiện
+Từ ngày ${res.startDate || wf04Form.value.startDate} đến ngày ${res.endDate || wf04Form.value.endDate}.
+
+Điều 4: Bảo mật và phạt vi phạm
+Các bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm.`;
+}
+
 function useDraftForSummary() {
-  const text = wf04Result.value?.previewContent || wf04Result.value?.preview_content || wf04Result.value?.content;
+  const text = formatDraftText(wf04Result.value);
   if (text) {
     wf05Form.value.content = text;
-    activeTab.value = 'wf05';
-    errorMsg.value = '';
+    wf05Form.value.contractType = wf04Form.value.contractType;
   }
+  activeTab.value = "wf05";
+  errorMsg.value = "";
 }
 </script>
 
@@ -202,13 +248,13 @@ function useDraftForSummary() {
             <button class="button secondary" @click="useDraftForSummary">Chuyển sang WF05 Tóm tắt →</button>
             <button
               class="button secondary"
-              @click="downloadTextFile('ban_nhap_hop_dong.txt', wf04Result.previewContent || wf04Result.preview_content || JSON.stringify(wf04Result, null, 2))"
+              @click="downloadTextFile('ban_nhap_hop_dong.txt', formatDraftText(wf04Result))"
             >
               Tải file .TXT
             </button>
           </div>
         </div>
-        <pre style="white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 0;">{{ wf04Result.previewContent || wf04Result.preview_content || JSON.stringify(wf04Result, null, 2) }}</pre>
+        <pre style="white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 0;">{{ formatDraftText(wf04Result) }}</pre>
       </div>
     </section>
 
