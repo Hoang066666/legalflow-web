@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { parseDocument } from '../utils/documentParser.js';
 
+const emit = defineEmits(['contract-saved']);
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['TXT', 'DOCX', 'PDF'];
 const CONTRACT_TYPES = ['Dịch vụ', 'Thương mại', 'Dân sự', 'Lao động'];
@@ -164,6 +166,32 @@ async function saveContract() {
 
     savedContractId.value = data.id;
     contractId.value = data.id;
+
+    try {
+      const storageKey = 'legalflow-team-demo-v1';
+      const raw = localStorage.getItem(storageKey);
+      const list = raw ? JSON.parse(raw) : [];
+      const item = {
+        id: data.id,
+        title: contractTitle.value.trim(),
+        partner: contractPartner.value.trim(),
+        type: contractType.value,
+        stage: 'draft',
+        start: '',
+        end: '',
+        content: documentText.value,
+      };
+      const updated = [item, ...(Array.isArray(list) ? list.filter(c => c.id !== data.id) : [])];
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {}
+
+    emit('contract-saved', {
+      id: data.id,
+      title: contractTitle.value.trim(),
+      partner: contractPartner.value.trim(),
+      type: contractType.value,
+      content: documentText.value,
+    });
   } catch (error) {
     contractError.value = error.message;
   } finally {
