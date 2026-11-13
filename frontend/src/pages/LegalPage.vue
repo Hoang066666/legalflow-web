@@ -1440,28 +1440,28 @@ async function runFullImpactScan() {
   flex: 0 0 38px;
   place-items: center;
   border-radius: 9px;
-  background: #dff3ed;
-  color: #16836e;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
 }
 .edit-form-intro b {
   font-size: 13px;
 }
 .edit-form-intro p {
   margin: 4px 0 0;
-  color: #69798f;
+  color: var(--color-text-muted);
   font-size: 11px;
   line-height: 1.6;
 }
 .edit-form-section {
   margin: 12px 0;
   padding: 16px;
-  border: 1px solid #e6ebf2;
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: #fbfcfe;
+  background: var(--color-surface);
 }
 .edit-form-section h3 {
   margin: 0 0 14px;
-  color: #263a55;
+  color: var(--color-text-main);
   font-size: 12px;
 }
 .edit-form-section label {
@@ -1469,7 +1469,7 @@ async function runFullImpactScan() {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
-  color: #40516a;
+  color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1499,7 +1499,7 @@ async function runFullImpactScan() {
 .edit-form-section select:focus,
 .edit-form-section textarea:focus {
   outline: 2px solid #b7ddd3;
-  border-color: #16836e;
+  border-color: #34d399;
 }
 .edit-form-section .form-grid {
   display: grid;
@@ -1514,8 +1514,8 @@ async function runFullImpactScan() {
   bottom: -24px;
   margin: 16px -24px -24px;
   padding: 14px 24px;
-  border-top: 1px solid #e8edf3;
-  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
 }
 @media (max-width: 600px) {
   .law-editor-modal {
@@ -1631,14 +1631,14 @@ async function runFullImpactScan() {
   gap: 8px;
   margin-bottom: 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #edf1f6;
+  border-bottom: 1px solid var(--color-border);
 }
 .modal-tabs {
   margin: 0 0 16px 0;
 }
 .legal-section {
-  background: #fbfcfe;
-  border: 1px solid #e7ecf4;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 9px;
   padding: 16px;
   margin-bottom: 16px;
@@ -1648,13 +1648,13 @@ async function runFullImpactScan() {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #16836e;
+  color: #34d399;
   margin-bottom: 8px;
 }
 .summary-text {
   font-size: 11px;
   line-height: 1.8;
-  color: #3b4e68;
+  color: var(--color-text-muted);
 }
 .wf07-research-panel {
   margin-bottom: 16px;
@@ -1667,7 +1667,7 @@ async function runFullImpactScan() {
 .research-excerpts {
   font-size: 10px;
   line-height: 1.65;
-  color: #62736f;
+  color: var(--color-text-muted);
 }
 .research-disclaimer {
   margin: 8px 0;
@@ -1682,19 +1682,19 @@ async function runFullImpactScan() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #16725e;
+  color: #34d399;
   overflow-wrap: anywhere;
 }
 .research-excerpts summary {
   cursor: pointer;
-  color: #16725e;
+  color: #34d399;
 }
 .research-excerpts pre {
   max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: #33455e;
+  color: var(--color-text-main);
 }
 .summary-actions {
   margin: 10px 0 14px;
@@ -1714,8 +1714,8 @@ async function runFullImpactScan() {
   font-size: 11px;
 }
 .change-clause {
-  background: #eaf0fc;
-  color: #2756a3;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
   padding: 2px 7px;
   border-radius: 4px;
   font-weight: 600;
@@ -1726,7 +1726,7 @@ async function runFullImpactScan() {
 .change-body b {
   display: block;
   font-size: 11px;
-  color: #263850;
+  color: var(--color-text-main);
 }
 .change-body p {
   margin: 4px 0 0;

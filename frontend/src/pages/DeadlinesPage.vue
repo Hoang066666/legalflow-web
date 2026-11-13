@@ -786,8 +786,8 @@ const upcomingThirtyDays = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fdf5ea;
-  color: #925c15;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -796,7 +796,7 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .wf-code {
-  background: #b37728;
+  background: rgba(245, 158, 11, 0.25);
   color: white;
   padding: 2px 6px;
   border-radius: 4px;
@@ -812,9 +812,9 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #eef5ff;
-  border: 1px solid #c8ddfd;
-  color: #1e52a8;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -909,7 +909,7 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--color-border);
   padding-top: 12px;
 }
 
@@ -917,12 +917,12 @@ const upcomingThirtyDays = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #f7f9fc;
-  border: 1px solid #e2e8f2;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 6px 12px;
   font-size: 11px;
-  color: #627289;
+  color: var(--color-text-muted);
   transition: all 0.2s ease;
 }
 
@@ -961,7 +961,7 @@ const upcomingThirtyDays = computed(() => {
 
 .obl-card.is-completed {
   border-left-color: #16a34a;
-  background: #fafcfe;
+  background: var(--color-surface);
   opacity: 0.88;
 }
 
@@ -1012,8 +1012,8 @@ const upcomingThirtyDays = computed(() => {
 .obl-id {
   font-size: 10px;
   font-weight: 700;
-  background: #edf2f9;
-  color: #354e70;
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1033,18 +1033,18 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .party-internal {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
 }
 
 .party-partner {
-  background: #f3e8ff;
-  color: #6b21a8;
+  background: rgba(168, 85, 247, 0.15);
+  color: #c084fc;
 }
 
 .obl-title {
   font-size: 15px;
-  color: #1e293b;
+  color: var(--color-text-main);
   margin: 0;
   line-height: 1.4;
 }
@@ -1067,7 +1067,7 @@ const upcomingThirtyDays = computed(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px 16px;
-  background: #f8fafc;
+  background: var(--color-surface);
   padding: 12px 14px;
   border-radius: 8px;
   font-size: 11px;
@@ -1089,11 +1089,11 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .detail-val {
-  color: #334155;
+  color: var(--color-text-main);
 }
 
 .deadline-date {
-  color: #1e293b;
+  color: var(--color-text-main);
 }
 
 .days-hint {
@@ -1114,11 +1114,11 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .obl-notes-box {
-  background: #fefcf8;
-  border: 1px dashed #e5dbca;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--color-border);
   padding: 8px 12px;
   border-radius: 6px;
-  color: #6e5539;
+  color: var(--color-text-muted);
   font-size: 11px;
   margin-bottom: 10px;
 }
@@ -1127,7 +1127,7 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--color-border);
   padding-top: 10px;
   font-size: 11px;
 }
@@ -1156,23 +1156,23 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .action-btn {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--color-border);
   border-radius: 5px;
   padding: 4px 8px;
   font-size: 10px;
-  color: #475569;
+  color: var(--color-text-muted);
   transition: all 0.15s ease;
 }
 
 .action-btn:hover {
-  background: #e2e8f0;
-  color: #1e293b;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-main);
 }
 
 .action-btn.text-danger:hover {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
   border-color: #fca5a5;
 }
 

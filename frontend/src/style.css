@@ -2180,3 +2180,123 @@ html:not(.light) .dossier-finding-item {
   border: 1px solid var(--color-border) !important;
   color: var(--color-text-main) !important;
 }
+
+/* ==============================================================================
+   ABSOLUTE CONTRAST & DARK MODE SAFETY OVERRIDES
+   Guarantees zero white boxes and 100% visible, crisp text across all pages
+   ============================================================================== */
+
+html:not(.light) section,
+html:not(.light) article,
+html:not(.light) .panel,
+html:not(.light) .card,
+html:not(.light) .modal,
+html:not(.light) .table-wrap,
+html:not(.light) .legal-section,
+html:not(.light) .edit-form-section,
+html:not(.light) .report-meta-box,
+html:not(.light) .report-details-grid,
+html:not(.light) .report-notes-box,
+html:not(.light) .finding-item,
+html:not(.light) .alert-info-grid,
+html:not(.light) .obl-details-grid,
+html:not(.light) .obl-notes-box,
+html:not(.light) .dossier-document,
+html:not(.light) .law-item-card,
+html:not(.light) .criteria-card,
+html:not(.light) .form-actions,
+html:not(.light) .law-editor-modal .form-actions,
+html:not(.light) .toolbar,
+html:not(.light) .build-note,
+html:not(.light) .scope,
+html:not(.light) .main-note {
+  background: var(--color-surface) !important;
+  color: var(--color-text-main) !important;
+  border-color: var(--color-border) !important;
+}
+
+html:not(.light) .modal {
+  background: #0b1120 !important;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85) !important;
+}
+
+html:not(.light) .modal .form-actions,
+html:not(.light) .law-editor-modal .form-actions {
+  background: #0b1120 !important;
+  border-top-color: var(--color-border) !important;
+}
+
+html:not(.light) input,
+html:not(.light) select,
+html:not(.light) textarea {
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #f8fafc !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+html:not(.light) input:focus,
+html:not(.light) select:focus,
+html:not(.light) textarea:focus {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 3px var(--color-primary-glow) !important;
+  outline: none !important;
+}
+
+html:not(.light) label,
+html:not(.light) label b,
+html:not(.light) label strong,
+html:not(.light) label span,
+html:not(.light) h1,
+html:not(.light) h2,
+html:not(.light) h3,
+html:not(.light) h4,
+html:not(.light) th,
+html:not(.light) td,
+html:not(.light) dt,
+html:not(.light) dd,
+html:not(.light) .criteria-title,
+html:not(.light) .obl-title,
+html:not(.light) .alert-title,
+html:not(.light) .kpi-value,
+html:not(.light) .detail-val,
+html:not(.light) .deadline-date,
+html:not(.light) .summary-text,
+html:not(.light) .section-title,
+html:not(.light) .change-body b,
+html:not(.light) .table-title b {
+  color: #f8fafc !important;
+}
+
+html:not(.light) .eyebrow {
+  color: #38bdf8 !important;
+}
+
+html:not(.light) p,
+html:not(.light) small,
+html:not(.light) .muted,
+html:not(.light) .footnote,
+html:not(.light) .detail-label,
+html:not(.light) .info-lbl,
+html:not(.light) .criteria-desc,
+html:not(.light) .alert-desc,
+html:not(.light) .days-hint,
+html:not(.light) .muted-text,
+html:not(.light) .kpi-desc,
+html:not(.light) .kpi-header,
+html:not(.light) .table-title small,
+html:not(.light) th {
+  color: #94a3b8 !important;
+}
+
+html:not(.light) .criteria-id,
+html:not(.light) .obl-id,
+html:not(.light) .alert-id,
+html:not(.light) .source-badge,
+html:not(.light) .contract-summary-pill,
+html:not(.light) .law-ref,
+html:not(.light) .change-clause,
+html:not(.light) .wf-tag-pill {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}

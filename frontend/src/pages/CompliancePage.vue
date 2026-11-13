@@ -683,8 +683,8 @@ const filteredCriteria = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fdf5ea;
-  color: #925c15;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -693,7 +693,7 @@ const filteredCriteria = computed(() => {
 }
 
 .wf-code {
-  background: #b37728;
+  background: rgba(245, 158, 11, 0.25);
   color: white;
   padding: 2px 6px;
   border-radius: 4px;
@@ -709,9 +709,9 @@ const filteredCriteria = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #eef5ff;
-  border: 1px solid #c8ddfd;
-  color: #1e52a8;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -749,7 +749,7 @@ const filteredCriteria = computed(() => {
 .kpi-value {
   font-size: 26px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--color-text-main);
   line-height: 1.2;
 }
 
@@ -808,17 +808,17 @@ const filteredCriteria = computed(() => {
 .contract-select {
   font-size: 12px;
   font-weight: 600;
-  color: #1f385c;
+  color: var(--color-text-main);
   padding: 8px 12px;
   min-width: 280px;
 }
 
 .contract-summary-pill {
   font-size: 11px;
-  background: #f1f4f9;
+  background: rgba(255, 255, 255, 0.05);
   padding: 4px 10px;
   border-radius: 6px;
-  color: #55667e;
+  color: var(--color-text-muted);
 }
 
 .filter-actions-row {
@@ -846,17 +846,17 @@ const filteredCriteria = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--color-border);
   padding-top: 12px;
 }
 
 .category-tabs button {
-  background: #f7f9fc;
-  border: 1px solid #e2e8f2;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 6px 12px;
   font-size: 11px;
-  color: #627289;
+  color: var(--color-text-muted);
   transition: all 0.2s ease;
 }
 
@@ -875,7 +875,7 @@ const filteredCriteria = computed(() => {
 
 .criteria-card {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  border-left: 4px solid #cbd5e1;
+  border-left: 4px solid var(--color-border);
 }
 
 .criteria-card.status-pass {
@@ -908,8 +908,8 @@ const filteredCriteria = computed(() => {
 .criteria-id {
   font-size: 11px;
   font-weight: 700;
-  background: #edf2f9;
-  color: #354e70;
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
   padding: 3px 8px;
   border-radius: 5px;
 }
@@ -922,13 +922,13 @@ const filteredCriteria = computed(() => {
 }
 
 .tag-mandatory {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
 }
 
 .tag-important {
-  background: #fef3c7;
-  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde047;
 }
 
 .criteria-cat {
@@ -939,7 +939,7 @@ const filteredCriteria = computed(() => {
 .status-btn-group {
   display: inline-flex;
   gap: 5px;
-  background: #f3f6fa;
+  background: rgba(255, 255, 255, 0.04);
   padding: 4px;
   border-radius: 8px;
 }
@@ -985,20 +985,20 @@ const filteredCriteria = computed(() => {
 .criteria-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--color-text-main);
   margin: 0 0 4px;
 }
 
 .criteria-desc {
   font-size: 12px;
-  color: #55657d;
+  color: var(--color-text-muted);
   margin: 0 0 8px;
 }
 
 .law-ref {
   font-size: 11px;
-  color: #4b6487;
-  background: #f7f9fc;
+  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.04);
   padding: 6px 10px;
   border-radius: 6px;
   display: inline-block;
@@ -1023,7 +1023,7 @@ const filteredCriteria = computed(() => {
 .evidence-box textarea {
   font-size: 11px;
   line-height: 1.6;
-  background: #fcfdfe;
+  background: var(--color-input-bg);
 }
 
 .text-success { color: #16a34a; }
@@ -1044,8 +1044,8 @@ const filteredCriteria = computed(() => {
 }
 
 .report-meta-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 14px 18px;
   display: grid;
@@ -1061,7 +1061,7 @@ const filteredCriteria = computed(() => {
 
 .report-section h3 {
   font-size: 13px;
-  color: #1e3a5f;
+  color: var(--color-text-main);
   margin-bottom: 8px;
 }
 
