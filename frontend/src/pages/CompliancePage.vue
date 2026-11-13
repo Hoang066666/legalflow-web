@@ -674,7 +674,8 @@ const filteredCriteria = computed(() => {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #f7f9fe 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -726,8 +727,8 @@ const filteredCriteria = computed(() => {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -1089,15 +1090,15 @@ const filteredCriteria = computed(() => {
 }
 
 .issue-fail {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  color: #9f1239;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
 }
 
 .issue-warn {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
 }
 
 .issue-title {

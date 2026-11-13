@@ -345,10 +345,10 @@ async function openContract() {
   box-sizing: border-box;
   width: 100%;
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: #fff;
-  color: #0f172a;
+  background: var(--color-input-bg);
+  color: var(--color-text-main);
   font: inherit;
 }
 
@@ -358,33 +358,40 @@ async function openContract() {
 .upload-step pre {
   max-height: 320px;
   overflow: auto;
-  padding: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  padding: 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
+  color: #f1f5f9;
 }
 .upload-step code { overflow-wrap: anywhere; }
 .upload-step button:disabled { opacity: 0.6; cursor: not-allowed; }
-.upload-help { color: #64748b; font-size: 14px; }
+.upload-help { color: var(--color-text-muted); font-size: 13.5px; }
 .upload-error {
   padding: 12px 16px;
-  color: #991b1b;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 10px;
 }
-.upload-success { color: #166534; }
-.file-details { margin-top: 20px; padding: 20px; background: #f1f5f9; border-radius: 12px; }
+.upload-success { color: #34d399; }
+.file-details {
+  margin-top: 20px;
+  padding: 20px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
 .file-details dl {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
   gap: 12px;
 }
-.file-details dt { color: #64748b; }
-.file-details dd { margin: 0; overflow-wrap: anywhere; }
+.file-details dt { color: var(--color-text-muted); }
+.file-details dd { margin: 0; overflow-wrap: anywhere; color: var(--color-text-main); }
 .file-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .form-button { margin-top: 12px; }
-.text-result { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.text-result { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
 
 @media (max-width: 600px) {
   .file-details dl { grid-template-columns: 1fr; gap: 6px; }

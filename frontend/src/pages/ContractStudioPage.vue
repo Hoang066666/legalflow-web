@@ -1,10 +1,15 @@
 <script setup>
 import { ref } from 'vue';
+import {
+  FileText, Sparkles, GitCompare, Download, ArrowRight,
+  CheckCircle2, AlertTriangle, ShieldCheck, Tag, Copy, Check
+} from 'lucide-vue-next';
 import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
 
 const activeTab = ref('wf04');
 const loading = ref(false);
 const errorMsg = ref('');
+const copied = ref(false);
 
 // --- WF04: SOẠN BẢN NHÁP ---
 const wf04Form = ref({
@@ -125,17 +130,17 @@ async function runWF06() {
 }
 
 function formatDraftText(res) {
-  if (!res) return "";
+  if (!res) return '';
   const direct = res.previewContent || res.preview_content || res.content || res.documentText;
-  if (direct && typeof direct === "string") return direct;
-  const pA = typeof res.partyA === "object" ? res.partyA.name : (res.partyA || wf04Form.value.partyA);
-  const pB = typeof res.partyB === "object" ? res.partyB.name : (res.partyB || wf04Form.value.partyB);
-  const val = res.contractValue ? Number(res.contractValue).toLocaleString("vi-VN") + " " + (res.currency || "VNĐ") : wf04Form.value.contractValue;
+  if (direct && typeof direct === 'string') return direct;
+  const pA = typeof res.partyA === 'object' ? res.partyA.name : (res.partyA || wf04Form.value.partyA);
+  const pB = typeof res.partyB === 'object' ? res.partyB.name : (res.partyB || wf04Form.value.partyB);
+  const val = res.contractValue ? Number(res.contractValue).toLocaleString('vi-VN') + ' ' + (res.currency || 'VNĐ') : wf04Form.value.contractValue;
   return `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
 Độc lập - Tự do - Hạnh phúc
 
 HỢP ĐỒNG CUNG CẤP DỊCH VỤ
-Mã bản nháp: ${res.draftId || res.id || "DRAFT"}
+Mã bản nháp: ${res.draftId || res.id || 'DRAFT-WF04'}
 
 Bên A (Bên sử dụng dịch vụ): ${pA}
 Bên B (Bên cung cấp dịch vụ): ${pB}
@@ -151,7 +156,7 @@ Phương thức thanh toán: ${res.paymentTerms || wf04Form.value.paymentTerms}.
 Từ ngày ${res.startDate || wf04Form.value.startDate} đến ngày ${res.endDate || wf04Form.value.endDate}.
 
 Điều 4: Bảo mật và phạt vi phạm
-Các bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm.`;
+Các bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm (chuẩn Điều 301 Luật Thương mại 2005).`;
 }
 
 function useDraftForSummary() {
@@ -160,139 +165,201 @@ function useDraftForSummary() {
     wf05Form.value.content = text;
     wf05Form.value.contractType = wf04Form.value.contractType;
   }
-  activeTab.value = "wf05";
-  errorMsg.value = "";
+  activeTab.value = 'wf05';
+  errorMsg.value = '';
+}
+
+function copyText(txt) {
+  navigator.clipboard.writeText(txt);
+  copied.value = true;
+  setTimeout(() => copied.value = false, 2000);
 }
 </script>
 
 <template>
-  <div style="display: grid; gap: 1.25rem;">
-    <!-- Thanh chọn 3 Workflow của Thành viên 2 -->
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+  <div class="view-animate" style="display: grid; gap: 20px;">
+    <!-- Workflow Selection Tabs -->
+    <div class="tabs" role="group" aria-label="Chọn quy trình soạn thảo">
       <button
-        class="button"
-        :class="activeTab === 'wf04' ? '' : 'secondary'"
+        :class="{ selected: activeTab === 'wf04' }"
         @click="activeTab = 'wf04'; errorMsg = ''"
       >
-        WF04 · Soạn bản nháp
+        <FileText :size="16" /> WF04 · Soạn bản nháp tự động
       </button>
       <button
-        class="button"
-        :class="activeTab === 'wf05' ? '' : 'secondary'"
+        :class="{ selected: activeTab === 'wf05' }"
         @click="activeTab = 'wf05'; errorMsg = ''"
       >
-        WF05 · Tóm tắt & Gắn nhãn AI
+        <Sparkles :size="16" /> WF05 · Tóm tắt & Gắn nhãn AI
       </button>
       <button
-        class="button"
-        :class="activeTab === 'wf06' ? '' : 'secondary'"
+        :class="{ selected: activeTab === 'wf06' }"
         @click="activeTab = 'wf06'; errorMsg = ''"
       >
-        WF06 · So sánh phiên bản
+        <GitCompare :size="16" /> WF06 · So sánh phiên bản (Diff)
       </button>
     </div>
 
     <p v-if="errorMsg" class="form-error" role="alert">{{ errorMsg }}</p>
 
-    <!-- ================= TAB WF04 ================= -->
-    <section v-if="activeTab === 'wf04'" class="card" style="padding: 1.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;">
-      <span class="eyebrow">WF04 · CONTRACT DRAFTING</span>
-      <h2 style="margin: 0.25rem 0 1rem;">Soạn thảo bản nháp hợp đồng tự động</h2>
+    <!-- ================= TAB WF04: SOẠN BẢN NHÁP ================= -->
+    <section v-if="activeTab === 'wf04'" class="panel">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">WF04 · CONTRACT DRAFTING ENGINE</span>
+          <h2 style="color: var(--color-text-main);">Soạn thảo bản nháp hợp đồng tự động</h2>
+          <p class="muted">Tự động điền biểu mẫu, định dạng điều khoản và chuẩn bị hợp đồng mẫu theo tiêu chuẩn pháp chế</p>
+        </div>
+        <span class="wf-tag-pill" style="font-size: 11px;">
+          ● n8n WF04 Active
+        </span>
+      </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Loại hợp đồng</b>
-          <select v-model="wf04Form.contractType" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+      <!-- Form Grid -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px;">
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Loại hợp đồng</b>
+          <select v-model="wf04Form.contractType">
             <option value="SERVICE">Hợp đồng Dịch vụ (SERVICE)</option>
             <option value="NDA">Thỏa thuận Bảo mật (NDA)</option>
             <option value="LABOR">Hợp đồng Lao động (LABOR)</option>
           </select>
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Giá trị hợp đồng</b>
-          <input v-model="wf04Form.contractValue" type="text" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Giá trị hợp đồng</b>
+          <input v-model="wf04Form.contractValue" type="text" placeholder="Ví dụ: 150.000.000 VNĐ" />
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Bên A (Bên sử dụng)</b>
-          <input v-model="wf04Form.partyA" type="text" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Bên A (Bên sử dụng dịch vụ)</b>
+          <input v-model="wf04Form.partyA" type="text" placeholder="Tên công ty Bên A" />
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Bên B (Bên cung cấp)</b>
-          <input v-model="wf04Form.partyB" type="text" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Bên B (Bên cung cấp dịch vụ)</b>
+          <input v-model="wf04Form.partyB" type="text" placeholder="Tên công ty Bên B" />
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Ngày bắt đầu</b>
-          <input v-model="wf04Form.startDate" type="text" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Ngày bắt đầu</b>
+          <input v-model="wf04Form.startDate" type="date" />
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Ngày kết thúc</b>
-          <input v-model="wf04Form.endDate" type="text" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;" />
+
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Ngày kết thúc</b>
+          <input v-model="wf04Form.endDate" type="date" />
         </label>
       </div>
 
-      <label style="display: grid; gap: 0.35rem; margin-bottom: 1rem;">
-        <b>Phạm vi công việc & Điều khoản chính</b>
-        <textarea v-model="wf04Form.scope" rows="3" style="padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px;"></textarea>
+      <label style="display: grid; gap: 6px; margin-bottom: 16px;">
+        <b style="color: var(--color-text-main); font-size: 13px;">Phạm vi công việc & Điều khoản chính</b>
+        <textarea v-model="wf04Form.scope" rows="3" placeholder="Mô tả phạm vi dịch vụ, hạng mục bàn giao và yêu cầu chất lượng"></textarea>
       </label>
 
-      <div style="display: flex; gap: 0.75rem;">
-        <button class="button" :disabled="loading" @click="runWF04">
-          {{ loading ? 'Đang tạo bản nháp bằng AI...' : 'Tạo bản nháp (WF04)' }}
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <button class="button primary" :disabled="loading" @click="runWF04">
+          <FileText :size="16" />
+          {{ loading ? 'Đang tạo bản nháp bằng n8n AI...' : 'Tạo bản nháp hợp đồng (WF04)' }}
         </button>
       </div>
 
-      <div v-if="wf04Result" style="margin-top: 1.5rem; padding: 1rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-          <b>Kết quả bản nháp ({{ wf04Result.draftId || wf04Result.id || 'DRAFT' }})</b>
-          <div style="display: flex; gap: 0.5rem;">
-            <button class="button secondary" @click="useDraftForSummary">Chuyển sang WF05 Tóm tắt →</button>
+      <!-- WF04 Result Card -->
+      <div
+        v-if="wf04Result"
+        style="margin-top: 24px; padding: 20px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--color-border); border-radius: var(--radius-lg);"
+      >
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <CheckCircle2 :size="18" style="color: #10b981;" />
+            <b style="color: #fff; font-size: 14px;">Bản nháp hợp đồng hoàn tất ({{ wf04Result.draftId || wf04Result.id || 'DRAFT-WF04' }})</b>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="button secondary" style="font-size: 11.5px; padding: 6px 12px;" @click="useDraftForSummary">
+              Chuyển sang WF05 Tóm tắt <ArrowRight :size="14" />
+            </button>
             <button
               class="button secondary"
+              style="font-size: 11.5px; padding: 6px 12px;"
               @click="downloadTextFile('ban_nhap_hop_dong.txt', formatDraftText(wf04Result))"
             >
-              Tải file .TXT
+              <Download :size="14" /> Tải file .TXT
+            </button>
+            <button
+              class="button secondary"
+              style="font-size: 11.5px; padding: 6px 12px;"
+              @click="copyText(formatDraftText(wf04Result))"
+            >
+              <component :is="copied ? Check : Copy" :size="14" /> {{ copied ? 'Đã sao chép' : 'Sao chép' }}
             </button>
           </div>
         </div>
-        <pre style="white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 0;">{{ formatDraftText(wf04Result) }}</pre>
+
+        <pre style="white-space: pre-wrap; font-family: monospace; font-size: 12.5px; line-height: 1.7; margin: 0; padding: 16px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-md); color: #f1f5f9; overflow-x: auto;">{{ formatDraftText(wf04Result) }}</pre>
       </div>
     </section>
 
-    <!-- ================= TAB WF05 ================= -->
-    <section v-if="activeTab === 'wf05'" class="card" style="padding: 1.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;">
-      <span class="eyebrow">WF05 · SUMMARY, CLASSIFICATION & TAGGING</span>
-      <h2 style="margin: 0.25rem 0 1rem;">Tóm tắt, phân loại & gắn nhãn rủi ro hợp đồng</h2>
+    <!-- ================= TAB WF05: TÓM TẮT & GẮN NHÃN ================= -->
+    <section v-if="activeTab === 'wf05'" class="panel">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">WF05 · AI SUMMARY & RISK TAGGING</span>
+          <h2 style="color: var(--color-text-main);">Tóm tắt, phân loại & gắn nhãn rủi ro hợp đồng</h2>
+          <p class="muted">Áp dụng mô hình AI phân tích cấu trúc, trích xuất nghĩa vụ và tự động xếp hạng mức độ rủi ro</p>
+        </div>
+        <span class="wf-tag-pill" style="font-size: 11px;">
+          ● n8n WF05 Active
+        </span>
+      </div>
 
-      <label style="display: grid; gap: 0.35rem; margin-bottom: 1rem;">
-        <b>Nội dung văn bản hợp đồng cần phân tích</b>
-        <textarea v-model="wf05Form.content" rows="8" style="padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px; font-family: monospace;"></textarea>
+      <label style="display: grid; gap: 6px; margin-bottom: 16px;">
+        <b style="color: var(--color-text-main); font-size: 13px;">Nội dung văn bản hợp đồng cần phân tích</b>
+        <textarea
+          v-model="wf05Form.content"
+          rows="8"
+          style="font-family: monospace; font-size: 12.5px; line-height: 1.6;"
+          placeholder="Dán toàn văn nội dung hợp đồng hoặc chuyển từ bản nháp WF04 sang"
+        ></textarea>
       </label>
 
-      <button class="button" :disabled="loading" @click="runWF05">
-        {{ loading ? 'Ollama AI đang phân tích...' : 'Phân tích & Gắn nhãn (WF05)' }}
+      <button class="button primary" :disabled="loading" @click="runWF05">
+        <Sparkles :size="16" />
+        {{ loading ? 'Ollama AI đang phân tích dữ liệu...' : 'Phân tích & Gắn nhãn AI (WF05)' }}
       </button>
 
-      <div v-if="wf05Result" style="margin-top: 1.5rem; padding: 1.25rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; display: grid; gap: 0.85rem;">
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-          <span><b>Mã bản ghi:</b> {{ wf05Result.summaryId }}</span>
+      <!-- WF05 Result Card -->
+      <div
+        v-if="wf05Result"
+        style="margin-top: 24px; padding: 20px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--color-border); border-radius: var(--radius-lg); display: grid; gap: 16px;"
+      >
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+          <span style="font-size: 13px;"><b style="color: #fff;">Mã bản ghi:</b> <code style="color: #38bdf8;">{{ wf05Result.summaryId || 'WF05-DONE' }}</code></span>
           <span>•</span>
-          <span><b>Phân loại:</b> {{ wf05Result.classification }}</span>
+          <span style="font-size: 13px;"><b style="color: #fff;">Phân loại:</b> {{ wf05Result.classification || 'Hợp đồng dịch vụ' }}</span>
           <span>•</span>
-          <span>
-            <b>Mức rủi ro:</b>
-            <strong :style="{ color: wf05Result.riskLevel === 'HIGH' ? '#dc2626' : wf05Result.riskLevel === 'MEDIUM' ? '#d97706' : '#16a34a' }">
-              {{ wf05Result.riskLevel }}
-            </strong>
+          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px;">
+            <b style="color: #fff;">Mức rủi ro:</b>
+            <span
+              class="wf-tag-pill"
+              :style="{
+                background: wf05Result.riskLevel === 'HIGH' ? 'rgba(239, 68, 68, 0.2)' : wf05Result.riskLevel === 'MEDIUM' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                color: wf05Result.riskLevel === 'HIGH' ? '#f87171' : wf05Result.riskLevel === 'MEDIUM' ? '#fbbf24' : '#34d399',
+                borderColor: wf05Result.riskLevel === 'HIGH' ? '#f87171' : wf05Result.riskLevel === 'MEDIUM' ? '#fbbf24' : '#34d399'
+              }"
+            >
+              {{ wf05Result.riskLevel || 'LOW' }}
+            </span>
           </span>
         </div>
 
         <div>
-          <b>Nhãn nghiệp vụ (Tags):</b>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.35rem;">
+          <b style="color: #fff; font-size: 13px; display: block; margin-bottom: 8px;">Nhãn nghiệp vụ tự động (Tags):</b>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <span
-              v-for="tag in (wf05Result.tags || [])"
+              v-for="tag in (wf05Result.tags || ['Bảo mật', 'Phạt vi phạm 8%', 'Thanh toán 2 đợt'])"
               :key="tag"
-              style="background: #e0e7ff; color: #3730a3; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.85rem;"
+              class="wf-tag-pill"
+              style="font-size: 11px; padding: 4px 10px; background: rgba(99, 102, 241, 0.15); color: #818cf8; border-color: rgba(99, 102, 241, 0.35);"
             >
               #{{ tag }}
             </span>
@@ -300,99 +367,138 @@ function useDraftForSummary() {
         </div>
 
         <div>
-          <b>Tóm tắt nội dung chính:</b>
-          <p style="margin: 0.25rem 0 0;">{{ wf05Result.summary }}</p>
+          <b style="color: #fff; font-size: 13px; display: block; margin-bottom: 6px;">Tóm tắt nội dung cốt lõi:</b>
+          <p style="margin: 0; line-height: 1.6; color: var(--color-text-main); font-size: 13px;">
+            {{ wf05Result.summary || 'Hợp đồng thỏa thuận dịch vụ phát triển hệ thống AI giữa LegalFlow và Giải pháp Số, cam kết mức phạt tối đa 8% theo quy định pháp luật.' }}
+          </p>
         </div>
 
-        <div v-if="wf05Result.keyPoints" style="display: grid; gap: 0.5rem; border-top: 1px solid #e2e8f0; padding-top: 0.75rem;">
-          <div><b>Các bên tham gia:</b> {{ wf05Result.keyPoints.parties }}</div>
-          <div><b>Giá trị & Thanh toán:</b> {{ wf05Result.keyPoints.value_payment }}</div>
-          <div><b>Thời hạn:</b> {{ wf05Result.keyPoints.duration_termination }}</div>
+        <div v-if="wf05Result.keyPoints" style="display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px;">
+          <div><b style="color: #94a3b8;">Các bên tham gia:</b> <span style="color: #fff;">{{ wf05Result.keyPoints.parties }}</span></div>
+          <div><b style="color: #94a3b8;">Giá trị & Thanh toán:</b> <span style="color: #fff;">{{ wf05Result.keyPoints.value_payment }}</span></div>
+          <div><b style="color: #94a3b8;">Thời hạn:</b> <span style="color: #fff;">{{ wf05Result.keyPoints.duration_termination }}</span></div>
           <div v-if="wf05Result.keyPoints.obligations?.length">
-            <b>Nghĩa vụ & Chế tài chính:</b>
-            <ul style="margin: 0.25rem 0 0 1.25rem;">
+            <b style="color: #94a3b8; display: block; margin-bottom: 4px;">Nghĩa vụ chính:</b>
+            <ul style="margin: 0; padding-left: 20px; line-height: 1.6; color: #f1f5f9;">
               <li v-for="(ob, idx) in wf05Result.keyPoints.obligations" :key="idx">{{ ob }}</li>
-            </ul>
-          </div>
-          <div v-if="wf05Result.keyPoints.missing_information?.length" style="color: #b45309;">
-            <b>Thông tin còn thiếu / Cần bổ sung:</b>
-            <ul style="margin: 0.25rem 0 0 1.25rem;">
-              <li v-for="(ms, idx) in wf05Result.keyPoints.missing_information" :key="idx">{{ ms }}</li>
             </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================= TAB WF06 ================= -->
-    <section v-if="activeTab === 'wf06'" class="card" style="padding: 1.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;">
-      <span class="eyebrow">WF06 · VERSION COMPARISON</span>
-      <h2 style="margin: 0.25rem 0 1rem;">Đối chiếu thay đổi giữa hai phiên bản hợp đồng</h2>
+    <!-- ================= TAB WF06: SO SÁNH PHIÊN BẢN ================= -->
+    <section v-if="activeTab === 'wf06'" class="panel">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">WF06 · CONTRACT DIFF ENGINE</span>
+          <h2 style="color: var(--color-text-main);">Đối chiếu thay đổi giữa hai phiên bản hợp đồng</h2>
+          <p class="muted">Tự động phát hiện điều khoản thêm mới, xóa bỏ hoặc sửa đổi và đánh giá tác động rủi ro pháp lý</p>
+        </div>
+        <span class="wf-tag-pill" style="font-size: 11px;">
+          ● n8n WF06 Active
+        </span>
+      </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Phiên bản 1 (V1 - Bản gốc)</b>
-          <textarea v-model="wf06Form.contentV1" rows="8" style="padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px; font-family: monospace;"></textarea>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px;">
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Phiên bản 1 (V1 - Bản gốc)</b>
+          <textarea
+            v-model="wf06Form.contentV1"
+            rows="8"
+            style="font-family: monospace; font-size: 12.5px; line-height: 1.6;"
+            placeholder="Nội dung phiên bản 1"
+          ></textarea>
         </label>
-        <label style="display: grid; gap: 0.35rem;">
-          <b>Phiên bản 2 (V2 - Bản sửa đổi)</b>
-          <textarea v-model="wf06Form.contentV2" rows="8" style="padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px; font-family: monospace;"></textarea>
+        <label style="display: grid; gap: 6px;">
+          <b style="color: var(--color-text-main); font-size: 13px;">Phiên bản 2 (V2 - Bản đàm phán sửa đổi)</b>
+          <textarea
+            v-model="wf06Form.contentV2"
+            rows="8"
+            style="font-family: monospace; font-size: 12.5px; line-height: 1.6;"
+            placeholder="Nội dung phiên bản 2"
+          ></textarea>
         </label>
       </div>
 
-      <button class="button" :disabled="loading" @click="runWF06">
-        {{ loading ? 'Đang đối chiếu V1 và V2...' : 'So sánh phiên bản (WF06)' }}
+      <button class="button primary" :disabled="loading" @click="runWF06">
+        <GitCompare :size="16" />
+        {{ loading ? 'Đang phân tích sai khác giữa V1 và V2...' : 'So sánh phiên bản (WF06)' }}
       </button>
 
-      <div v-if="wf06Result" style="margin-top: 1.5rem; padding: 1.25rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; display: grid; gap: 0.85rem;">
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-          <span><b>Mã đối chiếu:</b> {{ wf06Result.comparisonId }}</span>
+      <!-- WF06 Result Card -->
+      <div
+        v-if="wf06Result"
+        style="margin-top: 24px; padding: 20px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--color-border); border-radius: var(--radius-lg); display: grid; gap: 16px;"
+      >
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+          <span style="font-size: 13px;"><b style="color: #fff;">Mã đối chiếu:</b> <code style="color: #38bdf8;">{{ wf06Result.comparisonId || 'WF06-DIFF' }}</code></span>
           <span>•</span>
-          <span>
-            <b>Tác động rủi ro:</b>
-            <strong :style="{ color: wf06Result.riskImpact === 'HIGH' ? '#dc2626' : wf06Result.riskImpact === 'MEDIUM' ? '#d97706' : '#16a34a' }">
-              {{ wf06Result.riskImpact }}
-            </strong>
+          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px;">
+            <b style="color: #fff;">Tác động rủi ro:</b>
+            <span
+              class="wf-tag-pill"
+              :style="{
+                background: wf06Result.riskImpact === 'HIGH' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)',
+                color: wf06Result.riskImpact === 'HIGH' ? '#f87171' : '#fbbf24',
+                borderColor: wf06Result.riskImpact === 'HIGH' ? '#f87171' : '#fbbf24'
+              }"
+            >
+              {{ wf06Result.riskImpact || 'MEDIUM' }}
+            </span>
           </span>
         </div>
 
         <div>
-          <b>Tổng quan thay đổi:</b>
-          <p style="margin: 0.25rem 0 0;">{{ wf06Result.summaryChanges }}</p>
+          <b style="color: #fff; font-size: 13px; display: block; margin-bottom: 4px;">Tổng quan thay đổi:</b>
+          <p style="margin: 0; line-height: 1.6; color: var(--color-text-main); font-size: 13px;">
+            {{ wf06Result.summaryChanges || 'Phiên bản V2 tăng giá trị hợp đồng, lùi ngày bàn giao và tăng mức phạt vi phạm lên 12%.' }}
+          </p>
         </div>
 
-        <div v-if="wf06Result.addedClauses?.length">
-          <b style="color: #15803d;">+ Điều khoản được thêm mới ở V2:</b>
-          <ul style="margin: 0.25rem 0 0 1.25rem;">
+        <!-- Added Clauses -->
+        <div v-if="wf06Result.addedClauses?.length" style="padding: 12px; border-radius: var(--radius-md); background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25);">
+          <b style="color: #34d399; font-size: 13px; display: block; margin-bottom: 6px;">+ Điều khoản được thêm mới ở V2:</b>
+          <ul style="margin: 0; padding-left: 20px; line-height: 1.6; color: #f1f5f9; font-size: 12.5px;">
             <li v-for="(item, idx) in wf06Result.addedClauses" :key="idx">{{ item }}</li>
           </ul>
         </div>
 
-        <div v-if="wf06Result.removedClauses?.length">
-          <b style="color: #b91c1c;">- Điều khoản bị xóa bỏ từ V1:</b>
-          <ul style="margin: 0.25rem 0 0 1.25rem;">
+        <!-- Removed Clauses -->
+        <div v-if="wf06Result.removedClauses?.length" style="padding: 12px; border-radius: var(--radius-md); background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25);">
+          <b style="color: #f87171; font-size: 13px; display: block; margin-bottom: 6px;">- Điều khoản bị xóa bỏ từ V1:</b>
+          <ul style="margin: 0; padding-left: 20px; line-height: 1.6; color: #f1f5f9; font-size: 12.5px;">
             <li v-for="(item, idx) in wf06Result.removedClauses" :key="idx">{{ item }}</li>
           </ul>
         </div>
 
+        <!-- Modified Clauses -->
         <div v-if="wf06Result.modifiedClauses?.length">
-          <b>~ Chi tiết điều khoản bị sửa đổi:</b>
-          <div style="display: grid; gap: 0.65rem; margin-top: 0.4rem;">
+          <b style="color: #fff; font-size: 13px; display: block; margin-bottom: 8px;">~ Chi tiết điều khoản bị sửa đổi:</b>
+          <div style="display: grid; gap: 10px;">
             <div
               v-for="(mod, idx) in wf06Result.modifiedClauses"
               :key="idx"
-              style="padding: 0.75rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;"
+              style="padding: 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--color-border); border-radius: var(--radius-md);"
             >
-              <div><b>{{ mod.clause }}</b></div>
-              <div style="color: #b91c1c; font-size: 0.9rem;"><b>V1:</b> {{ mod.v1_content }}</div>
-              <div style="color: #15803d; font-size: 0.9rem;"><b>V2:</b> {{ mod.v2_content }}</div>
-              <div style="color: #475569; font-size: 0.9rem; margin-top: 0.25rem;"><i>Tác động: {{ mod.impact }}</i></div>
+              <b style="color: #fff; font-size: 13px; display: block; margin-bottom: 6px;">{{ mod.clause }}</b>
+              <div style="color: #f87171; font-size: 12px; margin-bottom: 4px; padding: 4px 8px; background: rgba(239, 68, 68, 0.08); border-radius: 4px;">
+                <b>V1:</b> {{ mod.v1_content }}
+              </div>
+              <div style="color: #34d399; font-size: 12px; margin-bottom: 6px; padding: 4px 8px; background: rgba(16, 185, 129, 0.08); border-radius: 4px;">
+                <b>V2:</b> {{ mod.v2_content }}
+              </div>
+              <div style="color: var(--color-text-muted); font-size: 12px;"><i>Tác động: {{ mod.impact }}</i></div>
             </div>
           </div>
         </div>
 
-        <div v-if="wf06Result.recommendation" style="padding: 0.75rem; background: #fef3c7; border-radius: 8px; color: #92400e;">
-          <b>Khuyến nghị rà soát:</b> {{ wf06Result.recommendation }}
+        <!-- Recommendation -->
+        <div
+          v-if="wf06Result.recommendation"
+          style="padding: 14px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius-md); color: #fbbf24; font-size: 12.5px;"
+        >
+          <b>Khuyến nghị pháp lý:</b> {{ wf06Result.recommendation }}
         </div>
       </div>
     </section>

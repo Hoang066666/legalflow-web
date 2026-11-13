@@ -333,6 +333,56 @@ app.get('/health', asyncRoute(async (_req, res) => {
   res.json({ ok: true, service: 'legalflow-api', database: 'postgresql' });
 }));
 
+app.get('/api/health', asyncRoute(async (_req, res) => {
+  await pool.query('SELECT 1');
+  res.json({ ok: true, service: 'legalflow-api', database: 'postgresql' });
+}));
+
+app.post('/api/contracts', asyncRoute(async (req, res) => {
+  const { title, partner, type, content } = req.body ?? {};
+  const fields = [[title, 255], [partner, 255], [type, 100]];
+
+  if (
+    fields.some(([value, max]) =>
+      typeof value !== 'string' ||
+      !value.trim() ||
+      value.includes('\0') ||
+      Array.from(value.trim()).length > max
+    ) ||
+    typeof content !== 'string' ||
+    !content.trim() ||
+    content.includes('\0') ||
+    Buffer.byteLength(content, 'utf8') > 10 * 1024 * 1024
+  ) {
+    return res.status(400).json({
+      error: 'Tiêu đề, đối tác, loại hợp đồng hoặc nội dung không hợp lệ.'
+    });
+  }
+
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO contracts (id, title, partner, type, content)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [id, title.trim(), partner.trim(), type.trim(), content]
+  );
+  res.status(201).json({ id });
+}));
+
+app.get('/api/contracts/:id', asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, title, partner, type, content
+     FROM contracts WHERE id = $1`,
+    [req.params.id]
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy hợp đồng.' });
+  }
+
+  res.json(rows[0]);
+}));
+
+
 app.get('/api/laws', asyncRoute(async (_req, res) => {
   const { rows } = await pool.query('SELECT * FROM laws ORDER BY created_at DESC, code');
   res.json(rows.map(mapLaw));
