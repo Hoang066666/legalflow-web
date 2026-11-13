@@ -1,0 +1,353 @@
+{
+  "name": "WF02 - Trích xuất điều khoản (LegalFlow)",
+  "nodes": [
+    {
+      "name": "1. Nhận yêu cầu",
+      "id": "6e0b7a24-6457-4e6b-9cb5-d010336bc423",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "legalflow-wf02-v2",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "559ef5ad-9fff-4f68-b232-4d585efcd334"
+    },
+    {
+      "name": "2. Đọc JSON đầu vào",
+      "id": "d17ffc87-3d5d-44c9-a561-425f6858aceb",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); Object.assign(d,b); delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "3. Kiểm tra số dòng và nội dung",
+      "id": "921d820a-4791-4fcd-85d6-97555723c051",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nif(!Array.isArray(d.lines)||!d.lines.length||d.lines.length>5000||d.lines.some((l,i)=>!l||l.number!==i+1||typeof l.text!=='string'||/[\\r\\n]/.test(l.text))) throw Error('lines cần 1–5000 dòng, number liên tiếp từ 1 và text không chứa xuống dòng');\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "4. Lập chỉ mục dẫn chứng",
+      "id": "b118f6b8-12a0-4763-ab0c-a980306d70ab",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.source=Object.fromEntries(d.lines.map(l=>[l.number,l.text]));\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "5. Nhận diện đầu mục Điều",
+      "id": "016c22c3-188b-422b-b7ff-106765f14f86",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.headings=d.lines.flatMap(l=>{const m=/^\\s*Điều\\s+(\\d+[\\p{L}]?)(?:\\s*[.:–-]\\s*|\\s+|$)(.*)$/iu.exec(l.text);return m?[{line:l.number,label:m[1],title:m[2].trim()}]:[];});\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "6. Giữ phần mở đầu",
+      "id": "c7c780f7-aef3-4abc-bd1e-5da69429cdee",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.preamble=d.lines.slice(0,(d.headings[0]?.line??(d.lines.length+1))-1);\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "7. Tính phạm vi từng điều",
+      "id": "8f961d63-2faf-4f2e-bf45-14dd20cba5ba",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.ranges=d.headings.map((h,i)=>({...h,start_line:h.line,end_line:(d.headings[i+1]?.line??(d.lines.length+1))-1}));\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "8. Ghép nguyên văn theo phạm vi",
+      "id": "c2c027e3-a635-4e36-a496-6ebcab7987b1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.clauses=d.ranges.map(({line,...r})=>({...r,text:d.lines.slice(r.start_line-1,r.end_line).map(l=>l.text).join('\\n')}));\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "9. Giữ dẫn chứng đầu điều",
+      "id": "3608cd15-7fd8-488a-81e2-c154f31a31f7",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nfor(const c of d.clauses)c.evidence=d.source[c.start_line];\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "10. Nhận diện khoản đánh số",
+      "id": "714b29c7-f9e5-47fe-9430-f1b322b6d12e",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nfor(const c of d.clauses)c.paragraphs=d.lines.slice(c.start_line,c.end_line).flatMap(l=>{const m=/^\\s*(\\d+)[.)]\\s+/.exec(l.text);return m?[{label:m[1],line:l.number}]:[];});\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "11. Báo trường hợp không có tiêu đề Điều",
+      "id": "1c6ac8a4-c75e-4e70-8961-0c5ea7a4c378",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nd.warnings=d.clauses.length?[]:['Không nhận diện được tiêu đề dạng Điều 1; xem phần preamble.'];\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "12. Phát hiện số điều bị lặp",
+      "id": "7ae18578-c36b-4c67-80e8-d2a31e390d6f",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nconst seen=new Set(); for(const c of d.clauses){if(seen.has(c.label))d.warnings.push('Trùng số điều: '+c.label);seen.add(c.label);}\nreturn {json:d};"
+      }
+    },
+    {
+      "name": "13. Đóng gói điều khoản",
+      "id": "623d8a6d-56b4-4e40-a537-0b61a0276b19",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const {lines,clauses,preamble,warnings}=$json;return {json:{lines,clauses,preamble,warnings,clauseCount:clauses.length}};"
+      }
+    },
+    {
+      "name": "14. Trả kết quả",
+      "id": "36c3ba18-5aae-4168-bd35-a7a036c4a00f",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      }
+    }
+  ],
+  "connections": {
+    "1. Nhận yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "2. Đọc JSON đầu vào",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Đọc JSON đầu vào": {
+      "main": [
+        [
+          {
+            "node": "3. Kiểm tra số dòng và nội dung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Kiểm tra số dòng và nội dung": {
+      "main": [
+        [
+          {
+            "node": "4. Lập chỉ mục dẫn chứng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Lập chỉ mục dẫn chứng": {
+      "main": [
+        [
+          {
+            "node": "5. Nhận diện đầu mục Điều",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Nhận diện đầu mục Điều": {
+      "main": [
+        [
+          {
+            "node": "6. Giữ phần mở đầu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Giữ phần mở đầu": {
+      "main": [
+        [
+          {
+            "node": "7. Tính phạm vi từng điều",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Tính phạm vi từng điều": {
+      "main": [
+        [
+          {
+            "node": "8. Ghép nguyên văn theo phạm vi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Ghép nguyên văn theo phạm vi": {
+      "main": [
+        [
+          {
+            "node": "9. Giữ dẫn chứng đầu điều",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Giữ dẫn chứng đầu điều": {
+      "main": [
+        [
+          {
+            "node": "10. Nhận diện khoản đánh số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10. Nhận diện khoản đánh số": {
+      "main": [
+        [
+          {
+            "node": "11. Báo trường hợp không có tiêu đề Điều",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. Báo trường hợp không có tiêu đề Điều": {
+      "main": [
+        [
+          {
+            "node": "12. Phát hiện số điều bị lặp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12. Phát hiện số điều bị lặp": {
+      "main": [
+        [
+          {
+            "node": "13. Đóng gói điều khoản",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13. Đóng gói điều khoản": {
+      "main": [
+        [
+          {
+            "node": "14. Trả kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
