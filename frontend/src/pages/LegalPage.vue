@@ -1,42 +1,4 @@
 <script setup>
-
-// Tạo UUID tương thích với cả HTTP và HTTPS.
-function generateUUID() {
-  if (globalThis.crypto?.randomUUID) {
-    return globalThis.crypto.randomUUID();
-  }
-
-  if (globalThis.crypto?.getRandomValues) {
-    const bytes = new Uint8Array(16);
-    globalThis.crypto.getRandomValues(bytes);
-
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-    const hex = Array.from(bytes, b =>
-      b.toString(16).padStart(2, "0")
-    );
-
-    return (
-      hex.slice(0, 4).join("") + "-" +
-      hex.slice(4, 6).join("") + "-" +
-      hex.slice(6, 8).join("") + "-" +
-      hex.slice(8, 10).join("") + "-" +
-      hex.slice(10, 16).join("")
-    );
-  }
-
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
-    /[xy]/g,
-    c => {
-      const r = Math.random() * 16 | 0;
-      const v = c === "x" ? r : (r & 0x3 | 0x8);
-      return v.toString(16);
-    }
-  );
-}
-
-
 import { ref, computed, onMounted } from "vue";
 import {
   BookOpen,
@@ -69,7 +31,6 @@ const props = defineProps({
 const emit = defineEmits(["open-contract"]);
 
 const editingLawId = ref(null);
-const isManualCreateMode = ref(false);
 
 function defaultManualForm() {
   return {
@@ -94,7 +55,7 @@ function defaultManualForm() {
 
 function normalizeLawRecord(record) {
   return {
-    id: record.id || `law-${generateUUID()}`,
+    id: record.id || `law-${crypto.randomUUID()}`,
     code: record.code || "",
     title: record.title || "",
     issuer: record.issuer || "",
@@ -364,12 +325,10 @@ const manualForm = ref(defaultManualForm());
 function resetManualForm() {
   manualForm.value = defaultManualForm();
   editingLawId.value = null;
-  isManualCreateMode.value = false;
 }
 
 function openEditLaw(law) {
   editingLawId.value = law.id;
-  isManualCreateMode.value = false;
   manualForm.value = {
     code: law.code || "",
     title: law.title || "",
@@ -393,57 +352,27 @@ function openEditLaw(law) {
 
 async function saveLawRecord(law) {
   const isEditing = Boolean(editingLawId.value);
-
-  // Tạo mới thủ công sử dụng endpoint riêng.
-  const isManualCreate = !isEditing && isManualCreateMode.value;
-
-  const endpoint = isEditing
-    ? `/api/laws/${encodeURIComponent(editingLawId.value)}`
-    : isManualCreate
-      ? "/api/laws/manual"
-      : "/api/laws";
-
-  const method = isEditing ? "PUT" : "POST";
-
-  const requestData = normalizeLawRecord({
-    ...law,
-    content: typeof law.content === "string" ? law.content : "",
-  });
-
-  const response = await fetch(endpoint, {
-    method,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
+  const response = await fetch(
+    isEditing ? `/api/laws/${encodeURIComponent(editingLawId.value)}` : "/api/laws",
+    {
+      method: isEditing ? "PUT" : "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(normalizeLawRecord(law)),
     },
-    body: JSON.stringify(requestData),
-  });
-
-  const payload = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(
-      payload?.message || `Không lưu được văn bản (HTTP ${response.status})`
-    );
-  }
-
-  // Endpoint trả về bản ghi PostgreSQL đã lưu.
-  const saved = normalizeLawRecord(payload);
-
-  const index = laws.value.findIndex(
-    (item) => item.id === saved.id
   );
-
-  if (index >= 0) {
-    laws.value.splice(index, 1, saved);
-  } else {
-    laws.value.unshift(saved);
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || `HTTP ${response.status}`);
   }
-
+  const saved = normalizeLawRecord(payload);
+  const index = laws.value.findIndex((item) => item.id === saved.id);
+  if (index >= 0) laws.value.splice(index, 1, saved);
+  else laws.value.unshift(saved);
   await loadLaws();
-
-  // Lấy lại bản ghi mới nhất sau khi tải từ database.
-  return laws.value.find((item) => item.id === saved.id) || saved;
+  return saved;
 }
 
 async function deleteLaw(lawId) {
@@ -567,9 +496,7 @@ async function handleManualAdd() {
     summary: manualForm.value.summary,
     impactLevel: manualForm.value.impactLevel,
     actionRequired: manualForm.value.actionRequired,
-    content: typeof manualForm.value.content === "string"
-      ? manualForm.value.content
-      : "",
+    content: manualForm.value.content,
   });
 
   try {
@@ -688,26 +615,14 @@ async function runFullImpactScan() {
         <button
           class="button primary"
           @click="
-            resetManualForm();
-            isManualCreateMode = true;
-            showAddModal = true;
-          "
-        >
-          <PlusCircle :size="16" />
-          Tạo văn bản
-        </button>
-        <button
-          class="button secondary"
-          @click="
-            resetManualForm();
-            isManualCreateMode = false;
+            editingLawId = null;
             apiError = '';
             apiSearchResults = [];
             apiSelectedIndex = -1;
             showAddModal = true;
           "
         >
-          <Search :size="16" />
+          <PlusCircle :size="16" />
           Thu thập văn bản
         </button>
       </div>
@@ -1029,60 +944,10 @@ async function runFullImpactScan() {
                 </a>
               </li>
             </ul>
-            <details
-              v-if="selectedLaw.researchContent || selectedLaw.content"
-              class="research-excerpts"
-              open
-            >
-              <summary>
-                {{
-                  selectedLaw.researchContent
-                    ? "Nội dung đã trích xuất"
-                    : "Nội dung đã nhập thủ công"
-                }}
-              </summary>
-
-              <pre>{{ selectedLaw.researchContent || selectedLaw.content }}</pre>
+            <details v-if="selectedLaw.researchContent" class="research-excerpts">
+              <summary>Xem nội dung đã lưu</summary>
+              <pre>{{ selectedLaw.researchContent }}</pre>
             </details>
-          </section>
-
-          <!-- Nội dung luật được nhập và lưu thủ công -->
-          <section
-            v-if="
-              selectedLaw.content &&
-              String(selectedLaw.content).trim() &&
-              String(selectedLaw.content).trim() !==
-                String(selectedLaw.researchContent || '').trim()
-            "
-            class="legal-section"
-          >
-            <div class="section-title">
-              <FileText :size="17" />
-              <b>Nội dung luật nhập thủ công</b>
-            </div>
-
-            <div class="research-content-panel">
-              <span class="badge success">
-                Đã lưu trong PostgreSQL
-              </span>
-
-              <span class="badge neutral">
-                {{
-                  selectedLaw.content.trim().split(/\s+/).filter(Boolean).length
-                    .toLocaleString("vi-VN")
-                }} từ
-              </span>
-
-              <p class="research-disclaimer">
-                Đây là nội dung do người dùng nhập thủ công,
-                được lưu riêng trong trường content.
-              </p>
-
-              <details class="research-excerpts">
-                <summary>Xem toàn văn nội dung luật</summary>
-                <pre>{{ selectedLaw.content }}</pre>
-              </details>
-            </div>
           </section>
         </div>
 
@@ -1252,24 +1117,10 @@ async function runFullImpactScan() {
       <div class="modal law-editor-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow" style="color: #16836e">
-              {{
-                isManualCreateMode
-                  ? "TẠO VĂN BẢN THỦ CÔNG"
-                  : editingLawId
-                    ? "CHỈNH SỬA VĂN BẢN"
-                    : "THU THẬP VĂN BẢN (WF07)"
-              }}
-            </span>
-            <h2>
-              {{
-                isManualCreateMode
-                  ? "Tạo văn bản pháp luật mới"
-                  : editingLawId
-                    ? "Chỉnh sửa văn bản"
-                    : "Tìm kiếm & Thu thập từ API pháp luật"
-              }}
-            </h2>
+            <span class="eyebrow" style="color: #16836e"
+              >THU THẬP VĂN BẢN (WF07)</span
+            >
+            <h2>{{ editingLawId ? "Chỉnh sửa văn bản WF07" : "Tìm kiếm & Thu thập từ API pháp luật" }}</h2>
           </div>
           <button
             class="icon-button"
@@ -1280,14 +1131,14 @@ async function runFullImpactScan() {
           </button>
         </div>
 
-        <div v-if="!editingLawId && !isManualCreateMode" class="tabs modal-tabs">
+        <div v-if="!editingLawId" class="tabs modal-tabs">
           <button class="selected">
             <Search :size="13" /> Tìm từ Web API
           </button>
         </div>
 
         <!-- Chế độ 1: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
-        <div v-if="!editingLawId && !isManualCreateMode">
+        <div v-if="!editingLawId">
           <p class="muted" style="font-size: 11px; margin-bottom: 14px">
             Nhập từ khóa tìm kiếm để truy vấn trực tiếp cơ sở dữ liệu văn bản
             quy phạm pháp luật Việt Nam qua
@@ -1460,14 +1311,8 @@ async function runFullImpactScan() {
           <div class="edit-form-intro">
             <div class="edit-form-icon"><FileText :size="19" /></div>
             <div>
-              <b>{{ isManualCreateMode ? "Thông tin văn bản mới" : "Thông tin văn bản đã thu thập" }}</b>
-              <p>
-                {{
-                  isManualCreateMode
-                    ? "Nhập thông tin văn bản pháp luật để lưu trực tiếp vào PostgreSQL."
-                    : "Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09."
-                }}
-              </p>
+              <b>Thông tin văn bản đã thu thập</b>
+              <p>Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09.</p>
             </div>
           </div>
 
@@ -1540,7 +1385,7 @@ async function runFullImpactScan() {
               Hủy
             </button>
             <button class="button primary" @click="handleManualAdd">
-              {{ isManualCreateMode ? "Lưu văn bản" : "Lưu thay đổi" }}
+              Lưu thay đổi
             </button>
           </div>
         </div>
@@ -1570,10 +1415,10 @@ async function runFullImpactScan() {
   gap: 12px;
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid #f1c7c4;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  background: #fff7f6;
-  color: #9c302a;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
   font-size: 12px;
 }
 .edit-form-intro {
@@ -1584,8 +1429,9 @@ async function runFullImpactScan() {
   padding: 14px;
   border: 1px solid #dcece8;
   border-radius: 10px;
-  background: linear-gradient(135deg, #f1faf7, #fff);
-  color: #253852;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-main);
 }
 .edit-form-icon {
   display: grid;
@@ -1638,8 +1484,9 @@ async function runFullImpactScan() {
   border: 1px solid #d9e1eb;
   border-radius: 7px;
   padding: 9px 10px;
-  background: white;
-  color: #26364d;
+  background: var(--color-input-bg);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-border);
   font: inherit;
   font-weight: 400;
 }
@@ -1690,8 +1537,8 @@ async function runFullImpactScan() {
   max-width: 100%;
 }
 .legal-actions-panel {
-  background: linear-gradient(115deg, #f0f6f1 0%, #ffffff 76%);
-  border: 1px solid #dfe9e2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: 0 10px 24px rgba(32, 61, 56, 0.045);
   margin-bottom: 18px;
   display: flex;
@@ -1812,9 +1659,8 @@ async function runFullImpactScan() {
 .wf07-research-panel {
   margin-bottom: 16px;
   padding: 14px;
-  border: 1px solid #d9e8e4;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #f2faf7, #ffffff 68%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 .research-disclaimer,
 .research-source-list,
@@ -1861,8 +1707,8 @@ async function runFullImpactScan() {
 .change-item {
   display: flex;
   gap: 10px;
-  background: white;
-  border: 1px solid #e6ebf3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 10px 12px;
   border-radius: 6px;
   font-size: 11px;
@@ -1893,8 +1739,8 @@ async function runFullImpactScan() {
   gap: 12px;
 }
 .diff-row-card {
-  background: white;
-  border: 1px solid #e2e9f3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 12px;
 }
@@ -1917,14 +1763,14 @@ async function runFullImpactScan() {
   font-size: 11px;
 }
 .diff-col.old {
-  background: #fff8f8;
-  border: 1px solid #fedcdc;
-  color: #8c3a38;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
 }
 .diff-col.new {
-  background: #f1fbf6;
-  border: 1px solid #c8ebd8;
-  color: #256b4d;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #34d399;
 }
 .diff-label {
   display: block;
@@ -1936,17 +1782,19 @@ async function runFullImpactScan() {
 .diff-footer {
   margin-top: 8px;
   font-size: 10px;
-  color: #63758d;
+  color: var(--color-text-muted);
 }
 .impact-box {
-  background: #fffdfb;
-  border-color: #f7e6d0;
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 .action-recommendation {
-  background: #fff8ef;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
   border-left: 3px solid #d98a2c;
   padding: 9px 12px;
   font-size: 11px;
+  color: #fbbf24;
   border-radius: 0 6px 6px 0;
   margin: 10px 0;
   color: #8c5310;
@@ -1965,8 +1813,8 @@ async function runFullImpactScan() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: white;
-  border: 1px solid #e7ecf4;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 10px 12px;
   border-radius: 6px;
 }
@@ -2007,8 +1855,8 @@ async function runFullImpactScan() {
   font-size: 10px;
 }
 .scan-results-panel {
-  background: linear-gradient(115deg, #f4f8f4 0%, #ffffff 75%);
-  border: 1px solid #dce8df;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   margin-bottom: 18px;
 }
 .scan-heading {
@@ -2041,8 +1889,8 @@ async function runFullImpactScan() {
 .scan-stat-card {
   padding: 13px 14px;
   border-radius: 9px;
-  background: white;
-  border: 1px solid #e6ebe7;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -2077,10 +1925,10 @@ async function runFullImpactScan() {
 .wf07-error {
   margin: 10px 0;
   padding: 10px 12px;
-  border: 1px solid #f1c2bd;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  background: #fff5f3;
-  color: #9c2f24;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
   font-size: 12px;
 }
 .change-citation {
@@ -2145,9 +1993,9 @@ async function runFullImpactScan() {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 16px;
     padding: 6px 14px;
-    border: 1px solid #e5eae5;
+    border: 1px solid var(--color-border);
     border-radius: 10px;
-    background: #fff;
+    background: var(--color-surface);
     transition: border-color 160ms ease, box-shadow 160ms ease;
   }
   .legal-table tr:hover {

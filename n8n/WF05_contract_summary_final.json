@@ -487,14 +487,14 @@
         ],
         [
           {
-            "node": "10 - Gọi Ollama AI (Tóm tắt & Phân loại)",
+            "node": "10 - Gọi Groq AI (Tóm tắt & Phân loại)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "10 - Gọi Ollama AI (Tóm tắt & Phân loại)": {
+    "10 - Gọi Groq AI (Tóm tắt & Phân loại)": {
       "main": [
         [
           {

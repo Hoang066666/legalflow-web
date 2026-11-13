@@ -821,7 +821,8 @@ function printReport() {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #fefcfb 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -873,8 +874,8 @@ function printReport() {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -883,13 +884,13 @@ function printReport() {
 }
 
 .kpi-card.has-critical {
-  border-color: #fca5a5;
-  background: #fffafa;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .kpi-card.has-warning {
-  border-color: #fde68a;
-  background: #fffdfa;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .kpi-header {
@@ -938,9 +939,9 @@ function printReport() {
   gap: 8px;
   padding: 9px 16px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #55667e;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -1185,12 +1186,13 @@ function printReport() {
 }
 
 .dossier-document {
-  background: white;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 40px 50px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+  box-shadow: var(--shadow-md);
   font-family: inherit;
-  color: #1e293b;
+  color: var(--color-text-main);
 }
 
 .dossier-header {

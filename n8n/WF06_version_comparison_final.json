@@ -487,14 +487,14 @@
         ],
         [
           {
-            "node": "10 - Gọi Ollama AI (So sánh & Phân tích)",
+            "node": "10 - Gọi Groq AI (So sánh & Phân tích)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "10 - Gọi Ollama AI (So sánh & Phân tích)": {
+    "10 - Gọi Groq AI (So sánh & Phân tích)": {
       "main": [
         [
           {

@@ -777,7 +777,8 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #fdfcf9 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -829,8 +830,8 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -839,13 +840,13 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .kpi-card.has-overdue {
-  border-color: #fca5a5;
-  background: #fffafa;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .kpi-card.has-soon {
-  border-color: #fde68a;
-  background: #fffdfa;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .kpi-header {
