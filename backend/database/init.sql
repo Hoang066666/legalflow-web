@@ -208,3 +208,69 @@ VALUES
 ('ALT-005', 'demo-3', 'compliance', 'info', 'Thời hạn bảo mật dữ liệu kéo dài 2 năm sau thanh lý hợp đồng', 'Rủi ro rò rỉ dữ liệu nghiên cứu độc quyền', 'Điều 387 Bộ luật Dân sự 2015 & Luật An ninh mạng 2018', 'Lưu trữ hồ sơ chứng minh thu hồi quyền truy cập API vào kho tài liệu an toàn.', 'Đội ngũ Bảo mật & Pháp chế', 'resolved')
 ON CONFLICT (alert_id) DO UPDATE
 SET severity = EXCLUDED.severity, financial_risk = EXCLUDED.financial_risk;
+
+-- =====================================================================
+-- BỔ SUNG BẢNG CHO CỤM WF04 - WF06 (SOẠN THẢO, TÓM TẮT & SO SÁNH HĐ)
+-- =====================================================================
+
+CREATE TABLE IF NOT EXISTS contract_templates (
+    id VARCHAR(100) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    contract_type VARCHAR(100) NOT NULL,
+    template_content TEXT NOT NULL,
+    required_fields JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contract_drafts (
+    id VARCHAR(100) PRIMARY KEY,
+    template_id VARCHAR(100),
+    contract_type VARCHAR(100) NOT NULL,
+    title VARCHAR(255),
+    party_a VARCHAR(255),
+    party_b VARCHAR(255),
+    preview_content TEXT NOT NULL,
+    input_data JSONB,
+    status VARCHAR(50) DEFAULT 'DRAFT',
+    created_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contract_summaries (
+    id VARCHAR(100) PRIMARY KEY,
+    contract_id VARCHAR(100),
+    contract_type VARCHAR(100),
+    summary TEXT NOT NULL,
+    key_points JSONB,
+    classification VARCHAR(150),
+    tags JSONB,
+    risk_level VARCHAR(30) DEFAULT 'LOW',
+    model_name VARCHAR(50),
+    created_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contract_comparisons (
+    id VARCHAR(100) PRIMARY KEY,
+    contract_id_v1 VARCHAR(100),
+    contract_id_v2 VARCHAR(100),
+    summary_changes TEXT NOT NULL,
+    added_clauses JSONB,
+    removed_clauses JSONB,
+    modified_clauses JSONB,
+    risk_impact VARCHAR(30) DEFAULT 'LOW',
+    diff_stats JSONB,
+    model_name VARCHAR(50),
+    created_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO contract_templates (id, name, contract_type, template_content, required_fields)
+VALUES (
+    'TPL-SERVICE-01',
+    'Hợp đồng Cung cấp Dịch vụ Phần mềm Chuẩn',
+    'SERVICE',
+    E'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nHỢP ĐỒNG CUNG CẤP DỊCH VỤ\n\nBên A (Bên sử dụng dịch vụ): {{partyA}}\nBên B (Bên cung cấp dịch vụ): {{partyB}}\n\nĐiều 1: Nội dung dịch vụ\n{{scope}}\n\nĐiều 2: Giá trị hợp đồng và thanh toán\nTổng giá trị hợp đồng: {{contractValue}}. Phương thức thanh toán: {{paymentTerms}}.\n\nĐiều 3: Thời hạn thực hiện\nTừ ngày {{startDate}} đến ngày {{endDate}}.\n\nĐiều 4: Bảo mật và phạt vi phạm\nCác bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm.',
+    '["partyA", "partyB", "scope", "contractValue"]'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;
