@@ -8,7 +8,7 @@
       "typeVersion": 2,
       "position": [
         0,
-        0
+        180
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -23,8 +23,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
-        0
+        200,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -61,8 +61,8 @@
         "options": {}
       },
       "position": [
-        440,
-        0
+        400,
+        180
       ]
     },
     {
@@ -71,8 +71,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
-        0
+        600,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -109,8 +109,8 @@
         "options": {}
       },
       "position": [
-        880,
-        0
+        800,
+        180
       ]
     },
     {
@@ -119,8 +119,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        0
+        1000,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -133,8 +133,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
-        0
+        1200,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -171,8 +171,8 @@
         "options": {}
       },
       "position": [
-        1540,
-        0
+        1400,
+        180
       ]
     },
     {
@@ -181,8 +181,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
-        0
+        1600,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -195,8 +195,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        0
+        1800,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -209,8 +209,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        0
+        2000,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -223,8 +223,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
-        0
+        2200,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -237,8 +237,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
-        0
+        2400,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -251,8 +251,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
-        0
+        2600,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -265,8 +265,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
-        0
+        2800,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -279,8 +279,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3300,
-        0
+        3000,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -293,8 +293,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3520,
-        0
+        3200,
+        180
       ],
       "parameters": {
         "respondWith": "json",
@@ -311,8 +311,8 @@
         "jsCode": "const d=$json; d.preamble=d.lines; d.clauses=[]; d.warnings=['Không nhận diện được tiêu đề dạng Điều 1; xem phần preamble.'];return {json:d};"
       },
       "position": [
-        2200,
-        190
+        2400,
+        470
       ]
     },
     {
@@ -328,9 +328,57 @@
         }
       },
       "position": [
-        3520,
-        360
+        3200,
+        700
       ]
+    },
+    {
+      "id": "192f14b2-38e4-4ebb-a3a5-0d3e35860804",
+      "name": "01 · Nhận và kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        40
+      ],
+      "parameters": {
+        "content": "## 01 · Nhận và kiểm tra",
+        "width": 1200,
+        "height": 310,
+        "color": 4
+      }
+    },
+    {
+      "id": "fc13a482-8ba4-4ab7-899e-69ab2c0a5c90",
+      "name": "02 · Xử lý tài liệu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1150,
+        40
+      ],
+      "parameters": {
+        "content": "## 02 · Xử lý tài liệu",
+        "width": 1200,
+        "height": 310,
+        "color": 5
+      }
+    },
+    {
+      "id": "7610a4aa-166e-412b-813d-c9366147eabe",
+      "name": "03 · Hoàn thiện kết quả",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2350,
+        40
+      ],
+      "parameters": {
+        "content": "## 03 · Hoàn thiện kết quả",
+        "width": 1000,
+        "height": 310,
+        "color": 6
+      }
     }
   ],
   "connections": {
