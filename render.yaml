@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: legalflow-frontend
+    env: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://daily-phil-translated-decimal.trycloudflare.com/api/*
+      - type: rewrite
+        source: /n8n-webhook/*
+        destination: https://daily-phil-translated-decimal.trycloudflare.com/n8n-webhook/*
+      - type: rewrite
+        source: /api-n8n/*
+        destination: https://daily-phil-translated-decimal.trycloudflare.com/api-n8n/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
