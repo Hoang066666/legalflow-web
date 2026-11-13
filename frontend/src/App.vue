@@ -1,4 +1,42 @@
 <script setup>
+
+// Tạo UUID tương thích với cả HTTP và HTTPS.
+function generateUUID() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  if (globalThis.crypto?.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+    const hex = Array.from(bytes, b =>
+      b.toString(16).padStart(2, "0")
+    );
+
+    return (
+      hex.slice(0, 4).join("") + "-" +
+      hex.slice(4, 6).join("") + "-" +
+      hex.slice(6, 8).join("") + "-" +
+      hex.slice(8, 10).join("") + "-" +
+      hex.slice(10, 16).join("")
+    );
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
+    /[xy]/g,
+    c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    }
+  );
+}
+
+
 import {ref,computed,onUnmounted} from 'vue';
 import {Scale,LayoutDashboard,Files,BookOpen,ClipboardCheck,CalendarClock,ShieldAlert,GitBranch,Users,Settings,Plus,Menu,X,ArrowUpRight} from 'lucide-vue-next';
 import DashboardPage from './pages/DashboardPage.vue';
@@ -43,7 +81,7 @@ function notify(message){toast.value=message;clearTimeout(toastTimer);toastTimer
 function navigate(id){view.value=id;menu.value=false}
 function createContract(){editing.value={title:'',partner:'',type:'Dịch vụ',stage:'draft',start:'',end:'',content:''};menu.value=false}
 function persist(next){try{localStorage.setItem(storageKey,JSON.stringify(next));contracts.value=next;warning.value='';return true}catch{notify('Không lưu được trên trình duyệt. Hãy kiểm tra dung lượng hoặc quyền lưu dữ liệu.');return false}}
-function saveContract(c){const next=c.id?contracts.value.map(row=>row.id===c.id?c:row):[{...c,id:crypto.randomUUID()},...contracts.value];if(persist(next)){editing.value=null;notify('Đã lưu hợp đồng demo trên trình duyệt này.')}}
+function saveContract(c){const next=c.id?contracts.value.map(row=>row.id===c.id?c:row):[{...c,id:generateUUID()},...contracts.value];if(persist(next)){editing.value=null;notify('Đã lưu hợp đồng demo trên trình duyệt này.')}}
 function resetDemo(){if(confirm('Khôi phục bộ demo ban đầu? Các hợp đồng demo bạn đã tạo trên trình duyệt này sẽ được thay thế.')){if(persist(structuredClone(demoContracts)))notify('Đã khôi phục dữ liệu demo.')}}
 </script>
 

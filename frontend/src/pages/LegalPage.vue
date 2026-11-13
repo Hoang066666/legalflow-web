@@ -1,4 +1,42 @@
 <script setup>
+
+// Tạo UUID tương thích với cả HTTP và HTTPS.
+function generateUUID() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  if (globalThis.crypto?.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+    const hex = Array.from(bytes, b =>
+      b.toString(16).padStart(2, "0")
+    );
+
+    return (
+      hex.slice(0, 4).join("") + "-" +
+      hex.slice(4, 6).join("") + "-" +
+      hex.slice(6, 8).join("") + "-" +
+      hex.slice(8, 10).join("") + "-" +
+      hex.slice(10, 16).join("")
+    );
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
+    /[xy]/g,
+    c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    }
+  );
+}
+
+
 import { ref, computed, onMounted } from "vue";
 import {
   BookOpen,
@@ -31,6 +69,7 @@ const props = defineProps({
 const emit = defineEmits(["open-contract"]);
 
 const editingLawId = ref(null);
+const isManualCreateMode = ref(false);
 
 function defaultManualForm() {
   return {
@@ -55,7 +94,7 @@ function defaultManualForm() {
 
 function normalizeLawRecord(record) {
   return {
-    id: record.id || `law-${crypto.randomUUID()}`,
+    id: record.id || `law-${generateUUID()}`,
     code: record.code || "",
     title: record.title || "",
     issuer: record.issuer || "",
@@ -325,10 +364,12 @@ const manualForm = ref(defaultManualForm());
 function resetManualForm() {
   manualForm.value = defaultManualForm();
   editingLawId.value = null;
+  isManualCreateMode.value = false;
 }
 
 function openEditLaw(law) {
   editingLawId.value = law.id;
+  isManualCreateMode.value = false;
   manualForm.value = {
     code: law.code || "",
     title: law.title || "",
@@ -352,27 +393,57 @@ function openEditLaw(law) {
 
 async function saveLawRecord(law) {
   const isEditing = Boolean(editingLawId.value);
-  const response = await fetch(
-    isEditing ? `/api/laws/${encodeURIComponent(editingLawId.value)}` : "/api/laws",
-    {
-      method: isEditing ? "PUT" : "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(normalizeLawRecord(law)),
+
+  // Tạo mới thủ công sử dụng endpoint riêng.
+  const isManualCreate = !isEditing && isManualCreateMode.value;
+
+  const endpoint = isEditing
+    ? `/api/laws/${encodeURIComponent(editingLawId.value)}`
+    : isManualCreate
+      ? "/api/laws/manual"
+      : "/api/laws";
+
+  const method = isEditing ? "PUT" : "POST";
+
+  const requestData = normalizeLawRecord({
+    ...law,
+    content: typeof law.content === "string" ? law.content : "",
+  });
+
+  const response = await fetch(endpoint, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
     },
-  );
-  const payload = await response.json();
+    body: JSON.stringify(requestData),
+  });
+
+  const payload = await response.json().catch(() => null);
+
   if (!response.ok) {
-    throw new Error(payload.message || `HTTP ${response.status}`);
+    throw new Error(
+      payload?.message || `Không lưu được văn bản (HTTP ${response.status})`
+    );
   }
+
+  // Endpoint trả về bản ghi PostgreSQL đã lưu.
   const saved = normalizeLawRecord(payload);
-  const index = laws.value.findIndex((item) => item.id === saved.id);
-  if (index >= 0) laws.value.splice(index, 1, saved);
-  else laws.value.unshift(saved);
+
+  const index = laws.value.findIndex(
+    (item) => item.id === saved.id
+  );
+
+  if (index >= 0) {
+    laws.value.splice(index, 1, saved);
+  } else {
+    laws.value.unshift(saved);
+  }
+
   await loadLaws();
-  return saved;
+
+  // Lấy lại bản ghi mới nhất sau khi tải từ database.
+  return laws.value.find((item) => item.id === saved.id) || saved;
 }
 
 async function deleteLaw(lawId) {
@@ -496,7 +567,9 @@ async function handleManualAdd() {
     summary: manualForm.value.summary,
     impactLevel: manualForm.value.impactLevel,
     actionRequired: manualForm.value.actionRequired,
-    content: manualForm.value.content,
+    content: typeof manualForm.value.content === "string"
+      ? manualForm.value.content
+      : "",
   });
 
   try {
@@ -615,14 +688,26 @@ async function runFullImpactScan() {
         <button
           class="button primary"
           @click="
-            editingLawId = null;
+            resetManualForm();
+            isManualCreateMode = true;
+            showAddModal = true;
+          "
+        >
+          <PlusCircle :size="16" />
+          Tạo văn bản
+        </button>
+        <button
+          class="button secondary"
+          @click="
+            resetManualForm();
+            isManualCreateMode = false;
             apiError = '';
             apiSearchResults = [];
             apiSelectedIndex = -1;
             showAddModal = true;
           "
         >
-          <PlusCircle :size="16" />
+          <Search :size="16" />
           Thu thập văn bản
         </button>
       </div>
@@ -944,10 +1029,60 @@ async function runFullImpactScan() {
                 </a>
               </li>
             </ul>
-            <details v-if="selectedLaw.researchContent" class="research-excerpts">
-              <summary>Xem nội dung đã lưu</summary>
-              <pre>{{ selectedLaw.researchContent }}</pre>
+            <details
+              v-if="selectedLaw.researchContent || selectedLaw.content"
+              class="research-excerpts"
+              open
+            >
+              <summary>
+                {{
+                  selectedLaw.researchContent
+                    ? "Nội dung đã trích xuất"
+                    : "Nội dung đã nhập thủ công"
+                }}
+              </summary>
+
+              <pre>{{ selectedLaw.researchContent || selectedLaw.content }}</pre>
             </details>
+          </section>
+
+          <!-- Nội dung luật được nhập và lưu thủ công -->
+          <section
+            v-if="
+              selectedLaw.content &&
+              String(selectedLaw.content).trim() &&
+              String(selectedLaw.content).trim() !==
+                String(selectedLaw.researchContent || '').trim()
+            "
+            class="legal-section"
+          >
+            <div class="section-title">
+              <FileText :size="17" />
+              <b>Nội dung luật nhập thủ công</b>
+            </div>
+
+            <div class="research-content-panel">
+              <span class="badge success">
+                Đã lưu trong PostgreSQL
+              </span>
+
+              <span class="badge neutral">
+                {{
+                  selectedLaw.content.trim().split(/\s+/).filter(Boolean).length
+                    .toLocaleString("vi-VN")
+                }} từ
+              </span>
+
+              <p class="research-disclaimer">
+                Đây là nội dung do người dùng nhập thủ công,
+                được lưu riêng trong trường content.
+              </p>
+
+              <details class="research-excerpts">
+                <summary>Xem toàn văn nội dung luật</summary>
+                <pre>{{ selectedLaw.content }}</pre>
+              </details>
+            </div>
           </section>
         </div>
 
@@ -1117,10 +1252,24 @@ async function runFullImpactScan() {
       <div class="modal law-editor-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow" style="color: #16836e"
-              >THU THẬP VĂN BẢN (WF07)</span
-            >
-            <h2>{{ editingLawId ? "Chỉnh sửa văn bản WF07" : "Tìm kiếm & Thu thập từ API pháp luật" }}</h2>
+            <span class="eyebrow" style="color: #16836e">
+              {{
+                isManualCreateMode
+                  ? "TẠO VĂN BẢN THỦ CÔNG"
+                  : editingLawId
+                    ? "CHỈNH SỬA VĂN BẢN"
+                    : "THU THẬP VĂN BẢN (WF07)"
+              }}
+            </span>
+            <h2>
+              {{
+                isManualCreateMode
+                  ? "Tạo văn bản pháp luật mới"
+                  : editingLawId
+                    ? "Chỉnh sửa văn bản"
+                    : "Tìm kiếm & Thu thập từ API pháp luật"
+              }}
+            </h2>
           </div>
           <button
             class="icon-button"
@@ -1131,14 +1280,14 @@ async function runFullImpactScan() {
           </button>
         </div>
 
-        <div v-if="!editingLawId" class="tabs modal-tabs">
+        <div v-if="!editingLawId && !isManualCreateMode" class="tabs modal-tabs">
           <button class="selected">
             <Search :size="13" /> Tìm từ Web API
           </button>
         </div>
 
         <!-- Chế độ 1: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
-        <div v-if="!editingLawId">
+        <div v-if="!editingLawId && !isManualCreateMode">
           <p class="muted" style="font-size: 11px; margin-bottom: 14px">
             Nhập từ khóa tìm kiếm để truy vấn trực tiếp cơ sở dữ liệu văn bản
             quy phạm pháp luật Việt Nam qua
@@ -1311,8 +1460,14 @@ async function runFullImpactScan() {
           <div class="edit-form-intro">
             <div class="edit-form-icon"><FileText :size="19" /></div>
             <div>
-              <b>Thông tin văn bản đã thu thập</b>
-              <p>Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09.</p>
+              <b>{{ isManualCreateMode ? "Thông tin văn bản mới" : "Thông tin văn bản đã thu thập" }}</b>
+              <p>
+                {{
+                  isManualCreateMode
+                    ? "Nhập thông tin văn bản pháp luật để lưu trực tiếp vào PostgreSQL."
+                    : "Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09."
+                }}
+              </p>
             </div>
           </div>
 
@@ -1385,7 +1540,7 @@ async function runFullImpactScan() {
               Hủy
             </button>
             <button class="button primary" @click="handleManualAdd">
-              Lưu thay đổi
+              {{ isManualCreateMode ? "Lưu văn bản" : "Lưu thay đổi" }}
             </button>
           </div>
         </div>

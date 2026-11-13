@@ -967,6 +967,79 @@ app.post('/api/legal-research', asyncRoute(async (req, res) => {
   });
 }));
 
+
+// ============================================================
+// TẠO VĂN BẢN PHÁP LUẬT THỦ CÔNG
+// POST /api/laws/manual
+// content và research_content được lưu độc lập.
+// ============================================================
+
+app.post('/api/laws/manual', asyncRoute(async (req, res) => {
+  const manualInput = {
+    ...req.body,
+
+    // Xác định nguồn tạo dữ liệu
+    source: 'Nhập thủ công',
+
+    // Không giả mạo dữ liệu trích xuất WF07
+    researchSummary: null,
+    researchContent: null,
+    researchSources: [],
+
+    // Nội dung nhập tay chưa được xác minh tự động
+    contentStatus: 'PREVIEW_ONLY',
+  };
+
+  const law = normalizeLaw(manualInput);
+
+  const { rows } = await pool.query(
+    `INSERT INTO laws (
+       id, code, title, issuer, issue_date, effective_date,
+       field, source, source_url, status, summary,
+       research_summary, key_changes, research_content,
+       research_sources, content_status, content,
+       impact_level, action_required, affected_contract_types,
+       affected_demo_contract_ids, impact_assessment, api_payload
+     ) VALUES (
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+       $11, $12, $13::jsonb, $14, $15::jsonb, $16, $17,
+       $18, $19, $20::jsonb, $21::jsonb, $22, $23::jsonb
+     )
+     RETURNING *`,
+    [
+      law.id,
+      law.code,
+      law.title,
+      law.issuer,
+      law.issueDate,
+      law.effectiveDate,
+      law.field,
+      law.source,
+      law.sourceUrl,
+      law.status,
+      law.summary,
+      law.researchSummary,
+      law.keyChanges,
+      law.researchContent,
+      law.researchSources,
+      law.contentStatus,
+      law.content,
+      law.impactLevel,
+      law.actionRequired,
+      law.affectedContractTypes,
+      law.affectedDemoContractIds,
+      law.impactAssessment,
+      law.apiPayload,
+    ],
+  );
+
+  console.log(
+    `[MANUAL LAW] Created ${rows[0].code}, content length: ${rows[0].content?.length || 0}`
+  );
+
+  res.status(201).json(mapLaw(rows[0]));
+}));
+
 app.post('/api/laws', asyncRoute(async (req, res) => {
   const law = normalizeLaw(req.body);
   const { rows } = await pool.query(
@@ -991,7 +1064,25 @@ app.post('/api/laws', asyncRoute(async (req, res) => {
 }));
 
 app.put('/api/laws/:id', asyncRoute(async (req, res) => {
-  const law = normalizeLaw({ ...req.body, id: req.params.id });
+  // Lấy bản ghi hiện tại trước khi cập nhật để tránh mất dữ liệu.
+  const currentResult = await pool.query(
+    'SELECT * FROM laws WHERE id = $1',
+    [req.params.id]
+  );
+
+  if (!currentResult.rows.length) {
+    throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
+  }
+
+  const currentLaw = mapLaw(currentResult.rows[0]);
+
+  // Dữ liệu mới ghi đè trường được gửi lên.
+  // Các trường không được gửi sẽ giữ nguyên giá trị cũ.
+  const law = normalizeLaw({
+    ...currentLaw,
+    ...req.body,
+    id: req.params.id,
+  });
   const { rows } = await pool.query(
     `UPDATE laws SET
        code = $2, title = $3, issuer = $4, issue_date = $5, effective_date = $6, field = $7,
