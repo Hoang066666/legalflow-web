@@ -1,4 +1,36 @@
 <script setup>
+
+// UUID tương thích với HTTP và HTTPS.
+function generateUUID() {
+  const bytes = new Uint8Array(16);
+
+  if (
+    globalThis.crypto &&
+    typeof globalThis.crypto.getRandomValues === "function"
+  ) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+  const hex = Array.from(bytes, b =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+
+  return (
+    hex.slice(0, 8) + "-" +
+    hex.slice(8, 12) + "-" +
+    hex.slice(12, 16) + "-" +
+    hex.slice(16, 20) + "-" +
+    hex.slice(20)
+  );
+}
+
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   Scale, LayoutDashboard, Files, BookOpen, ClipboardCheck,
@@ -190,7 +222,7 @@ function persist(next) {
 function saveContract(c) {
   const next = c.id
     ? contracts.value.map(row => row.id === c.id ? c : row)
-    : [{ ...c, id: crypto.randomUUID() }, ...contracts.value];
+    : [{ ...c, id: generateUUID() }, ...contracts.value];
   if (persist(next)) {
     editing.value = null;
     notify('Đã lưu hợp đồng demo trên trình duyệt này.');
