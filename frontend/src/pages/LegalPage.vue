@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import {
   BookOpen,
   Search,
@@ -140,7 +140,31 @@ async function loadLaws() {
   }
 }
 
-onMounted(loadLaws);
+async function loadLawsSilent() {
+  try {
+    const response = await fetch("/api/laws", {
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(payload)) {
+      laws.value = payload.map((law) => normalizeLawRecord(law));
+    }
+  } catch {}
+}
+
+let lawsPollTimer = null;
+onMounted(() => {
+  loadLaws();
+  lawsPollTimer = setInterval(() => {
+    if (!activeLaw.value && !isAddingManual.value && !isDocUploading.value && !isWf08Running.value && !isWf09Running.value) {
+      loadLawsSilent();
+    }
+  }, 4000);
+});
+
+onUnmounted(() => {
+  if (lawsPollTimer) clearInterval(lawsPollTimer);
+});
 
 async function runWf08Summary(law) {
   if (isWf08Running.value) return;

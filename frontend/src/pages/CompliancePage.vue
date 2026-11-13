@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -111,6 +111,31 @@ async function loadEvaluation(contractId) {
     // Backend offline: dữ liệu local vẫn hiển thị bình thường
   }
 }
+
+// Tự động đồng bộ tuân thủ từ database nhóm mỗi 4 giây
+let compliancePollTimer = null;
+onMounted(() => {
+  compliancePollTimer = setInterval(async () => {
+    if (selectedContractId.value && !isScanning.value) {
+      try {
+        const resp = await fetch(`/api/compliance/${encodeURIComponent(selectedContractId.value)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.evaluations && Object.keys(data.evaluations).length > 0) {
+            evaluations.value = {
+              ...evaluations.value,
+              ...data.evaluations
+            };
+          }
+        }
+      } catch {}
+    }
+  }, 4000);
+});
+
+onUnmounted(() => {
+  if (compliancePollTimer) clearInterval(compliancePollTimer);
+});
 
 // Theo dõi khi đổi hợp đồng
 watch(selectedContractId, (newId) => {

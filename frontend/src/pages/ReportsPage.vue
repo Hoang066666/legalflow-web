@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   ShieldAlert,
   AlertOctagon,
@@ -68,44 +68,29 @@ function initialAlerts() {
 const alerts = ref(initialAlerts());
 const activeTab = ref('alerts'); // 'alerts' | 'report'
 
-// Đồng bộ từ PostgreSQL Backend
+// Đồng bộ từ PostgreSQL Backend thời gian thực cho cả nhóm
 async function syncFromBackend() {
   try {
     const res = await fetch('/api/alerts');
     if (res.ok) {
       const dbRows = await res.json();
       if (Array.isArray(dbRows) && dbRows.length > 0) {
-        dbRows.forEach(row => {
-          const alertCode = row.alertId || row.id;
-          const idx = alerts.value.findIndex(
-            a => a.id === alertCode || a.title.toLowerCase() === row.title.toLowerCase()
-          );
-          const mappedItem = {
-            id: alertCode,
-            contractId: row.contractId,
-            contractTitle: row.contractTitle || 'Hợp đồng',
-            partner: row.partner || 'Đối tác',
-            source: row.source || 'compliance',
-            severity: row.severity || 'warning',
-            title: row.title,
-            description: row.description || '',
-            legalBasis: row.legalBasis || '',
-            financialRisk: row.financialRisk || '',
-            recommendation: row.recommendation || '',
-            status: row.status || 'new',
-            createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
-            assignedTo: row.assignedTo || 'Hoàng (Phòng Pháp chế)'
-          };
-
-          if (idx >= 0) {
-            alerts.value[idx] = {
-              ...alerts.value[idx],
-              ...mappedItem
-            };
-          } else {
-            alerts.value.unshift(mappedItem);
-          }
-        });
+        alerts.value = dbRows.map(row => ({
+          id: row.alertId || (row.id ? `ALT-${row.id}` : `ALT-${Date.now()}`),
+          contractId: row.contractId,
+          contractTitle: row.contractTitle || 'Hợp đồng',
+          partner: row.partner || 'Đối tác',
+          source: row.source || 'compliance',
+          severity: row.severity || 'warning',
+          title: row.title,
+          description: row.description || '',
+          legalBasis: row.legalBasis || '',
+          financialRisk: row.financialRisk || '',
+          recommendation: row.recommendation || '',
+          status: row.status || 'new',
+          createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
+          assignedTo: row.assignedTo || 'Hoàng (Phòng Pháp chế)'
+        }));
         persistAlerts();
       }
     }
@@ -114,7 +99,16 @@ async function syncFromBackend() {
   }
 }
 
-syncFromBackend();
+// Khởi chạy đồng bộ thời gian thực mỗi 4 giây cho cả nhóm
+let reportPollTimer = null;
+onMounted(() => {
+  syncFromBackend();
+  reportPollTimer = setInterval(syncFromBackend, 4000);
+});
+
+onUnmounted(() => {
+  if (reportPollTimer) clearInterval(reportPollTimer);
+});
 
 // Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
 watch(() => props.contracts, (newList) => {
@@ -184,6 +178,7 @@ async function setAlertStatus(alertItem, newStatus) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus })
     });
+    syncFromBackend();
   } catch (e) {
     // Offline
   }
@@ -200,6 +195,7 @@ async function deleteAlert(id) {
       await fetch(`/api/alerts/${encodeURIComponent(id)}`, {
         method: 'DELETE'
       });
+      syncFromBackend();
     } catch (e) {
       // Offline
     }
@@ -279,6 +275,7 @@ async function runAutoAggregate() {
 
     persistAlerts();
     isAggregating.value = false;
+    syncFromBackend();
 
     if (usedN8n) {
       autoNotice.value = addedCount > 0
@@ -369,6 +366,7 @@ async function submitNewAlert() {
       const saved = await res.json();
       if (saved && saved.alertId) item.id = saved.alertId;
       persistAlerts();
+      syncFromBackend();
     }
   } catch (e) {
     // Offline

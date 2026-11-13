@@ -218,7 +218,11 @@ onMounted(() => {
 
   fetchContracts();
   checkSystemHealth();
-  healthTimer = setInterval(checkSystemHealth, 15000);
+  // Tự động đồng bộ Hợp đồng và Trạng thái hệ thống từ Database chung mỗi 5 giây cho cả nhóm
+  healthTimer = setInterval(() => {
+    checkSystemHealth();
+    fetchContracts();
+  }, 5000);
 });
 
 onUnmounted(() => {
@@ -297,6 +301,21 @@ async function saveContract(c) {
     notify('Đã lưu hợp đồng đồng bộ hệ thống.');
     fetchContracts();
   }
+}
+
+async function deleteContract(id) {
+  if (!confirm('Bạn có chắc muốn xóa hợp đồng này khỏi cơ sở dữ liệu chung của nhóm?')) return;
+  try {
+    const res = await fetch(`/api/contracts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('API delete failed');
+  } catch (e) {
+    console.warn('API delete error, deleting locally:', e);
+  }
+  const next = contracts.value.filter(c => c.id !== id);
+  contracts.value = next;
+  persist(next);
+  notify('Đã xóa hợp đồng khỏi hệ thống nhóm.');
+  fetchContracts();
 }
 
 function resetDemo() {
@@ -457,6 +476,7 @@ function resetDemo() {
             :today="today"
             @new="createContract"
             @open="editing = { ...$event }"
+            @delete="deleteContract"
             @refresh="fetchContracts"
           />
           <ContractStudioPage v-else-if="view === 'studio'" @navigate="navigate" />
@@ -484,7 +504,13 @@ function resetDemo() {
           />
           <WorkflowsPage v-else-if="view === 'workflows'" @navigate="navigate" />
           <TeamPage v-else-if="view === 'team'" />
-          <SettingsPage v-else-if="view === 'settings'" @reset="resetDemo" />
+          <SettingsPage
+            v-else-if="view === 'settings'"
+            :health="health"
+            :contract-count="contracts.length"
+            @refresh="() => { checkSystemHealth(); fetchContracts(); }"
+            @reset="resetDemo"
+          />
         </div>
 
         <!-- Footer -->

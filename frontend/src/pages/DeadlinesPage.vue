@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   CalendarClock,
   Clock,
@@ -69,20 +69,7 @@ async function syncFromBackend() {
     if (res.ok) {
       const dbRows = await res.json();
       if (Array.isArray(dbRows) && dbRows.length > 0) {
-        // Hợp nhất dữ liệu từ database vào danh sách hiện tại
-        dbRows.forEach(row => {
-          const idx = obligations.value.findIndex(
-            o => o.contractId === row.contractId && o.title.toLowerCase() === row.title.toLowerCase()
-          );
-          if (idx >= 0) {
-            obligations.value[idx] = {
-              ...obligations.value[idx],
-              ...row
-            };
-          } else {
-            obligations.value.unshift(row);
-          }
-        });
+        obligations.value = dbRows;
         persistObligations();
       }
     }
@@ -91,8 +78,16 @@ async function syncFromBackend() {
   }
 }
 
-// Khởi chạy đồng bộ khi trang được nạp
-syncFromBackend();
+// Khởi chạy đồng bộ thời gian thực mỗi 4 giây cho cả nhóm
+let deadlinePollTimer = null;
+onMounted(() => {
+  syncFromBackend();
+  deadlinePollTimer = setInterval(syncFromBackend, 4000);
+});
+
+onUnmounted(() => {
+  if (deadlinePollTimer) clearInterval(deadlinePollTimer);
+});
 
 // Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
 watch(() => props.contracts, (newList) => {
@@ -156,6 +151,7 @@ async function toggleCompleted(obl) {
         completedAt: completedDate
       })
     });
+    syncFromBackend();
   } catch (e) {
     // Không chặn UI nếu mạng ngắt quãng
   }
@@ -172,6 +168,7 @@ async function deleteObligation(id) {
       await fetch(`/api/obligations/${encodeURIComponent(id)}`, {
         method: 'DELETE'
       });
+      syncFromBackend();
     } catch (e) {
       // Bỏ qua nếu offline
     }
@@ -316,6 +313,7 @@ async function submitNewObligation() {
       const saved = await res.json();
       if (saved && saved.id) item.id = saved.id;
       persistObligations();
+      syncFromBackend();
     }
   } catch (e) {
     // Offline fallback
