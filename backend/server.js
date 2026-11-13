@@ -338,8 +338,20 @@ app.get('/api/health', asyncRoute(async (_req, res) => {
   res.json({ ok: true, service: 'legalflow-api', database: 'postgresql' });
 }));
 
+app.get('/api/contracts', asyncRoute(async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, title, partner, type, stage,
+            TO_CHAR(start_date, 'YYYY-MM-DD') AS start,
+            TO_CHAR(end_date, 'YYYY-MM-DD') AS end,
+            content, created_at, updated_at
+     FROM contracts
+     ORDER BY created_at DESC`
+  );
+  res.json(rows);
+}));
+
 app.post('/api/contracts', asyncRoute(async (req, res) => {
-  const { title, partner, type, content } = req.body ?? {};
+  const { id: reqId, title, partner, type, content, stage, start, end } = req.body ?? {};
   const fields = [[title, 255], [partner, 255], [type, 100]];
 
   if (
@@ -359,18 +371,38 @@ app.post('/api/contracts', asyncRoute(async (req, res) => {
     });
   }
 
-  const id = randomUUID();
-  await pool.query(
-    `INSERT INTO contracts (id, title, partner, type, content)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [id, title.trim(), partner.trim(), type.trim(), content]
+  const id = (typeof reqId === 'string' && reqId.trim()) ? reqId.trim() : randomUUID();
+  const contractStage = (typeof stage === 'string' && stage.trim()) ? stage.trim() : 'draft';
+  const startDate = (typeof start === 'string' && start.trim()) ? start.trim() : null;
+  const endDate = (typeof end === 'string' && end.trim()) ? end.trim() : null;
+
+  const { rows } = await pool.query(
+    `INSERT INTO contracts (id, title, partner, type, stage, start_date, end_date, content)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (id) DO UPDATE
+     SET title = EXCLUDED.title,
+         partner = EXCLUDED.partner,
+         type = EXCLUDED.type,
+         stage = EXCLUDED.stage,
+         start_date = COALESCE(EXCLUDED.start_date, contracts.start_date),
+         end_date = COALESCE(EXCLUDED.end_date, contracts.end_date),
+         content = EXCLUDED.content,
+         updated_at = CURRENT_TIMESTAMP
+     RETURNING id, title, partner, type, stage,
+               TO_CHAR(start_date, 'YYYY-MM-DD') AS start,
+               TO_CHAR(end_date, 'YYYY-MM-DD') AS end,
+               content`,
+    [id, title.trim(), partner.trim(), type.trim(), contractStage, startDate, endDate, content]
   );
-  res.status(201).json({ id });
+  res.status(201).json(rows[0] || { id });
 }));
 
 app.get('/api/contracts/:id', asyncRoute(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT id, title, partner, type, content
+    `SELECT id, title, partner, type, stage,
+            TO_CHAR(start_date, 'YYYY-MM-DD') AS start,
+            TO_CHAR(end_date, 'YYYY-MM-DD') AS end,
+            content, created_at, updated_at
      FROM contracts WHERE id = $1`,
     [req.params.id]
   );
@@ -380,6 +412,17 @@ app.get('/api/contracts/:id', asyncRoute(async (req, res) => {
   }
 
   res.json(rows[0]);
+}));
+
+app.delete('/api/contracts/:id', asyncRoute(async (req, res) => {
+  const { rowCount } = await pool.query(
+    'DELETE FROM contracts WHERE id = $1',
+    [req.params.id]
+  );
+  if (!rowCount) {
+    return res.status(404).json({ error: 'Không tìm thấy hợp đồng.' });
+  }
+  res.json({ ok: true });
 }));
 
 

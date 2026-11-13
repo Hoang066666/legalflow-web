@@ -2,9 +2,11 @@
 import { ref } from 'vue';
 import {
   FileText, Sparkles, GitCompare, Download, ArrowRight,
-  CheckCircle2, AlertTriangle, ShieldCheck, Tag, Copy, Check
+  CheckCircle2, AlertTriangle, ShieldCheck, Tag, Copy, Check, Clock3
 } from 'lucide-vue-next';
 import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
+
+const emit = defineEmits(['navigate']);
 
 const activeTab = ref('wf04');
 const loading = ref(false);
@@ -164,8 +166,15 @@ function useDraftForSummary() {
   if (text) {
     wf05Form.value.content = text;
     wf05Form.value.contractType = wf04Form.value.contractType;
+    wf05Form.value.contractId = wf04Result.value.draftId || wf04Result.value.id || '';
   }
   activeTab.value = 'wf05';
+  errorMsg.value = '';
+}
+
+function useSummaryForCompare() {
+  wf06Form.value.contentV1 = wf05Form.value.content;
+  activeTab.value = 'wf06';
   errorMsg.value = '';
 }
 
@@ -383,6 +392,19 @@ function copyText(txt) {
               <li v-for="(ob, idx) in wf05Result.keyPoints.obligations" :key="idx">{{ ob }}</li>
             </ul>
           </div>
+        </div>
+
+        <!-- Action Row chuyển tiếp luồng -->
+        <div style="display: flex; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap;">
+          <button class="button secondary" style="font-size: 11.5px; padding: 6px 12px;" @click="useSummaryForCompare">
+            Chuyển sang WF06 So sánh phiên bản <ArrowRight :size="13" />
+          </button>
+          <button class="button secondary" style="font-size: 11.5px; padding: 6px 12px; color: #f59e0b;" @click="emit('navigate', 'compliance')">
+            <ShieldCheck :size="13" /> Sang WF10 Rà soát Checklist tuân thủ
+          </button>
+          <button class="button secondary" style="font-size: 11.5px; padding: 6px 12px; color: #10b981;" @click="emit('navigate', 'deadlines')">
+            <Clock3 :size="13" /> Sang WF11 Quản lý Mốc hạn
+          </button>
         </div>
       </div>
     </section>

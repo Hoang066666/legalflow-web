@@ -8,6 +8,7 @@
         "responseMode": "lastNode",
         "options": {}
       },
+      "webhookId": "wf09-impact-analysis",
       "id": "wf09-node-01-webhook",
       "name": "Bước 01a - Webhook Trigger (Từ WF08/UI)",
       "type": "n8n-nodes-base.webhook",
