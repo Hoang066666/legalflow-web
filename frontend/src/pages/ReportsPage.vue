@@ -109,6 +109,19 @@ onUnmounted(() => {
   if (reportPollTimer) clearInterval(reportPollTimer);
 });
 
+// Form thêm cảnh báo mới
+const newAlert = ref({
+  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
+  source: 'compliance',
+  severity: 'warning',
+  title: '',
+  description: '',
+  legalBasis: '',
+  financialRisk: '',
+  recommendation: '',
+  assignedTo: 'Hoàng (Phòng Pháp chế)'
+});
+
 // Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
 watch(() => props.contracts, (newList) => {
   if (newList && newList.length > 0 && !newAlert.value.contractId) {
@@ -141,19 +154,6 @@ function loadAiDossier() {
 const initialAi = loadAiDossier();
 const aiExecutiveSummary = ref(initialAi.executiveSummary || '');
 const aiActionPlan = ref(Array.isArray(initialAi.actionPlan30Days) ? initialAi.actionPlan30Days : []);
-
-// Form thêm cảnh báo mới
-const newAlert = ref({
-  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
-  source: 'compliance',
-  severity: 'warning',
-  title: '',
-  description: '',
-  legalBasis: '',
-  financialRisk: '',
-  recommendation: '',
-  assignedTo: 'Hoàng (Phòng Pháp chế)'
-});
 
 // Lưu vào localStorage
 function persistAlerts() {

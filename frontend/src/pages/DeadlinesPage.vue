@@ -88,6 +88,19 @@ onUnmounted(() => {
   if (deadlinePollTimer) clearInterval(deadlinePollTimer);
 });
 
+// Form thêm nghĩa vụ mới
+const newObligation = ref({
+  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
+  type: 'payment',
+  title: '',
+  dueDate: '',
+  responsibleParty: 'internal',
+  responsiblePartyName: 'Bên mình (Bộ phận chuyên môn)',
+  clauseRef: '',
+  amount: '',
+  notes: ''
+});
+
 // Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
 watch(() => props.contracts, (newList) => {
   if (newList && newList.length > 0 && !newObligation.value.contractId) {
@@ -107,19 +120,6 @@ const addModalOpen = ref(false);
 const exportModalOpen = ref(false);
 const autoExtractNotice = ref('');
 const isExtracting = ref(false);
-
-// Form thêm nghĩa vụ mới
-const newObligation = ref({
-  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
-  type: 'payment',
-  title: '',
-  dueDate: '',
-  responsibleParty: 'internal',
-  responsiblePartyName: 'Bên mình (Bộ phận chuyên môn)',
-  clauseRef: '',
-  amount: '',
-  notes: ''
-});
 
 // Lưu vào localStorage
 function persistObligations() {
