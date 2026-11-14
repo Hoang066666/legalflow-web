@@ -14,65 +14,193 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: legalflow-feature-sang
+  cancel-in-progress: false
+
 jobs:
+
+  # ==========================================
+  # CI: BUILD AND PUSH DOCKER IMAGES
+  # ==========================================
+
   build-and-push:
     name: Build and Push Images
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Lấy mã nguồn từ GitHub
+
       - name: Checkout source code
         uses: actions/checkout@v6
 
-      # 2. Đăng nhập Docker Hub
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 3. Thiết lập Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # 4. Build và Push Backend
+      # Build Backend
       - name: Build and Push Backend Image
         uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
-
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/legalflow-backend:feature-sang
-            ${{ secrets.DOCKERHUB_USERNAME }}/legalflow-backend:sha-${{ github.sha }}
-
+            lesang18/legalflow-backend:feature-sang
+            lesang18/legalflow-backend:sha-${{ github.sha }}
           cache-from: type=gha,scope=legalflow-backend
           cache-to: type=gha,mode=max,scope=legalflow-backend
 
-      # 5. Build và Push Frontend
+      # Build Frontend
       - name: Build and Push Frontend Image
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
-
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/legalflow-frontend:feature-sang
-            ${{ secrets.DOCKERHUB_USERNAME }}/legalflow-frontend:sha-${{ github.sha }}
-
+            lesang18/legalflow-frontend:feature-sang
+            lesang18/legalflow-frontend:sha-${{ github.sha }}
           cache-from: type=gha,scope=legalflow-frontend
           cache-to: type=gha,mode=max,scope=legalflow-frontend
 
-      # 6. Thông báo kết quả
-      - name: Build completed
+  # ==========================================
+  # CD: DEPLOY TO AWS LIGHTSAIL
+  # ==========================================
+
+  deploy:
+    name: Deploy to AWS Lightsail
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Configure SSH
+      - name: Configure SSH
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+
         run: |
-          echo "================================="
-          echo "LEGALFLOW IMAGE BUILD SUCCESS"
-          echo "================================="
-          echo "Backend image:"
-          echo "${{ secrets.DOCKERHUB_USERNAME }}/legalflow-backend:feature-sang"
-          echo ""
-          echo "Frontend image:"
-          echo "${{ secrets.DOCKERHUB_USERNAME }}/legalflow-frontend:feature-sang"
+          set -euo pipefail
+
+          : "${LIGHTSAIL_HOST:?Missing LIGHTSAIL_HOST}"
+          : "${LIGHTSAIL_USER:?Missing LIGHTSAIL_USER}"
+          : "${LIGHTSAIL_SSH_KEY:?Missing LIGHTSAIL_SSH_KEY}"
+          : "${LIGHTSAIL_KNOWN_HOSTS:?Missing LIGHTSAIL_KNOWN_HOSTS}"
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" \
+            > ~/.ssh/id_ed25519
+
+          printf '%s\n' "$LIGHTSAIL_KNOWN_HOSTS" \
+            > ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/known_hosts
+
+      # Deploy
+      - name: Pull images and update LegalFlow
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+
+        run: |
+          set -euo pipefail
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            "$LIGHTSAIL_USER@$LIGHTSAIL_HOST" \
+            'bash -se' <<'REMOTE'
+
+          set -Eeuo pipefail
+
+          echo "===================================="
+          echo "LEGALFLOW PRODUCTION DEPLOYMENT"
+          echo "===================================="
+
+          cd /opt/legalflow
+
+          # Check production configuration
+          test -f .env
+          test -f docker-compose.prod.yml
+
+          sudo -n docker compose \
+            -f docker-compose.prod.yml config -q
+
+          # Pull new Docker Images
+          echo "[1/4] Pulling Docker Images..."
+
+          sudo -n docker compose \
+            -f docker-compose.prod.yml \
+            pull backend frontend
+
+          # Recreate only Backend and Frontend
+          echo "[2/4] Updating containers..."
+
+          sudo -n docker compose \
+            -f docker-compose.prod.yml \
+            up -d --no-build --no-deps backend frontend
+
+          # Wait for Backend healthcheck
+          echo "[3/4] Waiting for Backend..."
+
+          health="starting"
+
+          for i in $(seq 1 30); do
+
+              health=$(sudo -n docker inspect \
+                --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                legalflow-api)
+
+              if [ "$health" = "healthy" ]; then
+                  break
+              fi
+
+              if [ "$health" = "unhealthy" ] || [ "$health" = "exited" ]; then
+                  sudo -n docker logs --tail=80 legalflow-api
+                  exit 1
+              fi
+
+              sleep 5
+          done
+
+          if [ "$health" != "healthy" ]; then
+              echo "Backend healthcheck timed out"
+              sudo -n docker logs --tail=80 legalflow-api
+              exit 1
+          fi
+
+          # Test Backend API
+          curl -fsS http://127.0.0.1:3001/health > /dev/null
+
+          # Test HTTPS origin
+          echo "[4/4] Checking Frontend HTTPS..."
+
+          curl -kfsSI \
+            --max-time 20 \
+            --resolve legalflow.dpdns.org:443:127.0.0.1 \
+            https://legalflow.dpdns.org/ > /dev/null
+
+          # Display production status
+          echo "===================================="
+          echo "DEPLOYMENT SUCCESS"
+          echo "===================================="
+
+          sudo -n docker compose \
+            -f docker-compose.prod.yml ps
+
+          REMOTE
