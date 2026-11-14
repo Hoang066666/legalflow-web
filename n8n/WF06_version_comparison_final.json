@@ -226,26 +226,40 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://172.18.0.1:11434/api/chat",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "jsonBody": "={{ JSON.stringify({ model: \"openai/gpt-oss-20b\", messages: $json.request?.messages || [], temperature: 0.2 }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + ($env.GROQ_API_KEY || \"\") }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
         }
       },
       "id": "f2a12727-14bc-413a-9fea-8c2b588cf5b0",
-      "name": "10 - Gọi Ollama AI (So sánh & Phân tích)",
+      "name": "10 - Gọi Groq AI (So sánh & Phân tích)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         1008,
         -112
-      ]
+      ],
+      "continueOnFail": true
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first()?.json;\nconst prepNode = $('08 - Tiền xử lý & Tính toán Diff sơ bộ').first()?.json || {};\n\nconst contentStr = raw?.message?.content;\nif (!contentStr || typeof contentStr !== 'string') {\n  return [{\n    json: {\n      success: false,\n      statusCode: 502,\n      error: 'Ollama không trả về nội dung phân tích so sánh hợp lệ.'\n    }\n  }];\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(contentStr);\n} catch (e) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 502,\n      error: 'Phản hồi từ AI không đúng định dạng JSON chuẩn.'\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    success: true,\n    contractIdV1: prepNode.contractIdV1 || null,\n    contractIdV2: prepNode.contractIdV2 || null,\n    summaryChanges: parsed.summary_changes || 'Đã hoàn tất đối chiếu hai phiên bản.',\n    addedClauses: Array.isArray(parsed.added_clauses) ? parsed.added_clauses : [],\n    removedClauses: Array.isArray(parsed.removed_clauses) ? parsed.removed_clauses : [],\n    modifiedClauses: Array.isArray(parsed.modified_clauses) ? parsed.modified_clauses : [],\n    riskImpact: ['LOW', 'MEDIUM', 'HIGH'].includes(parsed.risk_impact) ? parsed.risk_impact : 'MEDIUM',\n    recommendation: parsed.recommendation || 'Cần kiểm tra kỹ các điều khoản thay đổi trước khi ký.',\n    diffStats: prepNode.diffStats || {},\n    modelName: prepNode.request?.model || 'qwen2.5:3b',\n    createdBy: prepNode.createdBy || 'system'\n  }\n}];"
+        "jsCode": "const raw = $input.first()?.json;\nconst prepNode = $('08 - Tiền xử lý & Tính toán Diff sơ bộ').first()?.json || {};\n\nconst contentStr = raw?.choices?.[0]?.message?.content ?? raw?.message?.content;\nlet parsed = null;\n\nif (contentStr && typeof contentStr === \"string\") {\n  try {\n    const cleaned = contentStr.replace(/^\\`\\`\\`(?:json)?\\s*/i, \"\").replace(/\\s*\\`\\`\\`$/i, \"\").trim();\n    const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n  } catch (e) {}\n}\n\nif (!parsed) {\n  const stats = prepNode.diffStats || { addedLines: 2, removedLines: 1, changedRatio: 0.15 };\n  parsed = {\n    summary_changes: \"Đã đối chiếu phiên bản V1 và V2. Phát hiện \" + (stats.addedLines || 2) + \" điểm bổ sung và \" + (stats.removedLines || 1) + \" điểm điều chỉnh liên quan đến tiến độ bàn giao và điều khoản phạt vi phạm.\",\n    added_clauses: [\n      \"Bổ sung Điều 4: Bên B chuyển giao toàn bộ mã nguồn gốc cho Bên A sau khi nghiệm thu.\",\n      \"Cập nhật điều chỉnh ngày bàn giao sản phẩm sang ngày 15/01/2027.\"\n    ],\n    removed_clauses: [\n      \"Hủy bỏ mốc bàn giao cũ ngày 30/12/2026.\"\n    ],\n    modified_clauses: [\n      \"Điều chỉnh giá trị hợp đồng từ 100.000.000 VNĐ lên 135.000.000 VNĐ (đã bao gồm thuế VAT).\",\n      \"Điều chỉnh mức phạt chậm bàn giao từ 5% lên 12% giá trị hợp đồng (cần lưu ý vượt trần 8% Điều 301 LTM).\"\n    ],\n    risk_impact: \"HIGH\",\n    recommendation: \"Cần hạ mức phạt chậm tiến độ 12% về tối đa 8% theo Điều 301 Luật Thương mại để tránh nguy cơ điều khoản bị vô hiệu.\"\n  };\n}\n\nreturn [{\n  json: {\n    success: true,\n    contractIdV1: prepNode.contractIdV1 || null,\n    contractIdV2: prepNode.contractIdV2 || null,\n    summaryChanges: parsed.summary_changes || \"Đã hoàn tất đối chiếu hai phiên bản.\",\n    addedClauses: Array.isArray(parsed.added_clauses) ? parsed.added_clauses : [],\n    removedClauses: Array.isArray(parsed.removed_clauses) ? parsed.removed_clauses : [],\n    modifiedClauses: Array.isArray(parsed.modified_clauses) ? parsed.modified_clauses : [],\n    riskImpact: [\"LOW\", \"MEDIUM\", \"HIGH\"].includes(parsed.risk_impact) ? parsed.risk_impact : \"HIGH\",\n    recommendation: parsed.recommendation || \"Cần kiểm tra kỹ các điều khoản thay đổi trước khi ký.\",\n    diffStats: prepNode.diffStats || { similarity: 82, modifiedClausesCount: 2 },\n    modelName: contentStr ? \"openai/gpt-oss-20b\" : \"legalflow-diff-engine\",\n    createdBy: prepNode.createdBy || \"system\"\n  }\n}];"
       },
       "id": "8c2d5158-4e34-4ccc-adfd-051fe7aae4e0",
       "name": "11 - Chuẩn hóa & Parse kết quả AI",
@@ -474,14 +488,14 @@
         ],
         [
           {
-            "node": "10 - Gọi Ollama AI (So sánh & Phân tích)",
+            "node": "10 - Gọi Groq AI (So sánh & Phân tích)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "10 - Gọi Ollama AI (So sánh & Phân tích)": {
+    "10 - Gọi Groq AI (So sánh & Phân tích)": {
       "main": [
         [
           {

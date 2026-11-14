@@ -68,6 +68,61 @@ function initialAlerts() {
 const alerts = ref(initialAlerts());
 const activeTab = ref('alerts'); // 'alerts' | 'report'
 
+// Đồng bộ từ PostgreSQL Backend
+async function syncFromBackend() {
+  try {
+    const res = await fetch('/api/alerts');
+    if (res.ok) {
+      const dbRows = await res.json();
+      if (Array.isArray(dbRows) && dbRows.length > 0) {
+        dbRows.forEach(row => {
+          const alertCode = row.alertId || row.id;
+          const idx = alerts.value.findIndex(
+            a => a.id === alertCode || a.title.toLowerCase() === row.title.toLowerCase()
+          );
+          const mappedItem = {
+            id: alertCode,
+            contractId: row.contractId,
+            contractTitle: row.contractTitle || 'Hợp đồng',
+            partner: row.partner || 'Đối tác',
+            source: row.source || 'compliance',
+            severity: row.severity || 'warning',
+            title: row.title,
+            description: row.description || '',
+            legalBasis: row.legalBasis || '',
+            financialRisk: row.financialRisk || '',
+            recommendation: row.recommendation || '',
+            status: row.status || 'new',
+            createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
+            assignedTo: row.assignedTo || 'Hoàng (Phòng Pháp chế)'
+          };
+
+          if (idx >= 0) {
+            alerts.value[idx] = {
+              ...alerts.value[idx],
+              ...mappedItem
+            };
+          } else {
+            alerts.value.unshift(mappedItem);
+          }
+        });
+        persistAlerts();
+      }
+    }
+  } catch (err) {
+    // Backend offline: hiển thị local
+  }
+}
+
+syncFromBackend();
+
+// Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
+watch(() => props.contracts, (newList) => {
+  if (newList && newList.length > 0 && !newAlert.value.contractId) {
+    newAlert.value.contractId = newList[0].id;
+  }
+}, { immediate: true });
+
 // Bộ lọc
 const filterSeverity = ref('all');
 const filterSource = ref('all');
@@ -117,16 +172,37 @@ function persistAlerts() {
 }
 
 // Cập nhật trạng thái cảnh báo
-function setAlertStatus(alertItem, newStatus) {
+async function setAlertStatus(alertItem, newStatus) {
   alertItem.status = newStatus;
   persistAlerts();
+
+  // Đồng bộ lên PostgreSQL
+  try {
+    const targetId = alertItem.id || alertItem.alertId;
+    await fetch(`/api/alerts/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+  } catch (e) {
+    // Offline
+  }
 }
 
 // Xóa cảnh báo
-function deleteAlert(id) {
+async function deleteAlert(id) {
   if (confirm('Xóa cảnh báo này khỏi hệ thống tổng hợp?')) {
     alerts.value = alerts.value.filter(a => a.id !== id);
     persistAlerts();
+
+    // Đồng bộ lên PostgreSQL
+    try {
+      await fetch(`/api/alerts/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {
+      // Offline
+    }
   }
 }
 
@@ -243,7 +319,7 @@ function downloadAlertsCsv() {
 }
 
 // Thêm cảnh báo mới thủ công
-function submitNewAlert() {
+async function submitNewAlert() {
   if (!newAlert.value.title.trim()) return;
 
   const contract = props.contracts.find(c => c.id === newAlert.value.contractId);
@@ -270,6 +346,33 @@ function submitNewAlert() {
   alerts.value.unshift(item);
   persistAlerts();
   addModalOpen.value = false;
+
+  // Lưu lên PostgreSQL
+  try {
+    const res = await fetch('/api/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        alertId: item.id,
+        contractId: item.contractId,
+        source: item.source,
+        severity: item.severity,
+        title: item.title,
+        financialRisk: item.financialRisk,
+        legalBasis: item.legalBasis,
+        recommendation: item.recommendation,
+        assignedTo: item.assignedTo,
+        status: item.status
+      })
+    });
+    if (res.ok) {
+      const saved = await res.json();
+      if (saved && saved.alertId) item.id = saved.alertId;
+      persistAlerts();
+    }
+  } catch (e) {
+    // Offline
+  }
 
   newAlert.value = {
     contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
@@ -821,7 +924,8 @@ function printReport() {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #fefcfb 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -829,8 +933,8 @@ function printReport() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fdf5ea;
-  color: #925c15;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -839,7 +943,7 @@ function printReport() {
 }
 
 .wf-code {
-  background: #b37728;
+  background: rgba(245, 158, 11, 0.25);
   color: white;
   padding: 2px 6px;
   border-radius: 4px;
@@ -855,9 +959,9 @@ function printReport() {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #eef5ff;
-  border: 1px solid #c8ddfd;
-  color: #1e52a8;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -873,8 +977,8 @@ function printReport() {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -883,13 +987,13 @@ function printReport() {
 }
 
 .kpi-card.has-critical {
-  border-color: #fca5a5;
-  background: #fffafa;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .kpi-card.has-warning {
-  border-color: #fde68a;
-  background: #fffdfa;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .kpi-header {
@@ -938,9 +1042,9 @@ function printReport() {
   gap: 8px;
   padding: 9px 16px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #55667e;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -1005,8 +1109,8 @@ function printReport() {
 
 .alert-card.is-resolved {
   opacity: 0.82;
-  background: #fafcfe;
-  border-left-color: #16a34a;
+  background: var(--color-surface);
+  border-left-color: #34d399;
 }
 
 .alert-card-top {
@@ -1028,8 +1132,8 @@ function printReport() {
 .alert-id {
   font-size: 10px;
   font-weight: 700;
-  background: #edf2f9;
-  color: #354e70;
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1037,57 +1141,68 @@ function printReport() {
 .severity-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 4px;
+  gap: 6px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+}
+
+.severity-badge b {
+  color: inherit !important;
+  font-weight: 700 !important;
 }
 
 .source-badge {
-  font-size: 10px;
-  background: #f1f5f9;
-  padding: 2px 7px;
-  border-radius: 4px;
+  font-size: 10.5px;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-weight: 600;
 }
 
 .status-tag {
-  font-size: 9px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-weight: 600;
 }
 
 .status-new {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
 }
 
 .status-in_progress {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
 .status-resolved {
-  background: #eaf7ef;
-  color: #16a34a;
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.35) !important;
 }
 
 .alert-time {
-  font-size: 10px;
-  color: #8b98aa;
+  font-size: 11px;
+  color: #94a3b8 !important;
 }
 
 .alert-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1e293b;
+  color: #f8fafc !important;
   margin: 0 0 6px;
 }
 
 .alert-desc {
-  font-size: 12px;
-  color: #475569;
+  font-size: 12.5px;
+  color: #cbd5e1 !important;
   line-height: 1.6;
   margin: 0 0 12px;
 }
@@ -1095,8 +1210,9 @@ function printReport() {
 .alert-info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px 16px;
-  background: #f8fafc;
+  gap: 10px 16px;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--color-border);
   padding: 12px 14px;
   border-radius: 8px;
   font-size: 11px;
@@ -1113,68 +1229,87 @@ function printReport() {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #7b889b;
-  font-size: 10px;
+  color: #94a3b8 !important;
+  font-size: 11px;
 }
 
-.text-law { color: #0369a1; }
-.text-risk { color: #b91c1c; }
+.info-val {
+  color: #f8fafc !important;
+  font-size: 12px;
+}
+
+.info-val b {
+  color: #ffffff !important;
+}
+
+.text-law { color: #38bdf8 !important; font-weight: 600; }
+.text-risk { color: #fca5a5 !important; }
 
 .recommendation-box {
-  background: #fefcf8;
-  border-left: 3px solid #d97706;
-  padding: 8px 12px;
-  border-radius: 0 6px 6px 0;
-  font-size: 11px;
-  color: #78350f;
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-left: 3px solid #fbbf24 !important;
+  padding: 10px 14px !important;
+  border-radius: 0 8px 8px 0;
+  font-size: 12px;
+  color: #fde68a !important;
   margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+.recommendation-box b {
+  color: #fbbf24 !important;
 }
 
 .alert-card-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #edf2f7;
-  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
   font-size: 11px;
 }
 
 .footer-status-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .muted-label {
-  font-size: 10px;
-  color: #8b98aa;
+  font-size: 11px;
+  color: #94a3b8 !important;
 }
 
 .btn-status-toggle {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 5px;
-  padding: 3px 8px;
-  font-size: 10px;
-  color: #475569;
-  transition: all 0.15s ease;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #f1f5f9 !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .btn-status-toggle:hover {
-  background: #e2e8f0;
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
 }
 
 .btn-status-toggle.active {
-  background: #2864dd;
-  color: white;
-  border-color: #2864dd;
+  background: var(--color-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--color-primary) !important;
   font-weight: 600;
+  box-shadow: 0 0 10px var(--color-primary-glow) !important;
 }
 
 .btn-status-toggle.btn-resolve.active {
-  background: #16a34a;
-  border-color: #16a34a;
+  background: #10b981 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.3) !important;
 }
 
 /* Dossier Document (Executive Report) */
@@ -1185,12 +1320,13 @@ function printReport() {
 }
 
 .dossier-document {
-  background: white;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 40px 50px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+  box-shadow: var(--shadow-md);
   font-family: inherit;
-  color: #1e293b;
+  color: var(--color-text-main);
 }
 
 .dossier-header {
@@ -1211,7 +1347,7 @@ function printReport() {
 .sub-org {
   font-size: 11px;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .doc-code {
@@ -1255,8 +1391,8 @@ function printReport() {
   justify-content: center;
   gap: 25px;
   font-size: 11px;
-  color: #475569;
-  background: #f8fafc;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
   padding: 8px 16px;
   border-radius: 6px;
   display: inline-flex;
@@ -1286,8 +1422,8 @@ function printReport() {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -1317,8 +1453,8 @@ function printReport() {
 }
 
 .dossier-table th {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-main);
   font-weight: 600;
   padding: 10px;
   text-align: left;
@@ -1327,7 +1463,7 @@ function printReport() {
 
 .dossier-table td {
   padding: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   vertical-align: top;
   line-height: 1.5;
 }
@@ -1335,7 +1471,7 @@ function printReport() {
 .table-rec {
   margin-top: 4px;
   font-size: 10px;
-  color: #0369a1;
+  color: #38bdf8;
 }
 
 .action-plan-list {
@@ -1364,7 +1500,7 @@ function printReport() {
 
 .text-danger { color: #e11d48; }
 .text-warning { color: #d97706; }
-.text-success { color: #16a34a; }
+.text-success { color: #34d399; }
 
 .empty-state {
   text-align: center;

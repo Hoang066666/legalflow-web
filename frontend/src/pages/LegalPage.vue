@@ -19,7 +19,11 @@ import {
   Check,
   Download,
   Trash2,
+  FilePlus,
+  UploadCloud,
+  FileUp,
 } from "lucide-vue-next";
+import { parseDocument } from "../utils/documentParser.js";
 
 const props = defineProps({
   contracts: {
@@ -100,6 +104,11 @@ const isCopied = ref(false);
 const isScanning = ref(false);
 const scanResults = ref(null);
 const showAddModal = ref(false);
+const modalTab = ref("create"); // 'create' | 'search'
+const isSavingLaw = ref(false);
+const isReadingDocFile = ref(false);
+const docFileError = ref("");
+const docFileSuccess = ref("");
 const apiSearchQuery = ref("hợp đồng lao động");
 const apiSearchResults = ref([]);
 const apiSelectedIndex = ref(-1);
@@ -325,10 +334,59 @@ const manualForm = ref(defaultManualForm());
 function resetManualForm() {
   manualForm.value = defaultManualForm();
   editingLawId.value = null;
+  docFileError.value = "";
+  docFileSuccess.value = "";
+}
+
+function openCreateLawModal() {
+  editingLawId.value = null;
+  modalTab.value = "create";
+  resetManualForm();
+  showAddModal.value = true;
+}
+
+function openSearchLawModal() {
+  editingLawId.value = null;
+  modalTab.value = "search";
+  apiError.value = "";
+  apiSearchResults.value = [];
+  apiSelectedIndex.value = -1;
+  showAddModal.value = true;
+}
+
+async function handleDocFileUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  isReadingDocFile.value = true;
+  docFileError.value = "";
+  docFileSuccess.value = "";
+
+  try {
+    const text = await parseDocument(file);
+    if (!text || !text.trim()) {
+      throw new Error("File không chứa văn bản hoặc không thể trích xuất.");
+    }
+    manualForm.value.content = text;
+    if (!manualForm.value.title) {
+      const nameWithoutExt = file.name.slice(0, file.name.lastIndexOf(".")) || file.name;
+      manualForm.value.title = nameWithoutExt.replace(/[-_]/g, " ").slice(0, 255);
+    }
+    const words = text.trim().split(/\s+/).length;
+    docFileSuccess.value = `Đã nạp thành công ${words.toLocaleString()} từ từ file "${file.name}"`;
+  } catch (err) {
+    docFileError.value = err.message || "Không thể đọc file tài liệu.";
+  } finally {
+    isReadingDocFile.value = false;
+    event.target.value = "";
+  }
 }
 
 function openEditLaw(law) {
   editingLawId.value = law.id;
+  modalTab.value = "create";
+  docFileError.value = "";
+  docFileSuccess.value = "";
   manualForm.value = {
     code: law.code || "",
     title: law.title || "",
@@ -481,6 +539,7 @@ async function handleManualAdd() {
     return;
   }
 
+  isSavingLaw.value = true;
   const existingLaw = laws.value.find((law) => law.id === editingLawId.value);
   const normalized = normalizeLawRecord({
     ...existingLaw,
@@ -488,15 +547,16 @@ async function handleManualAdd() {
     code: manualForm.value.code.trim(),
     title: manualForm.value.title.trim(),
     issuer: manualForm.value.issuer || "Chính phủ",
-    issueDate: manualForm.value.issueDate || "",
-    effectiveDate: manualForm.value.effectiveDate,
-    field: manualForm.value.field,
-    sourceUrl: manualForm.value.sourceUrl,
-    status: manualForm.value.status,
-    summary: manualForm.value.summary,
-    impactLevel: manualForm.value.impactLevel,
-    actionRequired: manualForm.value.actionRequired,
-    content: manualForm.value.content,
+    issueDate: manualForm.value.issueDate || null,
+    effectiveDate: manualForm.value.effectiveDate || null,
+    field: manualForm.value.field || "Thương mại",
+    sourceUrl: manualForm.value.sourceUrl || null,
+    status: manualForm.value.status || "Còn hiệu lực",
+    summary: manualForm.value.summary || "",
+    impactLevel: manualForm.value.impactLevel || "medium",
+    actionRequired: manualForm.value.actionRequired || "",
+    content: manualForm.value.content || "",
+    source: editingLawId.value ? (existingLaw?.source || "Nhập thủ công") : "Nhập thủ công / Tải file",
   });
 
   try {
@@ -504,11 +564,13 @@ async function handleManualAdd() {
     showAddModal.value = false;
     const message = editingLawId.value
       ? `Đã cập nhật văn bản ${saved.code}!`
-      : `Đã thêm văn bản ${saved.code} vào database!`;
+      : `Đã tạo và lưu văn bản ${saved.code} vào hệ thống!`;
     showToast(message);
     resetManualForm();
   } catch (error) {
     showToast(`Không lưu được văn bản: ${error.message}`);
+  } finally {
+    isSavingLaw.value = false;
   }
 }
 
@@ -612,18 +674,13 @@ async function runFullImpactScan() {
           <RefreshCw :size="15" :class="{ 'spin-icon': isScanning }" />
           {{ isScanning ? "Đang quét…" : "Quét tác động" }}
         </button>
-        <button
-          class="button primary"
-          @click="
-            editingLawId = null;
-            apiError = '';
-            apiSearchResults = [];
-            apiSelectedIndex = -1;
-            showAddModal = true;
-          "
-        >
+        <button class="button secondary" @click="openSearchLawModal">
+          <Search :size="15" />
+          Thu thập từ API
+        </button>
+        <button class="button primary" @click="openCreateLawModal">
           <PlusCircle :size="16" />
-          Thu thập văn bản
+          Tạo văn bản mới
         </button>
       </div>
     </section>
@@ -841,9 +898,20 @@ async function runFullImpactScan() {
         <p v-if="isLoadingLaws" class="empty" role="status">
           Đang tải danh sách văn bản từ PostgreSQL…
         </p>
-        <p v-else-if="!lawsError && !filteredLaws.length" class="empty">
-          {{ query ? "Không tìm thấy văn bản phù hợp." : "Chưa có văn bản nào. Hãy tìm kiếm và thu thập từ API." }}
-        </p>
+        <div v-else-if="!lawsError && !filteredLaws.length" class="empty-laws-state">
+          <BookOpen :size="32" style="margin: 0 auto 8px; opacity: 0.5; display: block;" />
+          <p>{{ query ? "Không tìm thấy văn bản phù hợp với từ khóa." : "Chưa có văn bản quy phạm pháp luật nào trong cơ sở dữ liệu." }}</p>
+          <div v-if="!query" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
+            <button class="button primary small" @click="openCreateLawModal">
+              <PlusCircle :size="14" />
+              Tạo văn bản mới
+            </button>
+            <button class="button secondary small" @click="openSearchLawModal">
+              <Search :size="14" />
+              Thu thập từ API
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1108,7 +1176,7 @@ async function runFullImpactScan() {
       </div>
     </div>
 
-    <!-- Modal Thu thập văn bản mới (WF07) — Tìm kiếm từ API dulieuphapluat.vn -->
+    <!-- Modal Thu thập văn bản mới (WF07) — Tìm kiếm từ API dulieuphapluat.vn HOẶC Tạo văn bản mới -->
     <div
       v-if="showAddModal"
       class="modal-backdrop"
@@ -1117,10 +1185,12 @@ async function runFullImpactScan() {
       <div class="modal law-editor-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow" style="color: #16836e"
-              >THU THẬP VĂN BẢN (WF07)</span
-            >
-            <h2>{{ editingLawId ? "Chỉnh sửa văn bản WF07" : "Tìm kiếm & Thu thập từ API pháp luật" }}</h2>
+            <span class="eyebrow" style="color: #10b981">
+              {{ editingLawId ? "CHỈNH SỬA VĂN BẢN (WF07)" : "QUẢN LÝ VĂN BẢN (WF07)" }}
+            </span>
+            <h2>
+              {{ editingLawId ? "Chỉnh sửa văn bản pháp luật" : (modalTab === 'create' ? "Tạo & Nhập văn bản pháp luật mới" : "Tìm kiếm & Thu thập từ API pháp luật") }}
+            </h2>
           </div>
           <button
             class="icon-button"
@@ -1132,13 +1202,177 @@ async function runFullImpactScan() {
         </div>
 
         <div v-if="!editingLawId" class="tabs modal-tabs">
-          <button class="selected">
-            <Search :size="13" /> Tìm từ Web API
+          <button
+            :class="{ selected: modalTab === 'create' }"
+            @click="modalTab = 'create'"
+          >
+            <PlusCircle :size="13" /> Tạo văn bản mới
+          </button>
+          <button
+            :class="{ selected: modalTab === 'search' }"
+            @click="modalTab = 'search'"
+          >
+            <Search :size="13" /> Thu thập từ Web API (dulieuphapluat.vn)
           </button>
         </div>
 
-        <!-- Chế độ 1: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
-        <div v-if="!editingLawId">
+        <!-- Chế độ Tạo mới hoặc Chỉnh sửa văn bản thủ công / file -->
+        <div v-if="editingLawId || modalTab === 'create'">
+          <div class="edit-form-intro">
+            <div class="edit-form-icon">
+              <FilePlus v-if="!editingLawId" :size="20" />
+              <FileText v-else :size="20" />
+            </div>
+            <div>
+              <b>{{ editingLawId ? "Thông tin văn bản đã thu thập" : "Nhập thông tin văn bản pháp luật mới" }}</b>
+              <p>
+                {{ editingLawId
+                  ? "Chỉnh sửa metadata hoặc nội dung đã lưu. Hệ thống sẽ tự động đồng bộ sang WF08 (Tóm tắt) & WF09 (Tác động)."
+                  : "Nhập thông tin văn bản quy phạm pháp luật, nghị định, thông tư hoặc quy định nội bộ. Bạn có thể tự soạn thảo hoặc nạp nhanh file TXT, DOCX, PDF." }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Nạp nhanh từ file tài liệu (PDF, DOCX, TXT) -->
+          <div class="file-upload-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <b style="font-size: 12.5px; color: var(--color-text-main); display: flex; align-items: center; gap: 6px;">
+                  <UploadCloud :size="16" style="color: #10b981;" />
+                  Tải nội dung từ tệp tin (Tùy chọn)
+                </b>
+                <p style="font-size: 11px; color: var(--color-text-muted); margin: 3px 0 0;">
+                  Hỗ trợ định dạng <b>PDF, DOCX, TXT</b> (tối đa 10 MiB). Văn bản sẽ được trích xuất thẳng vào ô nội dung chi tiết.
+                </p>
+              </div>
+              <label class="button secondary" style="cursor: pointer; margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 6px 12px;">
+                <FileUp :size="14" />
+                <span>{{ isReadingDocFile ? 'Đang trích xuất văn bản…' : 'Chọn file tài liệu' }}</span>
+                <input
+                  type="file"
+                  accept=".txt,.docx,.pdf"
+                  style="display: none"
+                  :disabled="isReadingDocFile"
+                  @change="handleDocFileUpload"
+                />
+              </label>
+            </div>
+            <div v-if="docFileSuccess" style="margin-top: 8px; font-size: 11.5px; color: #10b981; display: flex; align-items: center; gap: 6px;">
+              <CheckCircle2 :size="14" />
+              <span>{{ docFileSuccess }}</span>
+            </div>
+            <div v-if="docFileError" style="margin-top: 8px; font-size: 11.5px; color: #ef4444; display: flex; align-items: center; gap: 6px;">
+              <AlertTriangle :size="14" />
+              <span>{{ docFileError }}</span>
+            </div>
+          </div>
+
+          <div class="edit-form-section">
+            <h3>Thông tin cơ bản</h3>
+            <div class="form-grid">
+              <label>
+                <span>Số hiệu văn bản *</span>
+                <input
+                  v-model="manualForm.code"
+                  placeholder="Ví dụ: 105/2026/NĐ-CP, 45/2019/QH14..."
+                  required
+                />
+              </label>
+              <label>
+                <span>Cơ quan ban hành</span>
+                <input
+                  v-model="manualForm.issuer"
+                  placeholder="Ví dụ: Chính phủ, Quốc hội, Bộ Tư pháp..."
+                />
+              </label>
+
+              <label style="grid-column: 1 / -1;">
+                <span>Tên / Trích yếu văn bản *</span>
+                <input
+                  v-model="manualForm.title"
+                  placeholder="Ví dụ: Nghị định quy định chi tiết thi hành một số điều của Bộ luật Lao động..."
+                  required
+                />
+              </label>
+
+              <label>
+                <span>Lĩnh vực pháp lý</span>
+                <input
+                  v-model="manualForm.field"
+                  placeholder="Ví dụ: Lao động, Thương mại, Dân sự, Thuế..."
+                />
+              </label>
+
+              <label>
+                <span>Trạng thái hiệu lực</span>
+                <select v-model="manualForm.status">
+                  <option value="Còn hiệu lực">Còn hiệu lực</option>
+                  <option value="Hết hiệu lực">Hết hiệu lực</option>
+                  <option value="Đã sửa đổi">Đã sửa đổi</option>
+                  <option value="Chưa xác định">Chưa xác định</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Ngày ban hành</span>
+                <input v-model="manualForm.issueDate" type="date" />
+              </label>
+              <label>
+                <span>Ngày có hiệu lực</span>
+                <input v-model="manualForm.effectiveDate" type="date" />
+              </label>
+
+              <label>
+                <span>Mức độ tác động sơ bộ</span>
+                <select v-model="manualForm.impactLevel">
+                  <option value="unassessed">Chưa đánh giá</option>
+                  <option value="low">Thấp</option>
+                  <option value="medium">Trung bình</option>
+                  <option value="high">Cao</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Liên kết nguồn văn bản</span>
+                <input v-model="manualForm.sourceUrl" type="url" placeholder="https://vanban.chinhphu.vn/..." />
+              </label>
+            </div>
+          </div>
+
+          <div class="edit-form-section">
+            <h3>Nội dung văn bản</h3>
+            <label style="margin-bottom: 12px;">
+              <span>Tóm tắt sơ bộ (WF08 sẽ tự động tối ưu qua AI)</span>
+              <textarea
+                v-model="manualForm.summary"
+                rows="3"
+                placeholder="Tóm tắt ngắn gọn các điểm chính của văn bản hoặc để trống để AI WF08 tóm tắt..."
+              />
+            </label>
+            <label>
+              <span>Nội dung chi tiết / Toàn văn các điều khoản *</span>
+              <textarea
+                v-model="manualForm.content"
+                rows="10"
+                placeholder="Dán toàn văn các điều khoản pháp luật vào đây, hoặc dùng nút 'Tải nội dung từ tệp tin' ở trên để nạp tự động từ file PDF/DOCX/TXT..."
+              />
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button class="button secondary" @click="showAddModal = false; resetManualForm()">
+              Hủy
+            </button>
+            <button class="button primary" :disabled="isSavingLaw" @click="handleManualAdd">
+              <RefreshCw v-if="isSavingLaw" :size="15" class="spin-icon" />
+              <CheckCircle2 v-else :size="15" />
+              {{ isSavingLaw ? "Đang lưu…" : (editingLawId ? "Lưu thay đổi" : "Lưu văn bản vào kho (WF07)") }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Chế độ 2: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
+        <div v-else-if="modalTab === 'search'">
           <p class="muted" style="font-size: 11px; margin-bottom: 14px">
             Nhập từ khóa tìm kiếm để truy vấn trực tiếp cơ sở dữ liệu văn bản
             quy phạm pháp luật Việt Nam qua
@@ -1305,90 +1539,6 @@ async function runFullImpactScan() {
             </button>
           </div>
         </div>
-
-        <!-- Chỉnh sửa metadata và nội dung của một văn bản đã thu thập -->
-        <div v-else>
-          <div class="edit-form-intro">
-            <div class="edit-form-icon"><FileText :size="19" /></div>
-            <div>
-              <b>Thông tin văn bản đã thu thập</b>
-              <p>Chỉnh sửa metadata hoặc nội dung đã lưu. Tóm tắt và đánh giá tác động thuộc WF08/WF09.</p>
-            </div>
-          </div>
-
-          <div class="edit-form-section">
-            <h3>Thông tin cơ bản</h3>
-            <div class="form-grid">
-            <label>
-              <span>Số hiệu văn bản *</span>
-              <input
-                v-model="manualForm.code"
-                placeholder="Số hiệu theo nguồn API"
-                required
-              />
-            </label>
-            <label>
-              <span>Cơ quan ban hành</span>
-              <input
-                v-model="manualForm.issuer"
-                placeholder="Cơ quan ban hành"
-              />
-            </label>
-
-              <label>
-                <span>Tên văn bản *</span>
-                <input v-model="manualForm.title" placeholder="Tên văn bản" required />
-              </label>
-              <label>
-                <span>Lĩnh vực</span>
-                <input v-model="manualForm.field" placeholder="Lĩnh vực theo API" />
-              </label>
-
-            <label>
-              <span>Ngày ban hành</span>
-              <input v-model="manualForm.issueDate" type="date" />
-            </label>
-            <label>
-              <span>Ngày có hiệu lực</span>
-              <input v-model="manualForm.effectiveDate" type="date" />
-            </label>
-            <label>
-              <span>Trạng thái hiệu lực</span>
-              <select v-model="manualForm.status">
-                <option value="Chưa xác định">Chưa xác định</option>
-                <option value="Còn hiệu lực">Còn hiệu lực</option>
-                <option value="Hết hiệu lực">Hết hiệu lực</option>
-                <option value="Đã sửa đổi">Đã sửa đổi</option>
-              </select>
-            </label>
-          </div>
-          <label>
-            <span>Liên kết nguồn</span>
-            <input v-model="manualForm.sourceUrl" type="url" placeholder="https://…" />
-          </label>
-          </div>
-
-          <div class="edit-form-section">
-            <h3>Nội dung văn bản</h3>
-            <label>
-              <span>Tóm tắt (WF08)</span>
-              <textarea v-model="manualForm.summary" rows="3" placeholder="Sẽ được WF08 bổ sung sau khi phân tích" />
-            </label>
-            <label>
-              <span>Nội dung chi tiết</span>
-              <textarea v-model="manualForm.content" rows="9" placeholder="Nội dung toàn văn hoặc trích yếu được API cung cấp" />
-            </label>
-          </div>
-
-          <div class="form-actions">
-            <button class="button secondary" @click="showAddModal = false; resetManualForm()">
-              Hủy
-            </button>
-            <button class="button primary" @click="handleManualAdd">
-              Lưu thay đổi
-            </button>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -1402,6 +1552,25 @@ async function runFullImpactScan() {
 </template>
 
 <style scoped>
+.empty-laws-state {
+  text-align: center;
+  padding: 36px 20px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.empty-laws-state p {
+  margin: 6px 0 0;
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.file-upload-card {
+  margin: 10px 0 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.05);
+}
 .law-editor-modal {
   width: min(760px, calc(100vw - 32px));
   max-height: min(90vh, 900px);
@@ -1415,10 +1584,10 @@ async function runFullImpactScan() {
   gap: 12px;
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid #f1c7c4;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  background: #fff7f6;
-  color: #9c302a;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
   font-size: 12px;
 }
 .edit-form-intro {
@@ -1429,8 +1598,9 @@ async function runFullImpactScan() {
   padding: 14px;
   border: 1px solid #dcece8;
   border-radius: 10px;
-  background: linear-gradient(135deg, #f1faf7, #fff);
-  color: #253852;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-main);
 }
 .edit-form-icon {
   display: grid;
@@ -1439,28 +1609,28 @@ async function runFullImpactScan() {
   flex: 0 0 38px;
   place-items: center;
   border-radius: 9px;
-  background: #dff3ed;
-  color: #16836e;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
 }
 .edit-form-intro b {
   font-size: 13px;
 }
 .edit-form-intro p {
   margin: 4px 0 0;
-  color: #69798f;
+  color: var(--color-text-muted);
   font-size: 11px;
   line-height: 1.6;
 }
 .edit-form-section {
   margin: 12px 0;
   padding: 16px;
-  border: 1px solid #e6ebf2;
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: #fbfcfe;
+  background: var(--color-surface);
 }
 .edit-form-section h3 {
   margin: 0 0 14px;
-  color: #263a55;
+  color: var(--color-text-main);
   font-size: 12px;
 }
 .edit-form-section label {
@@ -1468,7 +1638,7 @@ async function runFullImpactScan() {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
-  color: #40516a;
+  color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1483,8 +1653,9 @@ async function runFullImpactScan() {
   border: 1px solid #d9e1eb;
   border-radius: 7px;
   padding: 9px 10px;
-  background: white;
-  color: #26364d;
+  background: var(--color-input-bg);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-border);
   font: inherit;
   font-weight: 400;
 }
@@ -1497,7 +1668,7 @@ async function runFullImpactScan() {
 .edit-form-section select:focus,
 .edit-form-section textarea:focus {
   outline: 2px solid #b7ddd3;
-  border-color: #16836e;
+  border-color: #34d399;
 }
 .edit-form-section .form-grid {
   display: grid;
@@ -1512,8 +1683,8 @@ async function runFullImpactScan() {
   bottom: -24px;
   margin: 16px -24px -24px;
   padding: 14px 24px;
-  border-top: 1px solid #e8edf3;
-  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
 }
 @media (max-width: 600px) {
   .law-editor-modal {
@@ -1535,8 +1706,8 @@ async function runFullImpactScan() {
   max-width: 100%;
 }
 .legal-actions-panel {
-  background: linear-gradient(115deg, #f0f6f1 0%, #ffffff 76%);
-  border: 1px solid #dfe9e2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: 0 10px 24px rgba(32, 61, 56, 0.045);
   margin-bottom: 18px;
   display: flex;
@@ -1629,14 +1800,14 @@ async function runFullImpactScan() {
   gap: 8px;
   margin-bottom: 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #edf1f6;
+  border-bottom: 1px solid var(--color-border);
 }
 .modal-tabs {
   margin: 0 0 16px 0;
 }
 .legal-section {
-  background: #fbfcfe;
-  border: 1px solid #e7ecf4;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 9px;
   padding: 16px;
   margin-bottom: 16px;
@@ -1646,27 +1817,26 @@ async function runFullImpactScan() {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #16836e;
+  color: #34d399;
   margin-bottom: 8px;
 }
 .summary-text {
   font-size: 11px;
   line-height: 1.8;
-  color: #3b4e68;
+  color: var(--color-text-muted);
 }
 .wf07-research-panel {
   margin-bottom: 16px;
   padding: 14px;
-  border: 1px solid #d9e8e4;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #f2faf7, #ffffff 68%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 .research-disclaimer,
 .research-source-list,
 .research-excerpts {
   font-size: 10px;
   line-height: 1.65;
-  color: #62736f;
+  color: var(--color-text-muted);
 }
 .research-disclaimer {
   margin: 8px 0;
@@ -1681,19 +1851,19 @@ async function runFullImpactScan() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #16725e;
+  color: #34d399;
   overflow-wrap: anywhere;
 }
 .research-excerpts summary {
   cursor: pointer;
-  color: #16725e;
+  color: #34d399;
 }
 .research-excerpts pre {
   max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: #33455e;
+  color: var(--color-text-main);
 }
 .summary-actions {
   margin: 10px 0 14px;
@@ -1706,15 +1876,15 @@ async function runFullImpactScan() {
 .change-item {
   display: flex;
   gap: 10px;
-  background: white;
-  border: 1px solid #e6ebf3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 10px 12px;
   border-radius: 6px;
   font-size: 11px;
 }
 .change-clause {
-  background: #eaf0fc;
-  color: #2756a3;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
   padding: 2px 7px;
   border-radius: 4px;
   font-weight: 600;
@@ -1725,7 +1895,7 @@ async function runFullImpactScan() {
 .change-body b {
   display: block;
   font-size: 11px;
-  color: #263850;
+  color: var(--color-text-main);
 }
 .change-body p {
   margin: 4px 0 0;
@@ -1738,8 +1908,8 @@ async function runFullImpactScan() {
   gap: 12px;
 }
 .diff-row-card {
-  background: white;
-  border: 1px solid #e2e9f3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 12px;
 }
@@ -1762,14 +1932,14 @@ async function runFullImpactScan() {
   font-size: 11px;
 }
 .diff-col.old {
-  background: #fff8f8;
-  border: 1px solid #fedcdc;
-  color: #8c3a38;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
 }
 .diff-col.new {
-  background: #f1fbf6;
-  border: 1px solid #c8ebd8;
-  color: #256b4d;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #34d399;
 }
 .diff-label {
   display: block;
@@ -1781,17 +1951,19 @@ async function runFullImpactScan() {
 .diff-footer {
   margin-top: 8px;
   font-size: 10px;
-  color: #63758d;
+  color: var(--color-text-muted);
 }
 .impact-box {
-  background: #fffdfb;
-  border-color: #f7e6d0;
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 .action-recommendation {
-  background: #fff8ef;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
   border-left: 3px solid #d98a2c;
   padding: 9px 12px;
   font-size: 11px;
+  color: #fbbf24;
   border-radius: 0 6px 6px 0;
   margin: 10px 0;
   color: #8c5310;
@@ -1810,8 +1982,8 @@ async function runFullImpactScan() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: white;
-  border: 1px solid #e7ecf4;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 10px 12px;
   border-radius: 6px;
 }
@@ -1852,8 +2024,8 @@ async function runFullImpactScan() {
   font-size: 10px;
 }
 .scan-results-panel {
-  background: linear-gradient(115deg, #f4f8f4 0%, #ffffff 75%);
-  border: 1px solid #dce8df;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   margin-bottom: 18px;
 }
 .scan-heading {
@@ -1886,8 +2058,8 @@ async function runFullImpactScan() {
 .scan-stat-card {
   padding: 13px 14px;
   border-radius: 9px;
-  background: white;
-  border: 1px solid #e6ebe7;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1922,10 +2094,10 @@ async function runFullImpactScan() {
 .wf07-error {
   margin: 10px 0;
   padding: 10px 12px;
-  border: 1px solid #f1c2bd;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  background: #fff5f3;
-  color: #9c2f24;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
   font-size: 12px;
 }
 .change-citation {
@@ -1990,9 +2162,9 @@ async function runFullImpactScan() {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 16px;
     padding: 6px 14px;
-    border: 1px solid #e5eae5;
+    border: 1px solid var(--color-border);
     border-radius: 10px;
-    background: #fff;
+    background: var(--color-surface);
     transition: border-color 160ms ease, box-shadow 160ms ease;
   }
   .legal-table tr:hover {
