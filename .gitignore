@@ -6,4 +6,15 @@ dist/
 *.log
 .DS_Store
 backups/
-.vercel/
+
+# Production environment secrets
+.env
+.env.*
+!.env.example
+
+# SSL certificates and private keys
+/infrastructure/nginx/ssl/
+
+# Local backups
+*.backup
+*.backup-*
