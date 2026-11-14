@@ -1,0 +1,4 @@
+# Use together with docker-compose.yml; --no-build selects the registry image.
+services:
+  backend:
+    image: ${API_IMAGE:?Set API_IMAGE to docker.io/username/legalflow-api:tag}
