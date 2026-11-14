@@ -18,3 +18,5 @@ backups/
 # Local backups
 *.backup
 *.backup-*
+.vercel/
+
