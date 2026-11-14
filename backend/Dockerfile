@@ -9,5 +9,6 @@ COPY server.js ./
 
 ENV NODE_ENV=production
 EXPOSE 3001
+USER node
 
 CMD ["npm", "start"]
