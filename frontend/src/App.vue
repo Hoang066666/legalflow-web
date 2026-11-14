@@ -87,6 +87,52 @@ function initialContracts() {
 
 const contracts = ref(initialContracts());
 
+async function fetchContracts() {
+  try {
+    const res = await fetch('/api/contracts');
+    if (!res.ok) throw new Error('API fetch failed');
+    const data = await res.json();
+    if (Array.isArray(data)) {
+      const mapped = data.map(c => ({
+        id: c.id,
+        title: c.title || 'Hợp đồng không tên',
+        partner: c.partner || 'Đối tác chưa xác định',
+        type: c.type || 'Dịch vụ',
+        stage: c.stage || 'draft',
+        start: c.start || '',
+        end: c.end || '',
+        content: c.content || ''
+      }));
+      contracts.value = mapped;
+      localStorage.setItem(storageKey, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch (err) {
+    console.warn('Could not fetch contracts from API, using cached/demo contracts:', err);
+  }
+}
+
+function onContractSaved(newContract) {
+  if (newContract && newContract.id) {
+    const item = {
+      id: newContract.id,
+      title: newContract.title || 'Hợp đồng mới',
+      partner: newContract.partner || '',
+      type: newContract.type || 'Dịch vụ',
+      stage: newContract.stage || 'draft',
+      start: newContract.start || '',
+      end: newContract.end || '',
+      content: newContract.content || ''
+    };
+    const list = Array.isArray(contracts.value) ? contracts.value : [];
+    const next = [item, ...list.filter(c => c.id !== newContract.id)];
+    contracts.value = next;
+    persist(next);
+    notify(`Đã lưu "${item.title}" và đồng bộ vào danh sách hợp đồng.`);
+  }
+  fetchContracts();
+}
+
 const nav = [
   { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Không gian làm việc trung tâm AI' },
   { id: 'upload', name: 'Tiếp nhận tài liệu', icon: Files, description: 'WF01 · Chọn file & trích xuất thông tin' },
@@ -170,6 +216,7 @@ onMounted(() => {
     document.documentElement.classList.remove('light');
   }
 
+  fetchContracts();
   checkSystemHealth();
   healthTimer = setInterval(checkSystemHealth, 15000);
 });
@@ -191,6 +238,9 @@ function navigate(id) {
   view.value = id;
   menu.value = false;
   playCyberBeep(520, 0.05);
+  if (id === 'contracts' || id === 'overview') {
+    fetchContracts();
+  }
 }
 
 function createContract() {
@@ -219,13 +269,33 @@ function persist(next) {
   }
 }
 
-function saveContract(c) {
+async function saveContract(c) {
+  try {
+    await fetch('/api/contracts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: c.id,
+        title: c.title,
+        partner: c.partner,
+        type: c.type,
+        stage: c.stage,
+        start: c.start,
+        end: c.end,
+        content: c.content
+      })
+    });
+  } catch (e) {
+    console.warn('API save error, persisting locally:', e);
+  }
+
   const next = c.id
     ? contracts.value.map(row => row.id === c.id ? c : row)
-    : [{ ...c, id: generateUUID() }, ...contracts.value];
+    : [{ ...c, id: c.id || generateUUID() }, ...contracts.value];
   if (persist(next)) {
     editing.value = null;
-    notify('Đã lưu hợp đồng demo trên trình duyệt này.');
+    notify('Đã lưu hợp đồng đồng bộ hệ thống.');
+    fetchContracts();
   }
 }
 
@@ -372,7 +442,7 @@ function resetDemo() {
 
         <!-- Dynamic Pages -->
         <div class="view-content view-animate" :key="view">
-          <DocumentUploadPage v-show="view === 'upload'" />
+          <DocumentUploadPage v-show="view === 'upload'" @contract-saved="onContractSaved" />
           <DashboardPage
             v-if="view === 'overview'"
             :contracts="contracts"
@@ -387,8 +457,9 @@ function resetDemo() {
             :today="today"
             @new="createContract"
             @open="editing = { ...$event }"
+            @refresh="fetchContracts"
           />
-          <ContractStudioPage v-else-if="view === 'studio'" />
+          <ContractStudioPage v-else-if="view === 'studio'" @navigate="navigate" />
           <LegalPage
             v-else-if="view === 'laws'"
             :contracts="contracts"

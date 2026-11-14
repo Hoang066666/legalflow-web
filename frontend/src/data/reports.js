@@ -2,16 +2,16 @@
 // Phụ trách: Hoàng (Thành viên 4 · Quản lý tuân thủ, Thời hạn & Cảnh báo)
 
 export const alertSeverities = [
-  { id: 'critical', name: 'Khẩn cấp', color: '#e11d48', bg: '#fff1f2', border: '#fecdd3', desc: 'Vi phạm luật định, nguy cơ phạt tiền hoặc tranh chấp trực tiếp' },
-  { id: 'warning', name: 'Cảnh báo', color: '#d97706', bg: '#fffbeb', border: '#fde68a', desc: 'Có sai sót điều khoản, chậm tiến độ hoặc cần thương lượng lại' },
-  { id: 'info', name: 'Nhắc nhở', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe', desc: 'Thông tin theo dõi định kỳ, mốc hạn sắp tới cần chuẩn bị' }
+  { id: 'critical', name: 'Khẩn cấp', color: '#f87171', bg: 'rgba(239, 68, 68, 0.2)', border: 'rgba(239, 68, 68, 0.4)', desc: 'Vi phạm luật định, nguy cơ phạt tiền hoặc tranh chấp trực tiếp' },
+  { id: 'warning', name: 'Cảnh báo', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.2)', border: 'rgba(245, 158, 11, 0.4)', desc: 'Có sai sót điều khoản, chậm tiến độ hoặc cần thương lượng lại' },
+  { id: 'info', name: 'Nhắc nhở', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)', border: 'rgba(56, 189, 248, 0.4)', desc: 'Thông tin theo dõi định kỳ, mốc hạn sắp tới cần chuẩn bị' }
 ];
 
 export const alertSources = [
-  { id: 'compliance', name: 'Rà soát tuân thủ (WF10)', badge: 'WF10', color: '#b37728' },
-  { id: 'deadline', name: 'Thời hạn & Nghĩa vụ (WF11)', badge: 'WF11', color: '#0284c7' },
-  { id: 'law_change', name: 'Biến động pháp luật (WF09)', badge: 'WF09', color: '#16836e' },
-  { id: 'contract_risk', name: 'Rủi ro điều khoản (WF03)', badge: 'WF03', color: '#7c3aed' }
+  { id: 'compliance', name: 'Rà soát tuân thủ (WF10)', badge: 'WF10', color: '#fbbf24' },
+  { id: 'deadline', name: 'Thời hạn & Nghĩa vụ (WF11)', badge: 'WF11', color: '#38bdf8' },
+  { id: 'law_change', name: 'Biến động pháp luật (WF09)', badge: 'WF09', color: '#34d399' },
+  { id: 'contract_risk', name: 'Rủi ro điều khoản (WF03)', badge: 'WF03', color: '#c084fc' }
 ];
 
 export const demoAlerts = [

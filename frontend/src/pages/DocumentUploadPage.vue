@@ -1,5 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { parseDocument } from '../utils/documentParser.js';
+
+const emit = defineEmits(['contract-saved']);
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['TXT', 'DOCX', 'PDF'];
@@ -22,7 +25,10 @@ const openedContract = ref(null);
 const contractError = ref('');
 const pendingAction = ref('');
 
-const isTxt = computed(() => extension(selectedFile.value?.name ?? '') === 'TXT');
+const isSupportedFile = computed(() => {
+  const ext = extension(selectedFile.value?.name ?? '');
+  return ALLOWED_EXTENSIONS.includes(ext);
+});
 const isBusy = computed(() => Boolean(pendingAction.value));
 
 const numberedLines = computed(() =>
@@ -98,38 +104,25 @@ function clearFile() {
   if (fileInput.value) fileInput.value.value = '';
 }
 
-async function readTxt() {
+async function readDocument() {
   const file = selectedFile.value;
-  if (!file || !isTxt.value || isReading.value || isBusy.value) return;
+  if (!file || !isSupportedFile.value || isReading.value || isBusy.value) return;
 
   resetReading();
   isReading.value = true;
 
   try {
-    const bytes = await file.arrayBuffer();
-    let text;
+    const text = await parseDocument(file);
 
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      readError.value = 'Không giải mã được UTF-8. Hãy lưu lại file dưới dạng TXT UTF-8.';
-      return;
-    }
-
-    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text)) {
-      readError.value = 'File chứa ký tự điều khiển không phù hợp văn bản TXT.';
-      return;
-    }
-
-    if (!text.trim()) {
-      readError.value = 'File chỉ chứa khoảng trắng hoặc xuống dòng.';
+    if (!text || !text.trim()) {
+      readError.value = 'File rỗng hoặc không trích xuất được nội dung văn bản.';
       return;
     }
 
     documentText.value = text;
     hasRead.value = true;
-  } catch {
-    readError.value = 'Không đọc được file. Hãy chọn lại.';
+  } catch (error) {
+    readError.value = error.message || 'Không đọc được file. Hãy kiểm tra định dạng và chọn lại.';
   } finally {
     isReading.value = false;
   }
@@ -173,6 +166,32 @@ async function saveContract() {
 
     savedContractId.value = data.id;
     contractId.value = data.id;
+
+    try {
+      const storageKey = 'legalflow-team-demo-v1';
+      const raw = localStorage.getItem(storageKey);
+      const list = raw ? JSON.parse(raw) : [];
+      const item = {
+        id: data.id,
+        title: contractTitle.value.trim(),
+        partner: contractPartner.value.trim(),
+        type: contractType.value,
+        stage: 'draft',
+        start: '',
+        end: '',
+        content: documentText.value,
+      };
+      const updated = [item, ...(Array.isArray(list) ? list.filter(c => c.id !== data.id) : [])];
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {}
+
+    emit('contract-saved', {
+      id: data.id,
+      title: contractTitle.value.trim(),
+      partner: contractPartner.value.trim(),
+      type: contractType.value,
+      content: documentText.value,
+    });
   } catch (error) {
     contractError.value = error.message;
   } finally {
@@ -209,7 +228,7 @@ async function openContract() {
 <template>
   <section class="panel upload-step" aria-labelledby="upload-title">
     <span class="eyebrow">WF01 · TIẾP NHẬN TÀI LIỆU</span>
-    <h2 id="upload-title">Tiếp nhận và lưu hợp đồng TXT</h2>
+    <h2 id="upload-title">Tiếp nhận và lưu hợp đồng (TXT, DOCX, PDF)</h2>
     <p>Đọc file trên trình duyệt. Khi bấm Lưu hợp đồng, nội dung văn bản sẽ được gửi để lưu vào hệ thống.</p>
 
     <label for="contract-document">File hợp đồng</label>
@@ -224,7 +243,7 @@ async function openContract() {
       @change="selectFile"
     >
     <p id="upload-help" class="upload-help">
-      Dung lượng tối đa 10 MiB. Hiện chỉ hỗ trợ đọc nội dung TXT UTF-8.
+      Dung lượng tối đa 10 MiB. Hỗ trợ định dạng: <strong>TXT</strong> (UTF-8), <strong>DOCX</strong> (Word), <strong>PDF</strong>.
     </p>
     <p v-if="errorMessage" id="upload-error" class="upload-error" role="alert">
       {{ errorMessage }}
@@ -241,13 +260,13 @@ async function openContract() {
 
       <div class="file-actions">
         <button
-          v-if="isTxt"
+          v-if="isSupportedFile"
           type="button"
           class="button primary"
           :disabled="isReading || isBusy"
-          @click="readTxt"
+          @click="readDocument"
         >
-          {{ isReading ? 'Đang đọc…' : 'Đọc nội dung TXT' }}
+          {{ isReading ? 'Đang đọc…' : `Đọc nội dung ${extension(selectedFile.name)}` }}
         </button>
         <button
           type="button"
@@ -259,15 +278,15 @@ async function openContract() {
         </button>
       </div>
 
-      <p v-if="!isTxt" class="upload-help">
-        Chưa hỗ trợ đọc nội dung {{ extension(selectedFile.name) }}. Hãy chọn file TXT.
+      <p v-if="!isSupportedFile" class="upload-help">
+        Chưa hỗ trợ đọc nội dung {{ extension(selectedFile.name) }}. Hãy chọn file TXT, DOCX hoặc PDF.
       </p>
     </div>
 
     <p v-if="readError" class="upload-error" role="alert">{{ readError }}</p>
 
     <section v-if="hasRead" class="text-result" aria-labelledby="text-result-title">
-      <h3 id="text-result-title">Nội dung TXT đã đọc</h3>
+      <h3 id="text-result-title">Nội dung văn bản đã đọc</h3>
       <label for="document-text">Văn bản gốc — chỉ xem</label>
       <textarea id="document-text" :value="documentText" readonly spellcheck="false" rows="10"></textarea>
 
