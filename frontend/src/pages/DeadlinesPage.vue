@@ -335,12 +335,67 @@ async function submitNewObligation() {
 }
 
 // Gia hạn thêm ngày (Reschedule quick action)
-function extendDueDate(obl, daysToAdd = 7) {
-  const current = new Date(obl.dueDate);
+async function extendDueDate(obl, daysToAdd = 7) {
+  if (![7, 15].includes(daysToAdd)) return;
+
+  const current = new Date(`${obl.dueDate}T00:00:00`);
+  if (Number.isNaN(current.getTime())) {
+    autoExtractNotice.value = 'Ngày đến hạn hiện tại không hợp lệ.';
+    return;
+  }
+
   current.setDate(current.getDate() + daysToAdd);
-  obl.dueDate = current.toISOString().slice(0, 10);
-  obl.notes = (obl.notes ? obl.notes + ' ' : '') + `[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;
+
+  const newDueDate = [
+    current.getFullYear(),
+    String(current.getMonth() + 1).padStart(2, '0'),
+    String(current.getDate()).padStart(2, '0')
+  ].join('-');
+
+  const oldDueDate = obl.dueDate;
+  const oldNotes = obl.notes || '';
+
+  const newNotes =
+    `${oldNotes}${oldNotes ? ' ' : ''}[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;
+
+  // Cập nhật giao diện trước
+  obl.dueDate = newDueDate;
+  obl.notes = newNotes;
   persistObligations();
+
+  try {
+    const response = await fetch(
+      `/api/obligations/${encodeURIComponent(obl.id)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dueDate: newDueDate,
+          notes: newNotes
+        })
+      }
+    );
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(result.error || `HTTP ${response.status}`);
+    }
+
+    await syncFromBackend();
+    autoExtractNotice.value = `Đã gia hạn thành công thêm ${daysToAdd} ngày và lưu vào PostgreSQL.`;
+  } catch (error) {
+    // Khôi phục dữ liệu giao diện nếu lưu thất bại
+    obl.dueDate = oldDueDate;
+    obl.notes = oldNotes;
+    persistObligations();
+
+    autoExtractNotice.value = `Không lưu được ngày gia hạn: ${error.message}`;
+  }
+
+  setTimeout(() => {
+    autoExtractNotice.value = '';
+  }, 4000);
 }
 
 // Thống kê số lượng nghĩa vụ theo trạng thái thời hạn

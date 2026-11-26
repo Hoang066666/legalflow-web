@@ -579,7 +579,14 @@ app.post('/api/obligations', asyncRoute(async (req, res) => {
 
 app.patch('/api/obligations/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
-  const { status, completedAt, notes } = req.body ?? {};
+  const { status, completedAt, dueDate, notes } = req.body ?? {};
+
+if (
+  dueDate !== undefined &&
+  (typeof dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))
+) {
+  return res.status(400).json({ error: 'Ngày đến hạn không hợp lệ. Dùng định dạng YYYY-MM-DD.' });
+}
 
   const isNumeric = /^\d+$/.test(String(id));
   const updates = [];
@@ -595,7 +602,10 @@ app.patch('/api/obligations/:id', asyncRoute(async (req, res) => {
       updates.push(`completed_at = NULL`);
     }
   }
-
+if (dueDate !== undefined) {
+  params.push(dueDate);
+  updates.push(`due_date = $${params.length}::date`);
+}
   if (typeof notes === 'string') {
     params.push(notes);
     updates.push(`notes = $${params.length}`);
