@@ -155,8 +155,19 @@ async function loadLawsSilent() {
 let lawsPollTimer = null;
 onMounted(() => {
   loadLaws();
+
   lawsPollTimer = setInterval(() => {
-    if (!activeLaw.value && !isAddingManual.value && !isDocUploading.value && !isWf08Running.value && !isWf09Running.value) {
+    const isBusy =
+      selectedLaw.value !== null ||
+      showAddModal.value ||
+      isReadingDocFile.value ||
+      isSavingLaw.value ||
+      isApiSearching.value ||
+      isApiIngesting.value ||
+      isWf07ResearchRunning.value ||
+      isWf08Running.value;
+
+    if (!isBusy) {
       loadLawsSilent();
     }
   }, 4000);
