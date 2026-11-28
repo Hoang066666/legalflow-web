@@ -56,7 +56,7 @@ export const demoObligations = [
     amount: null,
     status: 'pending',
     completedAt: null,
-    notes: 'Thời hạn phản hồi kết quả nghiệm thu là 05 ngày làm việc theo khuyến nghị của WF10.'
+    notes: 'Thời hạn phản hồi kết quả nghiệm thu là 05 ngày làm việc theo khuyến nghị kiểm tra tuân thủ.'
   },
   {
     id: 'OBL-004',

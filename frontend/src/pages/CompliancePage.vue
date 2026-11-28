@@ -178,7 +178,7 @@ async function saveCurrentEvaluation(syncBackend = true) {
   const data = {
     contractId: selectedContractId.value,
     updatedAt: new Date().toISOString(),
-    auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+    auditor: 'Chuyên viên Pháp chế & Tuân thủ',
     note: generalNote.value,
     results: evaluations.value
   };
@@ -214,7 +214,7 @@ async function triggerAutoScan() {
   }
 
   isScanning.value = true;
-  autoScanNotice.value = 'Đang gửi hợp đồng sang n8n (WF10) & Gemini AI để rà soát 12 tiêu chí...';
+  autoScanNotice.value = 'Đang phân tích hợp đồng bằng AI theo 12 tiêu chí tuân thủ...';
 
   try {
     const res = await callN8nWebhook('wf10-compliance-check', {
@@ -235,9 +235,9 @@ async function triggerAutoScan() {
         ...res.evaluations
       };
       saveCurrentEvaluation();
-      autoScanNotice.value = `WF10 (n8n + Gemini + PostgreSQL) đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí! Điểm tuân thủ: ${res.complianceScore}% (${res.complianceStatus}).`;
+      autoScanNotice.value = `Đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí tuân thủ! Điểm đạt chuẩn: ${res.complianceScore}% (${res.complianceStatus}).`;
     } else {
-      throw new Error('Phản hồi WF10 chưa hợp lệ');
+      throw new Error('Phản hồi hệ thống rà soát AI chưa hợp lệ');
     }
   } catch (err) {
     const scannedResults = autoScanContractContent(content, criteria.value);
@@ -246,7 +246,7 @@ async function triggerAutoScan() {
       ...scannedResults
     };
     saveCurrentEvaluation();
-    autoScanNotice.value = `Không kết nối được n8n (${err.message}); đã tự động rà soát từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
+    autoScanNotice.value = `Chế độ rà soát nhanh (${err.message}): đã đối chiếu từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
   } finally {
     isScanning.value = false;
     setTimeout(() => autoScanNotice.value = '', 7000);
@@ -256,7 +256,7 @@ async function triggerAutoScan() {
 function downloadComplianceReport() {
   if (!currentContract.value) return;
   const lines = [
-    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG (WF10)`,
+    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG`,
     `Hợp đồng: ${currentContract.value.title} (${currentContract.value.id})`,
     `Đối tác: ${currentContract.value.partner}`,
     `Tỷ lệ tuân thủ: ${stats.value.score}% - ${stats.value.statusText}`,
@@ -353,13 +353,13 @@ const filteredCriteria = computed(() => {
 
 <template>
   <div class="compliance-page">
-    <!-- Header giới thiệu WF10 -->
+    <!-- Header giới thiệu Kiểm tra tuân thủ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
         <div>
           <div class="wf-badge-tag">
-            <span class="wf-code">WF10</span>
-            <span>QUẢN LÝ TUÂN THỦ · THÀNH VIÊN 4</span>
+            <span class="wf-code">TUÂN THỦ</span>
+            <span>KIỂM SOÁT RỦI RO & PHÁP LÝ HỢP ĐỒNG</span>
           </div>
           <h2>Kiểm tra checklist tuân thủ theo tiêu chí đã xác định</h2>
           <p class="muted">
@@ -368,7 +368,7 @@ const filteredCriteria = computed(() => {
         </div>
         <div class="wf-actions">
           <button class="button secondary" @click="triggerAutoScan" :disabled="!currentContract || isScanning">
-            <Sparkles :size="16" /> {{ isScanning ? 'Đang chạy WF10 (n8n + AI)...' : 'Tự động rà soát (Auto-Scan)' }}
+            <Sparkles :size="16" /> {{ isScanning ? 'Đang rà soát AI...' : 'Tự động rà soát (Auto-Scan)' }}
           </button>
           <button class="button primary" @click="reportModalOpen = true" :disabled="!currentContract">
             <FileText :size="16" /> Xuất biên bản tuân thủ
@@ -581,7 +581,7 @@ const filteredCriteria = computed(() => {
       <div class="modal report-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow">LEGALFLOW · WF10 AUDIT REPORT</span>
+            <span class="eyebrow">LEGALFLOW · BIÊN BẢN KIỂM TRA TUÂN THỦ</span>
             <h2>Biên bản kiểm tra tuân thủ hợp đồng</h2>
           </div>
           <button class="icon-button" @click="reportModalOpen = false">✕</button>
@@ -592,7 +592,7 @@ const filteredCriteria = computed(() => {
             <div><b>Tên hợp đồng:</b> {{ currentContract.title }}</div>
             <div><b>Đối tác:</b> {{ currentContract.partner }}</div>
             <div><b>Loại hợp đồng:</b> {{ currentContract.type }}</div>
-            <div><b>Người rà soát:</b> Thành viên 4 (Quản lý tuân thủ)</div>
+            <div><b>Người rà soát:</b> Chuyên viên Pháp chế & Tuân thủ</div>
             <div><b>Ngày rà soát:</b> {{ new Date().toLocaleDateString('vi-VN') }}</div>
             <div>
               <b>Điểm số tuân thủ:</b>
@@ -667,7 +667,7 @@ const filteredCriteria = computed(() => {
       <div class="modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow">WF10 CONFIGURATION</span>
+            <span class="eyebrow">CẤU HÌNH TIÊU CHÍ TUÂN THỦ</span>
             <h2>Thêm tiêu chí tuân thủ mới</h2>
           </div>
           <button class="icon-button" @click="newCriteriaModalOpen = false">✕</button>
