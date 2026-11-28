@@ -230,6 +230,59 @@ async function ensureSchema() {
     ALTER TABLE contract_law_impacts
       ADD COLUMN IF NOT EXISTS addendum_sample TEXT
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_compliance_checks (
+      id SERIAL PRIMARY KEY,
+      contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+      criteria_id VARCHAR(50) NOT NULL,
+      category VARCHAR(50) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      status VARCHAR(50) NOT NULL CHECK (status IN ('pass', 'warning', 'fail', 'pending')),
+      evidence TEXT,
+      law_reference VARCHAR(255),
+      notes TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT unique_contract_criteria UNIQUE (contract_id, criteria_id)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_obligations (
+      id SERIAL PRIMARY KEY,
+      contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+      type VARCHAR(50) NOT NULL CHECK (type IN ('payment', 'deliverable', 'renewal', 'warranty', 'compliance')),
+      title VARCHAR(255) NOT NULL,
+      due_date DATE NOT NULL,
+      responsible_party VARCHAR(50) DEFAULT 'internal',
+      responsible_party_name VARCHAR(255),
+      amount VARCHAR(100),
+      clause_ref VARCHAR(255),
+      urgency VARCHAR(50) DEFAULT 'upcoming',
+      status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'completed')),
+      completed_at DATE,
+      notes TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT unique_contract_obligation UNIQUE (contract_id, title)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_alerts (
+      id SERIAL PRIMARY KEY,
+      alert_id VARCHAR(64) UNIQUE NOT NULL,
+      contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
+      source VARCHAR(50) NOT NULL,
+      severity VARCHAR(20) NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
+      title VARCHAR(255) NOT NULL,
+      financial_risk TEXT,
+      legal_basis TEXT,
+      recommendation TEXT,
+      assigned_to VARCHAR(100),
+      status VARCHAR(50) DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved')),
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 }
 
 function requireApiToken() {
@@ -579,14 +632,7 @@ app.post('/api/obligations', asyncRoute(async (req, res) => {
 
 app.patch('/api/obligations/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
-  const { status, completedAt, dueDate, notes } = req.body ?? {};
-
-if (
-  dueDate !== undefined &&
-  (typeof dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))
-) {
-  return res.status(400).json({ error: 'Ngày đến hạn không hợp lệ. Dùng định dạng YYYY-MM-DD.' });
-}
+  const { status, completedAt, notes, dueDate, urgency } = req.body ?? {};
 
   const isNumeric = /^\d+$/.test(String(id));
   const updates = [];
@@ -602,10 +648,22 @@ if (
       updates.push(`completed_at = NULL`);
     }
   }
-if (dueDate !== undefined) {
-  params.push(dueDate);
-  updates.push(`due_date = $${params.length}::date`);
-}
+
+  if (dueDate !== undefined) {
+    const cleanDate = typeof dueDate === 'string' ? dueDate.trim() : '';
+    const parsedDate = cleanDate ? new Date(`${cleanDate}T00:00:00Z`) : null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate) || !parsedDate || Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ error: 'Ngày đến hạn không hợp lệ (định dạng YYYY-MM-DD).' });
+    }
+    params.push(cleanDate);
+    updates.push(`due_date = $${params.length}::date`);
+  }
+
+  if (typeof urgency === 'string' && ['overdue', 'due_today', 'due_soon', 'upcoming', 'normal', 'completed'].includes(urgency)) {
+    params.push(urgency);
+    updates.push(`urgency = $${params.length}`);
+  }
+
   if (typeof notes === 'string') {
     params.push(notes);
     updates.push(`notes = $${params.length}`);
@@ -622,7 +680,7 @@ if (dueDate !== undefined) {
      WHERE ${idCondition}
      RETURNING id, contract_id AS "contractId", type, title,
                TO_CHAR(due_date, 'YYYY-MM-DD') AS "dueDate",
-               status, TO_CHAR(completed_at, 'YYYY-MM-DD') AS "completedAt", notes`,
+               urgency, status, TO_CHAR(completed_at, 'YYYY-MM-DD') AS "completedAt", notes`,
     params
   );
 
@@ -710,7 +768,7 @@ app.post('/api/alerts', asyncRoute(async (req, res) => {
     [
       idCode, contractId || null, src, sev, title.trim(),
       financialRisk?.trim() || '', legalBasis?.trim() || '',
-      recommendation?.trim() || '', assignedTo?.trim() || 'Hoàng (Phòng Pháp chế)', stat
+      recommendation?.trim() || '', assignedTo?.trim() || 'Phòng Pháp chế & Tuân thủ', stat
     ]
   );
 

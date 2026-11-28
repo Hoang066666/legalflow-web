@@ -8,10 +8,10 @@ export const alertSeverities = [
 ];
 
 export const alertSources = [
-  { id: 'compliance', name: 'Rà soát tuân thủ (WF10)', badge: 'WF10', color: '#fbbf24' },
-  { id: 'deadline', name: 'Thời hạn & Nghĩa vụ (WF11)', badge: 'WF11', color: '#38bdf8' },
-  { id: 'law_change', name: 'Biến động pháp luật (WF09)', badge: 'WF09', color: '#34d399' },
-  { id: 'contract_risk', name: 'Rủi ro điều khoản (WF03)', badge: 'WF03', color: '#c084fc' }
+  { id: 'compliance', name: 'Rà soát tuân thủ', badge: 'Tuân thủ', color: '#fbbf24' },
+  { id: 'deadline', name: 'Thời hạn & Nghĩa vụ', badge: 'Thời hạn', color: '#38bdf8' },
+  { id: 'law_change', name: 'Biến động pháp luật', badge: 'Pháp luật', color: '#34d399' },
+  { id: 'contract_risk', name: 'Rủi ro điều khoản', badge: 'Rủi ro', color: '#c084fc' }
 ];
 
 export const demoAlerts = [
@@ -29,7 +29,7 @@ export const demoAlerts = [
     recommendation: 'Ký Phụ lục sửa đổi điều khoản phạt vi phạm về đúng mức 8% giá trị phần nghĩa vụ bị vi phạm.',
     status: 'new', // 'new' | 'in_progress' | 'resolved'
     createdAt: '2026-11-04 10:15',
-    assignedTo: 'Hoàng (Phòng Pháp chế)'
+    assignedTo: 'Phòng Pháp chế & Tuân thủ'
   },
   {
     id: 'ALT-002',
@@ -45,7 +45,7 @@ export const demoAlerts = [
     recommendation: 'Thúc đẩy Kế toán đối soát hóa đơn điện tử và chuyển khoản ngay trong ngày làm việc tiếp theo.',
     status: 'in_progress',
     createdAt: '2026-11-05 08:30',
-    assignedTo: 'Phòng Kế toán & Hoàng (Pháp chế)'
+    assignedTo: 'Phòng Kế toán & Pháp chế'
   },
   {
     id: 'ALT-003',
@@ -61,7 +61,7 @@ export const demoAlerts = [
     recommendation: 'Gửi email tự động nhắc nhở đối tác xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.',
     status: 'new',
     createdAt: '2026-11-05 09:00',
-    assignedTo: 'Hoàng (Pháp chế)'
+    assignedTo: 'Phòng Pháp chế & Tuân thủ'
   },
   {
     id: 'ALT-004',
@@ -77,7 +77,7 @@ export const demoAlerts = [
     recommendation: 'Lấy ý kiến bộ phận IT nội bộ về chất lượng dịch vụ trước ngày 20/11 để kịp ra quyết định.',
     status: 'new',
     createdAt: '2026-11-03 14:00',
-    assignedTo: 'Ban Mua sắm & Hoàng (Pháp chế)'
+    assignedTo: 'Ban Mua sắm & Pháp chế'
   },
   {
     id: 'ALT-005',
@@ -129,7 +129,7 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
         recommendation: `Liên hệ ngay với bộ phận chịu trách nhiệm (${obl.responsiblePartyName}) để thúc đẩy hoàn thành hoặc ký phụ lục gia hạn.`,
         status: 'new',
         createdAt: nowStr,
-        assignedTo: 'Hoàng (Quản lý tuân thủ & Thời hạn)'
+        assignedTo: 'Quản lý Tuân thủ & Thời hạn'
       });
     } else if (diffDays <= 7) {
       // Sắp đến hạn <= 7 ngày -> Cảnh báo Warning
@@ -147,7 +147,7 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
         recommendation: 'Gửi thông báo nhắc việc và kiểm tra checklist các điều kiện tiên quyết.',
         status: 'new',
         createdAt: nowStr,
-        assignedTo: 'Hoàng (Quản lý tuân thủ & Thời hạn)'
+        assignedTo: 'Quản lý Tuân thủ & Thời hạn'
       });
     }
   });
@@ -180,7 +180,7 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
           recommendation: 'Ký Phụ lục hợp đồng điều chỉnh mức phạt vi phạm về đúng trần 8%.',
           status: 'new',
           createdAt: nowStr,
-          assignedTo: 'Hoàng (Phòng Pháp chế)'
+          assignedTo: 'Phòng Pháp chế & Tuân thủ'
         });
       }
 
@@ -201,7 +201,7 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
             recommendation: 'Tham vấn chuyên viên pháp chế và đàm phán lại với đối tác.',
             status: 'new',
             createdAt: nowStr,
-            assignedTo: 'Hoàng (Phòng Pháp chế)'
+            assignedTo: 'Phòng Pháp chế & Tuân thủ'
           });
         }
       });

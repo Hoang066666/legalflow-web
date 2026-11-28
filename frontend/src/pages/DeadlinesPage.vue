@@ -19,7 +19,8 @@ import {
   FileText,
   UserCheck,
   Edit2,
-  Trash2
+  Trash2,
+  Mail
 } from 'lucide-vue-next';
 import {
   obligationTypes,
@@ -115,11 +116,20 @@ const selectedStatusFilter = ref('all');
 const selectedPartyFilter = ref('all');
 const searchQuery = ref('');
 
-// Trạng thái modal
+// Trạng thái modal & thông báo Email
 const addModalOpen = ref(false);
 const exportModalOpen = ref(false);
 const autoExtractNotice = ref('');
 const isExtracting = ref(false);
+const isSendingReminder = ref(false);
+const emailStorageKey = 'legalflow-alert-email-v1';
+const recipientEmail = ref(localStorage.getItem(emailStorageKey) || '');
+
+function saveRecipientEmail() {
+  try {
+    localStorage.setItem(emailStorageKey, recipientEmail.value.trim());
+  } catch {}
+}
 
 // Lưu vào localStorage
 function persistObligations() {
@@ -184,11 +194,11 @@ function resetObligations() {
   }
 }
 
-// Tự động quét và trích xuất mốc hạn qua n8n WF11 (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
+// Tự động quét và trích xuất mốc hạn qua n8n (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
 async function runAutoExtract() {
   if (isExtracting.value) return;
   isExtracting.value = true;
-  autoExtractNotice.value = 'Đang gửi danh sách hợp đồng sang n8n (WF11) & Gemini AI để bóc tách mốc hạn...';
+  autoExtractNotice.value = 'Đang quét nội dung hợp đồng bằng AI để bóc tách các mốc thời hạn & gia hạn...';
 
   let extractedAll = [];
   let usedN8n = false;
@@ -196,19 +206,20 @@ async function runAutoExtract() {
   try {
     const res = await callN8nWebhook('wf11-deadlines-extract', {
       contracts: props.contracts,
-      today: props.today
+      today: props.today,
+      recipientEmail: recipientEmail.value.trim() || undefined
     });
     if (res && Array.isArray(res.obligations)) {
       extractedAll = res.obligations;
       usedN8n = true;
     } else {
-      throw new Error('Phản hồi WF11 chưa hợp lệ');
+      throw new Error('Phản hồi hệ thống bóc tách chưa hợp lệ');
     }
   } catch (err) {
     props.contracts.forEach(contract => {
       extractedAll.push(...autoExtractObligationsFromContract(contract));
     });
-    autoExtractNotice.value = `Không kết nối được n8n (${err.message}); đang đối soát cục bộ.`;
+    autoExtractNotice.value = `Chế độ đối soát cục bộ (${err.message}).`;
   } finally {
     let addedCount = 0;
     extractedAll.forEach(item => {
@@ -223,17 +234,66 @@ async function runAutoExtract() {
 
     persistObligations();
     isExtracting.value = false;
+    if (usedN8n) syncFromBackend();
 
     if (usedN8n) {
       autoExtractNotice.value = addedCount > 0
-        ? `WF11 (n8n + Gemini + PostgreSQL) đã bóc tách và lưu thêm ${addedCount} mốc thời hạn mới!`
-        : `WF11 (n8n + Gemini + PostgreSQL) đã đồng bộ xong ${extractedAll.length} mốc hạn (toàn bộ đã có trên giao diện).`;
+        ? `AI đã bóc tách và lưu thêm ${addedCount} mốc thời hạn mới!`
+        : `Đã đồng bộ xong ${extractedAll.length} mốc hạn từ hợp đồng (toàn bộ đã có trên danh sách).`;
     } else if (addedCount > 0) {
       autoExtractNotice.value = `Đã đối soát cục bộ và bóc tách thêm ${addedCount} mốc hạn / nghĩa vụ mới!`;
     } else {
       autoExtractNotice.value = 'Đã đối soát xong: Toàn bộ mốc hạn trong văn bản hợp đồng đã có trong danh sách!';
     }
     setTimeout(() => autoExtractNotice.value = '', 7000);
+  }
+}
+
+// Gửi email nhắc hạn quá hạn, sắp đến hạn & gia hạn hợp đồng qua n8n
+async function sendDeadlineReminders() {
+  const email = recipientEmail.value.trim();
+  if (!email) {
+    autoExtractNotice.value = 'Vui lòng nhập Email người nhận nhắc hạn trước khi gửi.';
+    setTimeout(() => autoExtractNotice.value = '', 5000);
+    return;
+  }
+  saveRecipientEmail();
+
+  const urgentAndRenewal = obligations.value.filter(o => {
+    if (o.status === 'completed') return false;
+    const days = calculateDaysRemaining(o.dueDate, props.today);
+    return days <= 7 || (o.type === 'renewal' && days <= 30);
+  });
+
+  if (!urgentAndRenewal.length) {
+    autoExtractNotice.value = 'Hiện chưa có mốc quá hạn, sắp đến hạn (≤ 7 ngày) hoặc hạn gia hạn (≤ 30 ngày) cần nhắc.';
+    setTimeout(() => autoExtractNotice.value = '', 5000);
+    return;
+  }
+
+  isSendingReminder.value = true;
+  autoExtractNotice.value = `Đang gửi thông báo nhắc ${urgentAndRenewal.length} mốc hạn / gia hạn tới ${email}...`;
+
+  try {
+    const res = await callN8nWebhook('wf12-alert-ingestion', {
+      source: 'deadline_reminder',
+      sendEmail: true,
+      recipientEmail: email,
+      contracts: props.contracts,
+      obligations: urgentAndRenewal,
+      today: props.today
+    });
+    const mailInfo = res?.emailNotification;
+    if (mailInfo?.sent) {
+      autoExtractNotice.value = `Đã gửi Email nhắc ${urgentAndRenewal.length} mốc hạn & gia hạn tới ${email}!`;
+    } else {
+      autoExtractNotice.value = `Đã ghi nhận nhắc ${urgentAndRenewal.length} mốc hạn trên hệ thống. (${mailInfo?.reason || 'Cần cấu hình SMTP trong n8n để gửi mail ra ngoài'}).`;
+    }
+  } catch (err) {
+    autoExtractNotice.value = `Không gửi được qua n8n (${err.message}). Hãy kiểm tra workflow nhắc hạn & cảnh báo đã Active trên n8n chưa.`;
+  } finally {
+    isSendingReminder.value = false;
+    setTimeout(() => autoExtractNotice.value = '', 8000);
   }
 }
 
@@ -334,68 +394,43 @@ async function submitNewObligation() {
   setTimeout(() => autoExtractNotice.value = '', 4000);
 }
 
-// Gia hạn thêm ngày (Reschedule quick action)
+// Gia hạn thêm ngày (Reschedule quick action + lưu PostgreSQL)
 async function extendDueDate(obl, daysToAdd = 7) {
-  if (![7, 15].includes(daysToAdd)) return;
+  const parts = String(obl.dueDate || props.today).split('-').map(Number);
+  const baseDate = parts.length === 3 && parts.every(n => !Number.isNaN(n))
+    ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + daysToAdd))
+    : new Date(Date.now() + daysToAdd * 86400000);
 
-  const current = new Date(`${obl.dueDate}T00:00:00`);
-  if (Number.isNaN(current.getTime())) {
-    autoExtractNotice.value = 'Ngày đến hạn hiện tại không hợp lệ.';
-    return;
-  }
+  const nextDueDate = baseDate.toISOString().slice(0, 10);
+  const nextNotes = (obl.notes ? obl.notes + ' ' : '') + `[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;
+  const nextUrgency = evaluateObligationUrgency({ ...obl, dueDate: nextDueDate }, props.today).urgency;
 
-  current.setDate(current.getDate() + daysToAdd);
-
-  const newDueDate = [
-    current.getFullYear(),
-    String(current.getMonth() + 1).padStart(2, '0'),
-    String(current.getDate()).padStart(2, '0')
-  ].join('-');
-
-  const oldDueDate = obl.dueDate;
-  const oldNotes = obl.notes || '';
-
-  const newNotes =
-    `${oldNotes}${oldNotes ? ' ' : ''}[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;
-
-  // Cập nhật giao diện trước
-  obl.dueDate = newDueDate;
-  obl.notes = newNotes;
+  obl.dueDate = nextDueDate;
+  obl.notes = nextNotes;
+  obl.urgency = nextUrgency;
   persistObligations();
 
   try {
-    const response = await fetch(
-      `/api/obligations/${encodeURIComponent(obl.id)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dueDate: newDueDate,
-          notes: newNotes
-        })
-      }
-    );
-
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(result.error || `HTTP ${response.status}`);
+    const targetId = obl.id || obl.title;
+    const res = await fetch(`/api/obligations/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dueDate: nextDueDate,
+        notes: nextNotes,
+        urgency: nextUrgency
+      })
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
     }
-
     await syncFromBackend();
-    autoExtractNotice.value = `Đã gia hạn thành công thêm ${daysToAdd} ngày và lưu vào PostgreSQL.`;
-  } catch (error) {
-    // Khôi phục dữ liệu giao diện nếu lưu thất bại
-    obl.dueDate = oldDueDate;
-    obl.notes = oldNotes;
-    persistObligations();
-
-    autoExtractNotice.value = `Không lưu được ngày gia hạn: ${error.message}`;
+    autoExtractNotice.value = `Đã gia hạn "${obl.title}" sang ngày ${nextDueDate} và lưu vào cơ sở dữ liệu.`;
+  } catch (e) {
+    autoExtractNotice.value = `Đã gia hạn cục bộ sang ${nextDueDate}, nhưng chưa đồng bộ được máy chủ (${e.message}).`;
+  } finally {
+    setTimeout(() => autoExtractNotice.value = '', 5000);
   }
-
-  setTimeout(() => {
-    autoExtractNotice.value = '';
-  }, 4000);
 }
 
 // Thống kê số lượng nghĩa vụ theo trạng thái thời hạn
@@ -496,13 +531,13 @@ const upcomingThirtyDays = computed(() => {
 
 <template>
   <div class="deadlines-page">
-    <!-- Header giới thiệu WF11 -->
+    <!-- Header giới thiệu Thời hạn & Nghĩa vụ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
         <div>
           <div class="wf-badge-tag">
-            <span class="wf-code">WF11</span>
-            <span>QUẢN LÝ TUÂN THỦ & THỜI HẠN · THÀNH VIÊN 4 (HOÀNG)</span>
+            <span class="wf-code">THỜI HẠN</span>
+            <span>THEO DÕI NGHĨA VỤ & GIA HẠN HỢP ĐỒNG</span>
           </div>
           <h2>Theo dõi thời hạn hợp đồng và nghĩa vụ</h2>
           <p class="muted">
@@ -511,12 +546,32 @@ const upcomingThirtyDays = computed(() => {
         </div>
         <div class="wf-actions">
           <button class="button secondary" @click="runAutoExtract" :disabled="isExtracting">
-            <Sparkles :size="16" /> {{ isExtracting ? 'Đang chạy WF11 (n8n + AI)...' : 'Bóc tách mốc hạn tự động (Auto-Extract)' }}
+            <Sparkles :size="16" /> {{ isExtracting ? 'Đang bóc tách AI...' : 'Bóc tách mốc hạn tự động' }}
           </button>
           <button class="button primary" @click="exportModalOpen = true">
             <Download :size="16" /> Xuất lịch nhắc hạn
           </button>
         </div>
+      </div>
+
+      <!-- Thanh gửi Email nhắc hạn & gia hạn -->
+      <div class="email-reminder-bar">
+        <div class="email-input-group">
+          <Mail :size="15" />
+          <input
+            v-model="recipientEmail"
+            type="email"
+            placeholder="Nhập email nhận thông báo nhắc hạn & gia hạn (vd: phapche@congty.vn)"
+            @blur="saveRecipientEmail"
+          />
+        </div>
+        <button
+          class="button secondary small-btn"
+          :disabled="isSendingReminder"
+          @click="sendDeadlineReminders"
+        >
+          <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email' }}
+        </button>
       </div>
 
       <!-- Thông báo Auto-Extract -->
@@ -734,7 +789,7 @@ const upcomingThirtyDays = computed(() => {
               <CheckCircle2 :size="13" class="text-success" /> Hoàn tất ngày {{ obl.completedAt }}
             </span>
             <span v-else-if="calculateDaysRemaining(obl.dueDate, today) < 0" class="overdue-warning-text">
-              <AlertTriangle :size="13" /> Cảnh báo: Quá hạn có thể phát sinh phạt vi phạm theo WF10.
+              <AlertTriangle :size="13" /> Cảnh báo: Quá hạn có thể phát sinh phạt vi phạm hợp đồng.
             </span>
           </div>
 
@@ -770,7 +825,7 @@ const upcomingThirtyDays = computed(() => {
         <div class="modal">
           <div class="section-head">
             <div>
-              <span class="eyebrow">WF11 OBLIGATION MANAGER</span>
+              <span class="eyebrow">QUẢN LÝ NGHĨA VỤ HỢP ĐỒNG</span>
               <h2>Thêm mốc thời hạn & nghĩa vụ mới</h2>
             </div>
             <button class="icon-button" @click="addModalOpen = false">✕</button>
@@ -852,7 +907,7 @@ const upcomingThirtyDays = computed(() => {
         <div class="modal export-modal">
           <div class="section-head">
             <div>
-              <span class="eyebrow">LEGALFLOW · WF11 DEADLINES REPORT</span>
+              <span class="eyebrow">LEGALFLOW · BÁO CÁO THỜI HẠN</span>
               <h2>Lịch trình thời hạn & Nghĩa vụ hợp đồng</h2>
             </div>
             <button class="icon-button" @click="exportModalOpen = false">✕</button>
@@ -860,7 +915,7 @@ const upcomingThirtyDays = computed(() => {
 
           <div class="report-box">
             <p class="muted">
-              Tổng hợp các mốc nghĩa vụ cần hoàn thành theo thứ tự thời gian. Dữ liệu này sẵn sàng đồng bộ sang WF12 (Cảnh báo & Báo cáo).
+              Tổng hợp các mốc nghĩa vụ cần hoàn thành theo thứ tự thời gian để theo dõi và xử lý kịp thời.
             </p>
 
             <div class="report-table-wrap">
@@ -949,6 +1004,36 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.email-reminder-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.email-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  color: var(--color-text-muted);
+}
+
+.email-input-group input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-main);
+  font-size: 12px;
+  outline: none;
 }
 
 .auto-scan-banner {

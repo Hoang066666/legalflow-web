@@ -22,7 +22,8 @@ import {
   ArrowRight,
   ExternalLink,
   ChevronRight,
-  Trash2
+  Trash2,
+  Mail
 } from 'lucide-vue-next';
 import {
   alertSeverities,
@@ -88,7 +89,7 @@ async function syncFromBackend() {
           recommendation: row.recommendation || '',
           status: row.status || 'new',
           createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
-          assignedTo: row.assignedTo || 'Hoàng (Phòng Pháp chế)'
+          assignedTo: row.assignedTo || 'Phòng Pháp chế & Tuân thủ'
         }));
         persistAlerts();
       }
@@ -119,7 +120,7 @@ const newAlert = ref({
   legalBasis: '',
   financialRisk: '',
   recommendation: '',
-  assignedTo: 'Hoàng (Phòng Pháp chế)'
+  assignedTo: 'Phòng Pháp chế & Tuân thủ'
 });
 
 // Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
@@ -136,11 +137,20 @@ const filterStatus = ref('all');
 const filterContract = ref('all');
 const searchQuery = ref('');
 
-// Modal state
+// Modal state & Email notification state
 const addModalOpen = ref(false);
 const autoNotice = ref('');
 const isAggregating = ref(false);
+const isSendingEmail = ref(false);
+const emailStorageKey = 'legalflow-alert-email-v1';
+const recipientEmail = ref(localStorage.getItem(emailStorageKey) || '');
 const aiSummaryStorageKey = 'legalflow-team-report-ai-v1';
+
+function saveRecipientEmail() {
+  try {
+    localStorage.setItem(emailStorageKey, recipientEmail.value.trim());
+  } catch {}
+}
 
 function loadAiDossier() {
   try {
@@ -211,11 +221,11 @@ function resetAlerts() {
   }
 }
 
-// Tự động tổng hợp cảnh báo & biên soạn báo cáo qua n8n WF12 (Gemini AI + PostgreSQL)
+// Tự động tổng hợp cảnh báo & biên soạn báo cáo qua n8n (Gemini AI + PostgreSQL)
 async function runAutoAggregate() {
   if (isAggregating.value) return;
   isAggregating.value = true;
-  autoNotice.value = 'Đang kết nối n8n (WF12) & Gemini AI tổng hợp rủi ro từ WF10 + WF11 và PostgreSQL...';
+  autoNotice.value = 'Đang tổng hợp rủi ro tuân thủ, thời hạn & biên soạn báo cáo AI...';
 
   let obligationsList = [];
   try {
@@ -235,17 +245,21 @@ async function runAutoAggregate() {
 
   let generated = [];
   let usedN8n = false;
+  let mailResult = null;
 
   try {
     const res = await callN8nWebhook('wf12-alert-ingestion', {
       contracts: props.contracts,
       obligations: obligationsList,
       complianceResults,
-      today: props.today
+      today: props.today,
+      recipientEmail: recipientEmail.value.trim() || undefined,
+      sendEmail: false
     });
     if (res && Array.isArray(res.alerts)) {
       generated = res.alerts;
       usedN8n = true;
+      mailResult = res.emailNotification || null;
       if (res.executiveSummary || Array.isArray(res.actionPlan30Days)) {
         aiExecutiveSummary.value = res.executiveSummary || '';
         aiActionPlan.value = Array.isArray(res.actionPlan30Days) ? res.actionPlan30Days : [];
@@ -255,11 +269,11 @@ async function runAutoAggregate() {
         }));
       }
     } else {
-      throw new Error('Phản hồi WF12 chưa hợp lệ');
+      throw new Error('Phản hồi hệ thống tổng hợp chưa hợp lệ');
     }
   } catch (err) {
     generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList, complianceResults);
-    autoNotice.value = `Không kết nối được n8n (${err.message}); đang tổng hợp cục bộ.`;
+    autoNotice.value = `Chế độ tổng hợp cục bộ (${err.message}).`;
   } finally {
     let addedCount = 0;
     generated.forEach(item => {
@@ -277,15 +291,70 @@ async function runAutoAggregate() {
     syncFromBackend();
 
     if (usedN8n) {
+      const mailSuffix = mailResult?.sent ? ` Đã gửi Email cảnh báo tới ${mailResult.recipient}.` : '';
       autoNotice.value = addedCount > 0
-        ? `WF12 (n8n + Gemini + PostgreSQL) đã tổng hợp thêm ${addedCount} cảnh báo & cập nhật Báo cáo điều hành!`
-        : `WF12 (n8n + Gemini + PostgreSQL) đã đồng bộ ${generated.length} sự vụ & cập nhật Báo cáo điều hành!`;
+        ? `Hệ thống AI đã tổng hợp thêm ${addedCount} cảnh báo & cập nhật Báo cáo điều hành!${mailSuffix}`
+        : `Đã đồng bộ ${generated.length} sự vụ & cập nhật Báo cáo điều hành!${mailSuffix}`;
     } else if (addedCount > 0) {
-      autoNotice.value = `Đã tổng hợp cục bộ thêm ${addedCount} cảnh báo mới từ WF10 và WF11!`;
+      autoNotice.value = `Đã tổng hợp cục bộ thêm ${addedCount} cảnh báo mới từ kiểm tra tuân thủ và thời hạn!`;
     } else {
       autoNotice.value = 'Đã quét xong: Toàn bộ rủi ro và mốc hạn hiện tại đã được đồng bộ đầy đủ vào bảng cảnh báo!';
     }
     setTimeout(() => autoNotice.value = '', 7000);
+  }
+}
+
+// Gửi Email cảnh báo khẩn & hạn gia hạn qua n8n
+async function sendCriticalEmailAlert() {
+  const email = recipientEmail.value.trim();
+  if (!email) {
+    autoNotice.value = 'Vui lòng nhập Email người nhận trước khi gửi cảnh báo.';
+    setTimeout(() => autoNotice.value = '', 5000);
+    return;
+  }
+  saveRecipientEmail();
+
+  let obligationsList = [];
+  try {
+    const savedObl = localStorage.getItem('legalflow-team-obligations-v1');
+    obligationsList = savedObl ? JSON.parse(savedObl) : demoObligations;
+  } catch {
+    obligationsList = demoObligations;
+  }
+
+  const complianceResults = { ...demoEvaluations };
+  props.contracts.forEach(c => {
+    try {
+      const saved = localStorage.getItem(`compliance_eval_${c.id}`);
+      if (saved) complianceResults[c.id] = JSON.parse(saved);
+    } catch {}
+  });
+
+  isSendingEmail.value = true;
+  autoNotice.value = `Đang gửi Email tổng hợp cảnh báo khẩn tới ${email}...`;
+
+  try {
+    const res = await callN8nWebhook('wf12-alert-ingestion', {
+      source: 'manual_email_alert',
+      sendEmail: true,
+      recipientEmail: email,
+      contracts: props.contracts,
+      obligations: obligationsList,
+      complianceResults,
+      today: props.today
+    });
+    const mailInfo = res?.emailNotification;
+    if (mailInfo?.sent) {
+      autoNotice.value = `Đã gửi Email cảnh báo khẩn & nhắc gia hạn thành công tới ${email}!`;
+    } else {
+      autoNotice.value = `Đã xử lý cảnh báo trên n8n. (${mailInfo?.reason || 'Cần cấu hình thông tin SMTP trong n8n để gửi Email ra ngoài'}).`;
+    }
+    syncFromBackend();
+  } catch (err) {
+    autoNotice.value = `Không gửi được Email qua n8n (${err.message}). Hãy kiểm tra workflow cảnh báo đã Active trên n8n chưa.`;
+  } finally {
+    isSendingEmail.value = false;
+    setTimeout(() => autoNotice.value = '', 8000);
   }
 }
 
@@ -336,7 +405,7 @@ async function submitNewAlert() {
     recommendation: newAlert.value.recommendation.trim() || 'Cần phối hợp rà soát nội bộ',
     status: 'new',
     createdAt: nowStr,
-    assignedTo: newAlert.value.assignedTo.trim() || 'Hoàng (Pháp chế)'
+    assignedTo: newAlert.value.assignedTo.trim() || 'Phòng Pháp chế & Tuân thủ'
   };
 
   alerts.value.unshift(item);
@@ -380,7 +449,7 @@ async function submitNewAlert() {
     legalBasis: '',
     financialRisk: '',
     recommendation: '',
-    assignedTo: 'Hoàng (Phòng Pháp chế)'
+    assignedTo: 'Phòng Pháp chế & Tuân thủ'
   };
 
   autoNotice.value = `Đã tạo thành công cảnh báo ${item.id}!`;
@@ -427,22 +496,22 @@ function printReport() {
 
 <template>
   <div class="reports-page">
-    <!-- Header giới thiệu WF12 -->
+    <!-- Header giới thiệu Cảnh báo & Báo cáo -->
     <section class="panel wf-intro-panel no-print">
       <div class="section-head">
         <div>
           <div class="wf-badge-tag">
-            <span class="wf-code">WF12</span>
-            <span>TỔNG HỢP CẢNH BÁO & BÁO CÁO · THÀNH VIÊN 4 (HOÀNG)</span>
+            <span class="wf-code">CẢNH BÁO</span>
+            <span>TRUNG TÂM RỦI RO & BÁO CÁO ĐIỀU HÀNH</span>
           </div>
           <h2>Tổng hợp cảnh báo và báo cáo rủi ro hợp đồng</h2>
           <p class="muted">
-            Tập hợp các phát hiện rủi ro tuân thủ (WF10), sự cố quá hạn tiến độ (WF11) và biến động luật định (WF09) thành bảng cảnh báo tập trung và báo cáo điều hành toàn diện.
+            Tập hợp các phát hiện rủi ro tuân thủ, sự cố quá hạn tiến độ và biến động pháp luật thành bảng cảnh báo tập trung và báo cáo điều hành toàn diện.
           </p>
         </div>
         <div class="wf-actions">
           <button class="button secondary" @click="runAutoAggregate" :disabled="isAggregating">
-            <Sparkles :size="16" /> {{ isAggregating ? 'Đang chạy WF12 (n8n + AI)...' : 'Tự động tổng hợp cảnh báo (WF10 + WF11)' }}
+            <Sparkles :size="16" /> {{ isAggregating ? 'Đang tổng hợp AI...' : 'Tự động tổng hợp rủi ro' }}
           </button>
           <button
             class="button"
@@ -452,6 +521,26 @@ function printReport() {
             <FileText :size="16" /> {{ activeTab === 'report' ? 'Xem trung tâm cảnh báo' : 'Xem Báo cáo điều hành' }}
           </button>
         </div>
+      </div>
+
+      <!-- Thanh gửi Email cảnh báo khẩn -->
+      <div class="email-alert-bar">
+        <div class="email-input-group">
+          <Mail :size="15" />
+          <input
+            v-model="recipientEmail"
+            type="email"
+            placeholder="Nhập email nhận cảnh báo khẩn & báo cáo rủi ro (vd: giamdoc@congty.vn)"
+            @blur="saveRecipientEmail"
+          />
+        </div>
+        <button
+          class="button secondary small-btn"
+          :disabled="isSendingEmail"
+          @click="sendCriticalEmailAlert"
+        >
+          <Mail :size="14" /> {{ isSendingEmail ? 'Đang gửi Email...' : 'Gửi Email cảnh báo khẩn' }}
+        </button>
       </div>
 
       <!-- Banner thông báo khi Auto-aggregate -->
@@ -715,7 +804,7 @@ function printReport() {
           <h1 class="dossier-title">BÁO CÁO ĐIỀU HÀNH TỔNG HỢP</h1>
           <h2 class="dossier-subtitle">RÀ SOÁT RỦI RO PHÁP LÝ & TIẾN ĐỘ THỜI HẠN DANH MỤC HỢP ĐỒNG</h2>
           <div class="dossier-meta">
-            <span><b>Người lập báo cáo:</b> Hoàng · Quản lý tuân thủ & Thời hạn (Thành viên 4)</span>
+            <span><b>Người lập báo cáo:</b> Bộ phận Pháp chế & Quản lý Tuân thủ</span>
             <span><b>Kính gửi:</b> Ban Giám đốc & Hội đồng Quản trị</span>
           </div>
         </div>
@@ -724,7 +813,7 @@ function printReport() {
         <section class="dossier-section">
           <h3 class="section-heading">I. TỔNG QUAN SỨC KHỎE PHÁP LÝ DANH MỤC HỢP ĐỒNG</h3>
           <p class="dossier-p">
-            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ các mô-đun rà soát checklist tuân thủ (WF10) và hệ thống giám sát tiến độ thời hạn & nghĩa vụ (WF11), Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
+            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ hệ thống rà soát checklist tuân thủ và hệ thống giám sát tiến độ thời hạn & nghĩa vụ, Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
           </p>
 
           <div class="dossier-summary-box">
@@ -809,7 +898,7 @@ function printReport() {
               <b>Quyết định tái ký / chấm dứt trước hạn 01/12/2026:</b> Ban Mua sắm và Khối Công nghệ cần hoàn tất đánh giá chất lượng dịch vụ bảo trì hạ tầng trước 20/11/2026 để kịp gửi công văn thông báo, tránh bị tự động gia hạn hợp đồng cả năm 2027.
             </li>
             <li>
-              <b>Chuẩn hóa cơ chế cảnh báo tự động:</b> Tiếp tục tích hợp luồng dữ liệu liên thông giữa WF10 (Kiểm tra checklist tuân thủ), WF11 (Giám sát hạn nghĩa vụ) và WF12 (Trung tâm báo cáo) để gửi thông báo tự động qua Email/Webhook trước 07 ngày đối với mọi mốc hạn.
+              <b>Chuẩn hóa cơ chế cảnh báo tự động:</b> Duy trì luồng dữ liệu liên thông giữa kiểm tra tuân thủ, giám sát hạn nghĩa vụ và trung tâm báo cáo để gửi thông báo tự động qua Email trước 07 ngày đối với mọi mốc hạn.
             </li>
           </ol>
         </section>
@@ -823,8 +912,8 @@ function printReport() {
           <div class="sig-block">
             <b>NGƯỜI LẬP BÁO CÁO</b><br>
             <div class="sig-space"></div>
-            <b>Hoàng</b><br>
-            <small>Chuyên viên Quản lý Tuân thủ & Giám sát Rủi ro</small>
+            <b>Phòng Pháp chế & Tuân thủ</b><br>
+            <small>Bộ phận Quản lý Tuân thủ & Giám sát Rủi ro</small>
           </div>
         </div>
       </article>
@@ -836,7 +925,7 @@ function printReport() {
         <div class="modal">
           <div class="section-head">
             <div>
-              <span class="eyebrow">WF12 ALERT ENGINE</span>
+              <span class="eyebrow">TRUNG TÂM CẢNH BÁO RỦI RO</span>
               <h2>Tạo cảnh báo rủi ro mới</h2>
             </div>
             <button class="icon-button" @click="addModalOpen = false">✕</button>
@@ -895,7 +984,7 @@ function printReport() {
 
               <label>
                 <span>Người phụ trách xử lý:</span>
-                <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Hoàng (Pháp chế)..." />
+                <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Phòng Pháp chế & Tuân thủ..." />
               </label>
             </div>
 
@@ -952,6 +1041,36 @@ function printReport() {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.email-alert-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.email-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  color: var(--color-text-muted);
+}
+
+.email-input-group input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-main);
+  font-size: 12px;
+  outline: none;
 }
 
 .auto-scan-banner {

@@ -13,7 +13,10 @@
       "name": "Bước 01a - Webhook Trigger (Từ UI WF10)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [80, 380],
+      "position": [
+        80,
+        380
+      ],
       "webhookId": "wf10-compliance-check"
     },
     {
@@ -22,7 +25,10 @@
       "name": "Bước 01b - Manual Trigger (Test ngay trên n8n)",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [80, 180]
+      "position": [
+        80,
+        180
+      ]
     },
     {
       "parameters": {
@@ -32,7 +38,10 @@
       "name": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [300, 280]
+      "position": [
+        300,
+        280
+      ]
     },
     {
       "parameters": {
@@ -46,7 +55,10 @@
       "name": "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [520, 280],
+      "position": [
+        520,
+        280
+      ],
       "credentials": {
         "postgres": {
           "id": "legalflow-postgres-cred",
@@ -62,7 +74,10 @@
       "name": "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [740, 280]
+      "position": [
+        740,
+        280
+      ]
     },
     {
       "parameters": {
@@ -72,7 +87,10 @@
       "name": "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [980, 140]
+      "position": [
+        980,
+        140
+      ]
     },
     {
       "parameters": {
@@ -82,7 +100,10 @@
       "name": "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1220, 140]
+      "position": [
+        1220,
+        140
+      ]
     },
     {
       "parameters": {
@@ -93,7 +114,10 @@
       "name": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.5,
-      "position": [980, 420],
+      "position": [
+        980,
+        420
+      ],
       "onError": "continueRegularOutput"
     },
     {
@@ -105,7 +129,10 @@
       "name": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.5,
-      "position": [1240, 420],
+      "position": [
+        1240,
+        420
+      ],
       "onError": "continueRegularOutput"
     },
     {
@@ -117,7 +144,10 @@
       "name": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
-      "position": [1500, 280]
+      "position": [
+        1500,
+        280
+      ]
     },
     {
       "parameters": {
@@ -127,7 +157,10 @@
       "name": "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1740, 280]
+      "position": [
+        1740,
+        280
+      ]
     },
     {
       "parameters": {
@@ -141,7 +174,10 @@
       "name": "Bước 11 - Postgres (Lưu contract_compliance_checks)",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [1960, 280],
+      "position": [
+        1960,
+        280
+      ],
       "credentials": {
         "postgres": {
           "id": "legalflow-postgres-cred",
@@ -175,7 +211,10 @@
       "name": "Bước 12a - IF (Có vi phạm / cảnh báo?)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [2180, 280]
+      "position": [
+        2180,
+        280
+      ]
     },
     {
       "parameters": {
@@ -184,13 +223,38 @@
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
-            { "name": "source", "value": "compliance" },
-            { "name": "severity", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.hasCriticalViolation ? 'critical' : 'warning' }}" },
-            { "name": "contractId", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractId }}" },
-            { "name": "contractTitle", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractTitle }}" },
-            { "name": "title", "value": "=Rà soát WF10: {{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceStatus }} ({{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceScore }}%)" },
-            { "name": "financialRisk", "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.c07Detail.evidence }}" },
-            { "name": "legalBasis", "value": "Bộ tiêu chí tuân thủ pháp lý WF10" }
+            {
+              "name": "source",
+              "value": "compliance"
+            },
+            {
+              "name": "severity",
+              "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.hasCriticalViolation ? 'critical' : 'warning' }}"
+            },
+            {
+              "name": "contractId",
+              "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractId }}"
+            },
+            {
+              "name": "contractTitle",
+              "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractTitle }}"
+            },
+            {
+              "name": "title",
+              "value": "=Rà soát WF10: {{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceStatus }} ({{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceScore }}%)"
+            },
+            {
+              "name": "financialRisk",
+              "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.c07Detail.evidence }}"
+            },
+            {
+              "name": "legalBasis",
+              "value": "Bộ tiêu chí tuân thủ pháp lý WF10"
+            },
+            {
+              "name": "partner",
+              "value": "={{ $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.partner }}"
+            }
           ]
         },
         "options": {
@@ -201,7 +265,10 @@
       "name": "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2420, 180],
+      "position": [
+        2420,
+        180
+      ],
       "onError": "continueRegularOutput"
     },
     {
@@ -212,7 +279,10 @@
       "name": "Bước 12c - Code (Trả kết quả Checklist về UI)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2660, 280]
+      "position": [
+        2660,
+        280
+      ]
     },
     {
       "parameters": {
@@ -226,74 +296,239 @@
       "name": "Google Gemini Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
-      "position": [1110, 620],
+      "position": [
+        1110,
+        620
+      ],
       "credentials": {
         "googlePalmApi": {
           "id": "legalflow-gemini-cred",
           "name": "LegalFlow Gemini API"
         }
       }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)\nVALUES ('WF10', 'COMPLIANCE_CHECK_COMPLETED', 'SUCCESS', $1, $2::jsonb)\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{ ['WF10 rà soát ' + $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractTitle + ' (' + $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceScore + '%)', JSON.stringify({ contractId: $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.contractId, score: $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.complianceScore, failCount: $('Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)').first().json.failCount })] }}"
+        }
+      },
+      "id": "wf10-node-11b",
+      "name": "Bước 11b - Postgres (Ghi Nhật ký system_audit_logs)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2070,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "legalflow-postgres-cred",
+          "name": "LegalFlow Postgres"
+        }
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
     "Bước 01a - Webhook Trigger (Từ UI WF10)": {
-      "main": [[{ "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 01b - Manual Trigger (Test ngay trên n8n)": {
-      "main": [[{ "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)": {
-      "main": [[{ "node": "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 03 - Postgres (Đồng bộ & Đọc Hợp đồng)": {
-      "main": [[{ "node": "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 04 - Code (Nạp 12 Tiêu chí & Tách từ khóa)": {
-      "main": [[
-        { "node": "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)", "type": "main", "index": 0 },
-        { "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 05 - Code (Kiểm tra Tiền tệ & Thanh toán C05-C06)": {
-      "main": [[{ "node": "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 06 - Code (Đối chiếu Trần phạt 8% C07-C08)": {
-      "main": [[{ "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)": {
-      "main": [[{ "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)": {
-      "main": [[{ "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)", "type": "main", "index": 1 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
     },
     "Bước 09 - Merge (Hợp nhất Nhánh Luật định & Nhánh AI)": {
-      "main": [[{ "node": "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 10 - Code (Chấm điểm & Chuẩn hóa Evaluations)": {
-      "main": [[{ "node": "Bước 11 - Postgres (Lưu contract_compliance_checks)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 11 - Postgres (Lưu contract_compliance_checks)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 11 - Postgres (Lưu contract_compliance_checks)": {
-      "main": [[{ "node": "Bước 12a - IF (Có vi phạm / cảnh báo?)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 11b - Postgres (Ghi Nhật ký system_audit_logs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Bước 12a - IF (Có vi phạm / cảnh báo?)": {
       "main": [
-        [{ "node": "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)", "type": "main", "index": 0 }],
-        [{ "node": "Bước 12c - Code (Trả kết quả Checklist về UI)", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bước 12c - Code (Trả kết quả Checklist về UI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Bước 12b - HTTP Request (Gửi cảnh báo sang WF12)": {
-      "main": [[{ "node": "Bước 12c - Code (Trả kết quả Checklist về UI)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Bước 12c - Code (Trả kết quả Checklist về UI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Google Gemini Chat Model": {
       "ai_languageModel": [
         [
-          { "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)", "type": "ai_languageModel", "index": 0 },
-          { "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)", "type": "ai_languageModel", "index": 0 }
+          {
+            "node": "Bước 07 - LLM Node (AI Rà soát Chủ thể & Nghiệm thu C01-C04)",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Bước 08 - LLM Node (AI Rà soát Bảo mật, SHTT & Tranh chấp C09-C12)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 11b - Postgres (Ghi Nhật ký system_audit_logs)": {
+      "main": [
+        [
+          {
+            "node": "Bước 12a - IF (Có vi phạm / cảnh báo?)",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     }
   },
   "settings": {
     "executionOrder": "v1"
-  }
+  },
+  "active": true
 }
