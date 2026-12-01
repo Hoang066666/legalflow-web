@@ -281,3 +281,60 @@ VALUES (
     '["partyA", "partyB", "scope", "contractValue"]'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO contract_templates (id, name, contract_type, template_content, required_fields)
+VALUES
+(
+    'TPL-NDA-01',
+    'Thỏa thuận Bảo mật Thông tin (NDA)',
+    'NDA',
+    $nda$MẪU THAM KHẢO — THỎA THUẬN BẢO MẬT THÔNG TIN
+
+Bên tiết lộ: {{partyA}}
+Bên nhận: {{partyB}}
+
+Điều 1. Mục đích trao đổi
+{{scope}}
+
+Điều 2. Thông tin bảo mật
+Thông tin bảo mật gồm dữ liệu, tài liệu và nội dung do một bên cung cấp cho bên kia để phục vụ mục đích nêu trên, trừ thông tin đã công khai hợp pháp hoặc bên nhận đã có hợp pháp.
+
+Điều 3. Nghĩa vụ bảo mật
+Bên nhận chỉ sử dụng thông tin cho mục đích đã thỏa thuận, giới hạn quyền truy cập cho người cần biết và áp dụng biện pháp bảo vệ phù hợp.
+
+Điều 4. Thời hạn
+Thỏa thuận có hiệu lực từ {{startDate}} đến {{endDate}}. Các bên cần thống nhất riêng thời hạn tiếp tục bảo mật sau khi chấm dứt.
+
+Điều 5. Hoàn trả hoặc xóa thông tin
+Khi có yêu cầu hợp lý, bên nhận hoàn trả hoặc xóa thông tin bảo mật theo thỏa thuận giữa hai bên và quy định áp dụng.
+
+Điều 6. Giải quyết tranh chấp
+Các bên ưu tiên thương lượng; cơ chế giải quyết và luật áp dụng cần được các bên thống nhất trước khi ký.$nda$,
+    '["partyA", "partyB", "scope", "startDate"]'::jsonb
+),
+(
+    'TPL-LABOR-01',
+    'Hợp đồng Lao động (Mẫu tham khảo)',
+    'LABOR',
+    $labor$MẪU THAM KHẢO — HỢP ĐỒNG LAO ĐỘNG
+
+Người sử dụng lao động: {{partyA}}
+Người lao động: {{partyB}}
+
+Điều 1. Công việc và nơi làm việc
+Chức danh: {{position}}. Nơi làm việc: {{workLocation}}. Công việc chính: {{scope}}.
+
+Điều 2. Loại hợp đồng và thời hạn
+Loại hợp đồng: {{contractTerm}}. Thời hạn từ {{startDate}} đến {{endDate}}.
+
+Điều 3. Tiền lương và phương thức thanh toán
+Mức lương: {{salary}}. Phụ cấp và khoản bổ sung: {{allowances}}. Phương thức trả lương: {{paymentTerms}}.
+
+Điều 4. Thời giờ làm việc và nghỉ ngơi
+Thời giờ làm việc: {{workingHours}}. Chế độ nghỉ ngơi thực hiện theo thỏa thuận, nội quy và quy định áp dụng.
+
+Điều 5. Quyền, nghĩa vụ và điều khoản khác
+Các bên ghi rõ quyền, nghĩa vụ, bảo mật, bàn giao tài sản và các thỏa thuận liên quan trước khi ký; nội dung cần phù hợp với quy định hiện hành.$labor$,
+    '["partyA", "partyB", "position", "startDate", "salary"]'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;

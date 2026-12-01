@@ -35,7 +35,7 @@ async function runWF04() {
     const numericVal = Number(String(wf04Form.value.contractValue || '0').replace(/[^0-9]/g, '')) || 150000000;
     const payload04 = {
       contractType: wf04Form.value.contractType,
-      templateId: 'TPL-SERVICE-01',
+      templateId: `TPL-${wf04Form.value.contractType}-01`,
       partyA: { name: wf04Form.value.partyA, representative: 'Đại diện Bên A', address: 'Đà Nẵng' },
       partyB: { name: wf04Form.value.partyB, representative: 'Đại diện Bên B', address: 'Đà Nẵng' },
       startDate: wf04Form.value.startDate,
