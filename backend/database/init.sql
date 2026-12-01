@@ -218,6 +218,9 @@ CREATE TABLE IF NOT EXISTS contract_templates (
     name VARCHAR(255) NOT NULL,
     contract_type VARCHAR(100) NOT NULL,
     template_content TEXT NOT NULL,
+    version VARCHAR(20) DEFAULT '1.0',
+    status VARCHAR(50) DEFAULT 'APPROVED',
+    placeholders JSONB DEFAULT '["partyA", "partyB", "scope", "contractValue", "paymentTerms", "startDate", "endDate"]'::jsonb,
     required_fields JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -229,6 +232,10 @@ CREATE TABLE IF NOT EXISTS contract_drafts (
     title VARCHAR(255),
     party_a VARCHAR(255),
     party_b VARCHAR(255),
+    start_date DATE,
+    end_date DATE,
+    contract_value NUMERIC,
+    currency VARCHAR(10),
     preview_content TEXT NOT NULL,
     input_data JSONB,
     status VARCHAR(50) DEFAULT 'DRAFT',

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   ShieldAlert,
   AlertOctagon,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Search,
-  Filter,
   Plus,
   Sparkles,
   Printer,
@@ -23,7 +22,8 @@ import {
   ArrowRight,
   ExternalLink,
   ChevronRight,
-  Trash2
+  Trash2,
+  Mail
 } from 'lucide-vue-next';
 import {
   alertSeverities,
@@ -68,6 +68,68 @@ function initialAlerts() {
 const alerts = ref(initialAlerts());
 const activeTab = ref('alerts'); // 'alerts' | 'report'
 
+// Đồng bộ từ PostgreSQL Backend thời gian thực cho cả nhóm
+async function syncFromBackend() {
+  try {
+    const res = await fetch('/api/alerts');
+    if (res.ok) {
+      const dbRows = await res.json();
+      if (Array.isArray(dbRows) && dbRows.length > 0) {
+        alerts.value = dbRows.map(row => ({
+          id: row.alertId || (row.id ? `ALT-${row.id}` : `ALT-${Date.now()}`),
+          contractId: row.contractId,
+          contractTitle: row.contractTitle || 'Hợp đồng',
+          partner: row.partner || 'Đối tác',
+          source: row.source || 'compliance',
+          severity: row.severity || 'warning',
+          title: row.title,
+          description: row.description || '',
+          legalBasis: row.legalBasis || '',
+          financialRisk: row.financialRisk || '',
+          recommendation: row.recommendation || '',
+          status: row.status || 'new',
+          createdAt: row.createdAt || new Date().toISOString().slice(0, 16),
+          assignedTo: row.assignedTo || 'Phòng Pháp chế & Tuân thủ'
+        }));
+        persistAlerts();
+      }
+    }
+  } catch (err) {
+    // Backend offline: hiển thị local
+  }
+}
+
+// Khởi chạy đồng bộ thời gian thực mỗi 4 giây cho cả nhóm
+let reportPollTimer = null;
+onMounted(() => {
+  syncFromBackend();
+  reportPollTimer = setInterval(syncFromBackend, 4000);
+});
+
+onUnmounted(() => {
+  if (reportPollTimer) clearInterval(reportPollTimer);
+});
+
+// Form thêm cảnh báo mới
+const newAlert = ref({
+  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
+  source: 'compliance',
+  severity: 'warning',
+  title: '',
+  description: '',
+  legalBasis: '',
+  financialRisk: '',
+  recommendation: '',
+  assignedTo: 'Phòng Pháp chế & Tuân thủ'
+});
+
+// Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
+watch(() => props.contracts, (newList) => {
+  if (newList && newList.length > 0 && !newAlert.value.contractId) {
+    newAlert.value.contractId = newList[0].id;
+  }
+}, { immediate: true });
+
 // Bộ lọc
 const filterSeverity = ref('all');
 const filterSource = ref('all');
@@ -75,11 +137,20 @@ const filterStatus = ref('all');
 const filterContract = ref('all');
 const searchQuery = ref('');
 
-// Modal state
+// Modal state & Email notification state
 const addModalOpen = ref(false);
 const autoNotice = ref('');
 const isAggregating = ref(false);
+const isSendingEmail = ref(false);
+const emailStorageKey = 'legalflow-alert-email-v1';
+const recipientEmail = ref(localStorage.getItem(emailStorageKey) || '');
 const aiSummaryStorageKey = 'legalflow-team-report-ai-v1';
+
+function saveRecipientEmail() {
+  try {
+    localStorage.setItem(emailStorageKey, recipientEmail.value.trim());
+  } catch {}
+}
 
 function loadAiDossier() {
   try {
@@ -94,19 +165,6 @@ const initialAi = loadAiDossier();
 const aiExecutiveSummary = ref(initialAi.executiveSummary || '');
 const aiActionPlan = ref(Array.isArray(initialAi.actionPlan30Days) ? initialAi.actionPlan30Days : []);
 
-// Form thêm cảnh báo mới
-const newAlert = ref({
-  contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
-  source: 'compliance',
-  severity: 'warning',
-  title: '',
-  description: '',
-  legalBasis: '',
-  financialRisk: '',
-  recommendation: '',
-  assignedTo: 'Hoàng (Phòng Pháp chế)'
-});
-
 // Lưu vào localStorage
 function persistAlerts() {
   try {
@@ -117,16 +175,39 @@ function persistAlerts() {
 }
 
 // Cập nhật trạng thái cảnh báo
-function setAlertStatus(alertItem, newStatus) {
+async function setAlertStatus(alertItem, newStatus) {
   alertItem.status = newStatus;
   persistAlerts();
+
+  // Đồng bộ lên PostgreSQL
+  try {
+    const targetId = alertItem.id || alertItem.alertId;
+    await fetch(`/api/alerts/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+    syncFromBackend();
+  } catch (e) {
+    // Offline
+  }
 }
 
 // Xóa cảnh báo
-function deleteAlert(id) {
+async function deleteAlert(id) {
   if (confirm('Xóa cảnh báo này khỏi hệ thống tổng hợp?')) {
     alerts.value = alerts.value.filter(a => a.id !== id);
     persistAlerts();
+
+    // Đồng bộ lên PostgreSQL
+    try {
+      await fetch(`/api/alerts/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      syncFromBackend();
+    } catch (e) {
+      // Offline
+    }
   }
 }
 
@@ -140,11 +221,11 @@ function resetAlerts() {
   }
 }
 
-// Tự động tổng hợp cảnh báo & biên soạn báo cáo qua n8n WF12 (Gemini AI + PostgreSQL)
+// Tự động tổng hợp cảnh báo & biên soạn báo cáo qua n8n (Gemini AI + PostgreSQL)
 async function runAutoAggregate() {
   if (isAggregating.value) return;
   isAggregating.value = true;
-  autoNotice.value = 'Đang kết nối n8n (WF12) & Gemini AI tổng hợp rủi ro từ WF10 + WF11 và PostgreSQL...';
+  autoNotice.value = 'Đang tổng hợp rủi ro tuân thủ, thời hạn & biên soạn báo cáo AI...';
 
   let obligationsList = [];
   try {
@@ -164,17 +245,21 @@ async function runAutoAggregate() {
 
   let generated = [];
   let usedN8n = false;
+  let mailResult = null;
 
   try {
     const res = await callN8nWebhook('wf12-alert-ingestion', {
       contracts: props.contracts,
       obligations: obligationsList,
       complianceResults,
-      today: props.today
+      today: props.today,
+      recipientEmail: recipientEmail.value.trim() || undefined,
+      sendEmail: false
     });
     if (res && Array.isArray(res.alerts)) {
       generated = res.alerts;
       usedN8n = true;
+      mailResult = res.emailNotification || null;
       if (res.executiveSummary || Array.isArray(res.actionPlan30Days)) {
         aiExecutiveSummary.value = res.executiveSummary || '';
         aiActionPlan.value = Array.isArray(res.actionPlan30Days) ? res.actionPlan30Days : [];
@@ -184,11 +269,11 @@ async function runAutoAggregate() {
         }));
       }
     } else {
-      throw new Error('Phản hồi WF12 chưa hợp lệ');
+      throw new Error('Phản hồi hệ thống tổng hợp chưa hợp lệ');
     }
   } catch (err) {
     generated = autoAggregateAlertsFromWorkflows(props.contracts, obligationsList, complianceResults);
-    autoNotice.value = `Không kết nối được n8n (${err.message}); đang tổng hợp cục bộ.`;
+    autoNotice.value = `Chế độ tổng hợp cục bộ (${err.message}).`;
   } finally {
     let addedCount = 0;
     generated.forEach(item => {
@@ -203,17 +288,73 @@ async function runAutoAggregate() {
 
     persistAlerts();
     isAggregating.value = false;
+    syncFromBackend();
 
     if (usedN8n) {
+      const mailSuffix = mailResult?.sent ? ` Đã gửi Email cảnh báo tới ${mailResult.recipient}.` : '';
       autoNotice.value = addedCount > 0
-        ? `WF12 (n8n + Gemini + PostgreSQL) đã tổng hợp thêm ${addedCount} cảnh báo & cập nhật Báo cáo điều hành!`
-        : `WF12 (n8n + Gemini + PostgreSQL) đã đồng bộ ${generated.length} sự vụ & cập nhật Báo cáo điều hành!`;
+        ? `Hệ thống AI đã tổng hợp thêm ${addedCount} cảnh báo & cập nhật Báo cáo điều hành!${mailSuffix}`
+        : `Đã đồng bộ ${generated.length} sự vụ & cập nhật Báo cáo điều hành!${mailSuffix}`;
     } else if (addedCount > 0) {
-      autoNotice.value = `Đã tổng hợp cục bộ thêm ${addedCount} cảnh báo mới từ WF10 và WF11!`;
+      autoNotice.value = `Đã tổng hợp cục bộ thêm ${addedCount} cảnh báo mới từ kiểm tra tuân thủ và thời hạn!`;
     } else {
       autoNotice.value = 'Đã quét xong: Toàn bộ rủi ro và mốc hạn hiện tại đã được đồng bộ đầy đủ vào bảng cảnh báo!';
     }
     setTimeout(() => autoNotice.value = '', 7000);
+  }
+}
+
+// Gửi Email cảnh báo khẩn & hạn gia hạn qua n8n
+async function sendCriticalEmailAlert() {
+  const email = recipientEmail.value.trim();
+  if (!email) {
+    autoNotice.value = 'Vui lòng nhập Email người nhận trước khi gửi cảnh báo.';
+    setTimeout(() => autoNotice.value = '', 5000);
+    return;
+  }
+  saveRecipientEmail();
+
+  let obligationsList = [];
+  try {
+    const savedObl = localStorage.getItem('legalflow-team-obligations-v1');
+    obligationsList = savedObl ? JSON.parse(savedObl) : demoObligations;
+  } catch {
+    obligationsList = demoObligations;
+  }
+
+  const complianceResults = { ...demoEvaluations };
+  props.contracts.forEach(c => {
+    try {
+      const saved = localStorage.getItem(`compliance_eval_${c.id}`);
+      if (saved) complianceResults[c.id] = JSON.parse(saved);
+    } catch {}
+  });
+
+  isSendingEmail.value = true;
+  autoNotice.value = `Đang gửi Email tổng hợp cảnh báo khẩn tới ${email}...`;
+
+  try {
+    const res = await callN8nWebhook('wf12-alert-ingestion', {
+      source: 'manual_email_alert',
+      sendEmail: true,
+      recipientEmail: email,
+      contracts: props.contracts,
+      obligations: obligationsList,
+      complianceResults,
+      today: props.today
+    });
+    const mailInfo = res?.emailNotification;
+    if (mailInfo?.sent) {
+      autoNotice.value = `Đã gửi Email cảnh báo khẩn & nhắc gia hạn thành công tới ${email}!`;
+    } else {
+      autoNotice.value = `Đã xử lý cảnh báo trên n8n. (${mailInfo?.reason || 'Cần cấu hình thông tin SMTP trong n8n để gửi Email ra ngoài'}).`;
+    }
+    syncFromBackend();
+  } catch (err) {
+    autoNotice.value = `Không gửi được Email qua n8n (${err.message}). Hãy kiểm tra workflow cảnh báo đã Active trên n8n chưa.`;
+  } finally {
+    isSendingEmail.value = false;
+    setTimeout(() => autoNotice.value = '', 8000);
   }
 }
 
@@ -243,7 +384,7 @@ function downloadAlertsCsv() {
 }
 
 // Thêm cảnh báo mới thủ công
-function submitNewAlert() {
+async function submitNewAlert() {
   if (!newAlert.value.title.trim()) return;
 
   const contract = props.contracts.find(c => c.id === newAlert.value.contractId);
@@ -264,12 +405,40 @@ function submitNewAlert() {
     recommendation: newAlert.value.recommendation.trim() || 'Cần phối hợp rà soát nội bộ',
     status: 'new',
     createdAt: nowStr,
-    assignedTo: newAlert.value.assignedTo.trim() || 'Hoàng (Pháp chế)'
+    assignedTo: newAlert.value.assignedTo.trim() || 'Phòng Pháp chế & Tuân thủ'
   };
 
   alerts.value.unshift(item);
   persistAlerts();
   addModalOpen.value = false;
+
+  // Lưu lên PostgreSQL
+  try {
+    const res = await fetch('/api/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        alertId: item.id,
+        contractId: item.contractId,
+        source: item.source,
+        severity: item.severity,
+        title: item.title,
+        financialRisk: item.financialRisk,
+        legalBasis: item.legalBasis,
+        recommendation: item.recommendation,
+        assignedTo: item.assignedTo,
+        status: item.status
+      })
+    });
+    if (res.ok) {
+      const saved = await res.json();
+      if (saved && saved.alertId) item.id = saved.alertId;
+      persistAlerts();
+      syncFromBackend();
+    }
+  } catch (e) {
+    // Offline
+  }
 
   newAlert.value = {
     contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
@@ -280,7 +449,7 @@ function submitNewAlert() {
     legalBasis: '',
     financialRisk: '',
     recommendation: '',
-    assignedTo: 'Hoàng (Phòng Pháp chế)'
+    assignedTo: 'Phòng Pháp chế & Tuân thủ'
   };
 
   autoNotice.value = `Đã tạo thành công cảnh báo ${item.id}!`;
@@ -327,22 +496,22 @@ function printReport() {
 
 <template>
   <div class="reports-page">
-    <!-- Header giới thiệu WF12 -->
+    <!-- Header giới thiệu Cảnh báo & Báo cáo -->
     <section class="panel wf-intro-panel no-print">
       <div class="section-head">
         <div>
           <div class="wf-badge-tag">
-            <span class="wf-code">WF12</span>
-            <span>TỔNG HỢP CẢNH BÁO & BÁO CÁO · THÀNH VIÊN 4 (HOÀNG)</span>
+            <span class="wf-code">CẢNH BÁO</span>
+            <span>TRUNG TÂM RỦI RO & BÁO CÁO ĐIỀU HÀNH</span>
           </div>
           <h2>Tổng hợp cảnh báo và báo cáo rủi ro hợp đồng</h2>
           <p class="muted">
-            Tập hợp các phát hiện rủi ro tuân thủ (WF10), sự cố quá hạn tiến độ (WF11) và biến động luật định (WF09) thành bảng cảnh báo tập trung và báo cáo điều hành toàn diện.
+            Tập hợp các phát hiện rủi ro tuân thủ, sự cố quá hạn tiến độ và biến động pháp luật thành bảng cảnh báo tập trung và báo cáo điều hành toàn diện.
           </p>
         </div>
         <div class="wf-actions">
           <button class="button secondary" @click="runAutoAggregate" :disabled="isAggregating">
-            <Sparkles :size="16" /> {{ isAggregating ? 'Đang chạy WF12 (n8n + AI)...' : 'Tự động tổng hợp cảnh báo (WF10 + WF11)' }}
+            <Sparkles :size="16" /> {{ isAggregating ? 'Đang tổng hợp AI...' : 'Tự động tổng hợp rủi ro' }}
           </button>
           <button
             class="button"
@@ -352,6 +521,26 @@ function printReport() {
             <FileText :size="16" /> {{ activeTab === 'report' ? 'Xem trung tâm cảnh báo' : 'Xem Báo cáo điều hành' }}
           </button>
         </div>
+      </div>
+
+      <!-- Thanh gửi Email cảnh báo khẩn -->
+      <div class="email-alert-bar">
+        <div class="email-input-group">
+          <Mail :size="15" />
+          <input
+            v-model="recipientEmail"
+            type="email"
+            placeholder="Nhập email nhận cảnh báo khẩn & báo cáo rủi ro (vd: giamdoc@congty.vn)"
+            @blur="saveRecipientEmail"
+          />
+        </div>
+        <button
+          class="button secondary small-btn"
+          :disabled="isSendingEmail"
+          @click="sendCriticalEmailAlert"
+        >
+          <Mail :size="14" /> {{ isSendingEmail ? 'Đang gửi Email...' : 'Gửi Email cảnh báo khẩn' }}
+        </button>
       </div>
 
       <!-- Banner thông báo khi Auto-aggregate -->
@@ -615,7 +804,7 @@ function printReport() {
           <h1 class="dossier-title">BÁO CÁO ĐIỀU HÀNH TỔNG HỢP</h1>
           <h2 class="dossier-subtitle">RÀ SOÁT RỦI RO PHÁP LÝ & TIẾN ĐỘ THỜI HẠN DANH MỤC HỢP ĐỒNG</h2>
           <div class="dossier-meta">
-            <span><b>Người lập báo cáo:</b> Hoàng · Quản lý tuân thủ & Thời hạn (Thành viên 4)</span>
+            <span><b>Người lập báo cáo:</b> Bộ phận Pháp chế & Quản lý Tuân thủ</span>
             <span><b>Kính gửi:</b> Ban Giám đốc & Hội đồng Quản trị</span>
           </div>
         </div>
@@ -624,7 +813,7 @@ function printReport() {
         <section class="dossier-section">
           <h3 class="section-heading">I. TỔNG QUAN SỨC KHỎE PHÁP LÝ DANH MỤC HỢP ĐỒNG</h3>
           <p class="dossier-p">
-            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ các mô-đun rà soát checklist tuân thủ (WF10) và hệ thống giám sát tiến độ thời hạn & nghĩa vụ (WF11), Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
+            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ hệ thống rà soát checklist tuân thủ và hệ thống giám sát tiến độ thời hạn & nghĩa vụ, Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
           </p>
 
           <div class="dossier-summary-box">
@@ -709,7 +898,7 @@ function printReport() {
               <b>Quyết định tái ký / chấm dứt trước hạn 01/12/2026:</b> Ban Mua sắm và Khối Công nghệ cần hoàn tất đánh giá chất lượng dịch vụ bảo trì hạ tầng trước 20/11/2026 để kịp gửi công văn thông báo, tránh bị tự động gia hạn hợp đồng cả năm 2027.
             </li>
             <li>
-              <b>Chuẩn hóa cơ chế cảnh báo tự động:</b> Tiếp tục tích hợp luồng dữ liệu liên thông giữa WF10 (Kiểm tra checklist tuân thủ), WF11 (Giám sát hạn nghĩa vụ) và WF12 (Trung tâm báo cáo) để gửi thông báo tự động qua Email/Webhook trước 07 ngày đối với mọi mốc hạn.
+              <b>Chuẩn hóa cơ chế cảnh báo tự động:</b> Duy trì luồng dữ liệu liên thông giữa kiểm tra tuân thủ, giám sát hạn nghĩa vụ và trung tâm báo cáo để gửi thông báo tự động qua Email trước 07 ngày đối với mọi mốc hạn.
             </li>
           </ol>
         </section>
@@ -723,93 +912,95 @@ function printReport() {
           <div class="sig-block">
             <b>NGƯỜI LẬP BÁO CÁO</b><br>
             <div class="sig-space"></div>
-            <b>Hoàng</b><br>
-            <small>Chuyên viên Quản lý Tuân thủ & Giám sát Rủi ro</small>
+            <b>Phòng Pháp chế & Tuân thủ</b><br>
+            <small>Bộ phận Quản lý Tuân thủ & Giám sát Rủi ro</small>
           </div>
         </div>
       </article>
     </div>
 
     <!-- Modal tạo cảnh báo mới -->
-    <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
-      <div class="modal">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">WF12 ALERT ENGINE</span>
-            <h2>Tạo cảnh báo rủi ro mới</h2>
+    <Teleport to="body">
+      <div v-if="addModalOpen" class="modal-backdrop" @click.self="addModalOpen = false">
+        <div class="modal">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">TRUNG TÂM CẢNH BÁO RỦI RO</span>
+              <h2>Tạo cảnh báo rủi ro mới</h2>
+            </div>
+            <button class="icon-button" @click="addModalOpen = false">✕</button>
           </div>
-          <button class="icon-button" @click="addModalOpen = false">✕</button>
+
+          <form @submit.prevent="submitNewAlert">
+            <label>
+              <span>Hợp đồng liên quan:</span>
+              <select v-model="newAlert.contractId" required>
+                <option v-for="c in contracts" :key="c.id" :value="c.id">
+                  {{ c.title }} ({{ c.partner }})
+                </option>
+              </select>
+            </label>
+
+            <label>
+              <span>Tiêu đề cảnh báo:</span>
+              <input v-model="newAlert.title" required placeholder="Ví dụ: Thiếu điều khoản bồi thường thiệt hại thực tế..." />
+            </label>
+
+            <div class="form-grid">
+              <label>
+                <span>Mức độ nghiêm trọng:</span>
+                <select v-model="newAlert.severity">
+                  <option v-for="s in alertSeverities" :key="s.id" :value="s.id">
+                    {{ s.name }} — {{ s.desc }}
+                  </option>
+                </select>
+              </label>
+
+              <label>
+                <span>Nguồn phát hiện:</span>
+                <select v-model="newAlert.source">
+                  <option v-for="src in alertSources" :key="src.id" :value="src.id">
+                    {{ src.name }}
+                  </option>
+                </select>
+              </label>
+            </div>
+
+            <label>
+              <span>Căn cứ pháp lý / Điều khoản:</span>
+              <input v-model="newAlert.legalBasis" placeholder="Ví dụ: Điều 302 Luật Thương mại 2005..." />
+            </label>
+
+            <label>
+              <span>Mô tả chi tiết rủi ro:</span>
+              <textarea v-model="newAlert.description" rows="2" placeholder="Giải thích hậu quả pháp lý hoặc nguy cơ tranh chấp..."></textarea>
+            </label>
+
+            <div class="form-grid">
+              <label>
+                <span>Thiệt hại / Rủi ro tài chính:</span>
+                <input v-model="newAlert.financialRisk" placeholder="Ví dụ: 50.000.000 VNĐ hoặc Vô hiệu điều khoản" />
+              </label>
+
+              <label>
+                <span>Người phụ trách xử lý:</span>
+                <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Phòng Pháp chế & Tuân thủ..." />
+              </label>
+            </div>
+
+            <label>
+              <span>Đề xuất giải pháp khắc phục:</span>
+              <textarea v-model="newAlert.recommendation" rows="2" placeholder="Biện pháp xử lý: Ký phụ lục, gửi công văn, thanh toán ngay..."></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary">Lưu cảnh báo</button>
+            </div>
+          </form>
         </div>
-
-        <form @submit.prevent="submitNewAlert">
-          <label>
-            <span>Hợp đồng liên quan:</span>
-            <select v-model="newAlert.contractId" required>
-              <option v-for="c in contracts" :key="c.id" :value="c.id">
-                {{ c.title }} ({{ c.partner }})
-              </option>
-            </select>
-          </label>
-
-          <label>
-            <span>Tiêu đề cảnh báo:</span>
-            <input v-model="newAlert.title" required placeholder="Ví dụ: Thiếu điều khoản bồi thường thiệt hại thực tế..." />
-          </label>
-
-          <div class="form-grid">
-            <label>
-              <span>Mức độ nghiêm trọng:</span>
-              <select v-model="newAlert.severity">
-                <option v-for="s in alertSeverities" :key="s.id" :value="s.id">
-                  {{ s.name }} — {{ s.desc }}
-                </option>
-              </select>
-            </label>
-
-            <label>
-              <span>Nguồn phát hiện:</span>
-              <select v-model="newAlert.source">
-                <option v-for="src in alertSources" :key="src.id" :value="src.id">
-                  {{ src.name }}
-                </option>
-              </select>
-            </label>
-          </div>
-
-          <label>
-            <span>Căn cứ pháp lý / Điều khoản:</span>
-            <input v-model="newAlert.legalBasis" placeholder="Ví dụ: Điều 302 Luật Thương mại 2005..." />
-          </label>
-
-          <label>
-            <span>Mô tả chi tiết rủi ro:</span>
-            <textarea v-model="newAlert.description" rows="2" placeholder="Giải thích hậu quả pháp lý hoặc nguy cơ tranh chấp..."></textarea>
-          </label>
-
-          <div class="form-grid">
-            <label>
-              <span>Thiệt hại / Rủi ro tài chính:</span>
-              <input v-model="newAlert.financialRisk" placeholder="Ví dụ: 50.000.000 VNĐ hoặc Vô hiệu điều khoản" />
-            </label>
-
-            <label>
-              <span>Người phụ trách xử lý:</span>
-              <input v-model="newAlert.assignedTo" placeholder="Ví dụ: Hoàng (Pháp chế)..." />
-            </label>
-          </div>
-
-          <label>
-            <span>Đề xuất giải pháp khắc phục:</span>
-            <textarea v-model="newAlert.recommendation" rows="2" placeholder="Biện pháp xử lý: Ký phụ lục, gửi công văn, thanh toán ngay..."></textarea>
-          </label>
-
-          <div class="form-actions">
-            <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
-            <button type="submit" class="button primary">Lưu cảnh báo</button>
-          </div>
-        </form>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -821,7 +1012,8 @@ function printReport() {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #fefcfb 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -829,8 +1021,8 @@ function printReport() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fdf5ea;
-  color: #925c15;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -839,7 +1031,7 @@ function printReport() {
 }
 
 .wf-code {
-  background: #b37728;
+  background: rgba(245, 158, 11, 0.25);
   color: white;
   padding: 2px 6px;
   border-radius: 4px;
@@ -851,13 +1043,43 @@ function printReport() {
   flex-wrap: wrap;
 }
 
+.email-alert-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.email-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  color: var(--color-text-muted);
+}
+
+.email-input-group input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-main);
+  font-size: 12px;
+  outline: none;
+}
+
 .auto-scan-banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #eef5ff;
-  border: 1px solid #c8ddfd;
-  color: #1e52a8;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -873,8 +1095,8 @@ function printReport() {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -883,13 +1105,13 @@ function printReport() {
 }
 
 .kpi-card.has-critical {
-  border-color: #fca5a5;
-  background: #fffafa;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .kpi-card.has-warning {
-  border-color: #fde68a;
-  background: #fffdfa;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .kpi-header {
@@ -938,9 +1160,9 @@ function printReport() {
   gap: 8px;
   padding: 9px 16px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #55667e;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -1005,8 +1227,8 @@ function printReport() {
 
 .alert-card.is-resolved {
   opacity: 0.82;
-  background: #fafcfe;
-  border-left-color: #16a34a;
+  background: var(--color-surface);
+  border-left-color: #34d399;
 }
 
 .alert-card-top {
@@ -1028,8 +1250,8 @@ function printReport() {
 .alert-id {
   font-size: 10px;
   font-weight: 700;
-  background: #edf2f9;
-  color: #354e70;
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1037,57 +1259,68 @@ function printReport() {
 .severity-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 4px;
+  gap: 6px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+}
+
+.severity-badge b {
+  color: inherit !important;
+  font-weight: 700 !important;
 }
 
 .source-badge {
-  font-size: 10px;
-  background: #f1f5f9;
-  padding: 2px 7px;
-  border-radius: 4px;
+  font-size: 10.5px;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-weight: 600;
 }
 
 .status-tag {
-  font-size: 9px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-weight: 600;
 }
 
 .status-new {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
 }
 
 .status-in_progress {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
 .status-resolved {
-  background: #eaf7ef;
-  color: #16a34a;
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.35) !important;
 }
 
 .alert-time {
-  font-size: 10px;
-  color: #8b98aa;
+  font-size: 11px;
+  color: #94a3b8 !important;
 }
 
 .alert-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1e293b;
+  color: #f8fafc !important;
   margin: 0 0 6px;
 }
 
 .alert-desc {
-  font-size: 12px;
-  color: #475569;
+  font-size: 12.5px;
+  color: #cbd5e1 !important;
   line-height: 1.6;
   margin: 0 0 12px;
 }
@@ -1095,8 +1328,9 @@ function printReport() {
 .alert-info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px 16px;
-  background: #f8fafc;
+  gap: 10px 16px;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--color-border);
   padding: 12px 14px;
   border-radius: 8px;
   font-size: 11px;
@@ -1113,68 +1347,87 @@ function printReport() {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #7b889b;
-  font-size: 10px;
+  color: #94a3b8 !important;
+  font-size: 11px;
 }
 
-.text-law { color: #0369a1; }
-.text-risk { color: #b91c1c; }
+.info-val {
+  color: #f8fafc !important;
+  font-size: 12px;
+}
+
+.info-val b {
+  color: #ffffff !important;
+}
+
+.text-law { color: #38bdf8 !important; font-weight: 600; }
+.text-risk { color: #fca5a5 !important; }
 
 .recommendation-box {
-  background: #fefcf8;
-  border-left: 3px solid #d97706;
-  padding: 8px 12px;
-  border-radius: 0 6px 6px 0;
-  font-size: 11px;
-  color: #78350f;
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-left: 3px solid #fbbf24 !important;
+  padding: 10px 14px !important;
+  border-radius: 0 8px 8px 0;
+  font-size: 12px;
+  color: #fde68a !important;
   margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+.recommendation-box b {
+  color: #fbbf24 !important;
 }
 
 .alert-card-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #edf2f7;
-  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
   font-size: 11px;
 }
 
 .footer-status-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .muted-label {
-  font-size: 10px;
-  color: #8b98aa;
+  font-size: 11px;
+  color: #94a3b8 !important;
 }
 
 .btn-status-toggle {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 5px;
-  padding: 3px 8px;
-  font-size: 10px;
-  color: #475569;
-  transition: all 0.15s ease;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #f1f5f9 !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .btn-status-toggle:hover {
-  background: #e2e8f0;
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
 }
 
 .btn-status-toggle.active {
-  background: #2864dd;
-  color: white;
-  border-color: #2864dd;
+  background: var(--color-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--color-primary) !important;
   font-weight: 600;
+  box-shadow: 0 0 10px var(--color-primary-glow) !important;
 }
 
 .btn-status-toggle.btn-resolve.active {
-  background: #16a34a;
-  border-color: #16a34a;
+  background: #10b981 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.3) !important;
 }
 
 /* Dossier Document (Executive Report) */
@@ -1185,12 +1438,13 @@ function printReport() {
 }
 
 .dossier-document {
-  background: white;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   padding: 40px 50px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+  box-shadow: var(--shadow-md);
   font-family: inherit;
-  color: #1e293b;
+  color: var(--color-text-main);
 }
 
 .dossier-header {
@@ -1211,7 +1465,7 @@ function printReport() {
 .sub-org {
   font-size: 11px;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 .doc-code {
@@ -1255,8 +1509,8 @@ function printReport() {
   justify-content: center;
   gap: 25px;
   font-size: 11px;
-  color: #475569;
-  background: #f8fafc;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
   padding: 8px 16px;
   border-radius: 6px;
   display: inline-flex;
@@ -1286,8 +1540,8 @@ function printReport() {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -1317,8 +1571,8 @@ function printReport() {
 }
 
 .dossier-table th {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-main);
   font-weight: 600;
   padding: 10px;
   text-align: left;
@@ -1327,7 +1581,7 @@ function printReport() {
 
 .dossier-table td {
   padding: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   vertical-align: top;
   line-height: 1.5;
 }
@@ -1335,7 +1589,7 @@ function printReport() {
 .table-rec {
   margin-top: 4px;
   font-size: 10px;
-  color: #0369a1;
+  color: #38bdf8;
 }
 
 .action-plan-list {
@@ -1364,7 +1618,7 @@ function printReport() {
 
 .text-danger { color: #e11d48; }
 .text-warning { color: #d97706; }
-.text-success { color: #16a34a; }
+.text-success { color: #34d399; }
 
 .empty-state {
   text-align: center;

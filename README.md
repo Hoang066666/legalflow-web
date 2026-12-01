@@ -2,6 +2,8 @@
 
 LegalFlow là đồ án nhóm 4 thành viên, hỗ trợ tiếp nhận, quản lý và rà soát hợp đồng. Dự án sử dụng Vue 3 + Vite cho giao diện, Express cho API, PostgreSQL để lưu dữ liệu và n8n để chạy các workflow tự động.
 
+Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOYMENT.md](docs/CD2_DEPLOYMENT.md).
+
 ## Demo nhanh: WF01 — Tiếp nhận và lưu hợp đồng
 
 1. Mở **Tiếp nhận tài liệu**, chọn một hợp đồng mẫu `.txt` rồi bấm **Đọc nội dung TXT**.

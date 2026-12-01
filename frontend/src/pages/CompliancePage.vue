@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -69,36 +69,70 @@ const currentContract = computed(() => {
 });
 
 // Nạp dữ liệu đánh giá khi đổi hợp đồng
-function loadEvaluation(contractId) {
+async function loadEvaluation(contractId) {
   if (!contractId) {
     evaluations.value = {};
     generalNote.value = '';
     return;
   }
 
-  // Ưu tiên nạp từ localStorage nếu người dùng đã lưu
+  // 1. Nạp tức thì từ localStorage nếu người dùng đã lưu
   const savedLocal = localStorage.getItem(`compliance_eval_${contractId}`);
   if (savedLocal) {
     try {
       const parsed = JSON.parse(savedLocal);
       evaluations.value = parsed.results || {};
       generalNote.value = parsed.note || '';
-      return;
     } catch (e) {
       console.error(e);
     }
-  }
-
-  // Nếu có dữ liệu mẫu ban đầu
-  if (demoEvaluations[contractId]) {
+  } else if (demoEvaluations[contractId]) {
     evaluations.value = structuredClone(demoEvaluations[contractId].results);
     generalNote.value = demoEvaluations[contractId].note || '';
   } else {
-    // Mặc định rỗng
     evaluations.value = {};
-    generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát từ khóa" để bắt đầu.';
+    generalNote.value = 'Chưa hoàn tất rà soát tuân thủ cho hợp đồng này. Bấm "Tự động rà soát (Auto-Scan)" để bắt đầu.';
+  }
+
+  // 2. Đồng bộ ngầm từ PostgreSQL backend (ưu tiên tuyệt đối nguồn từ cơ sở dữ liệu chung)
+  try {
+    const resp = await fetch(`/api/compliance/${encodeURIComponent(contractId)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.evaluations && Object.keys(data.evaluations).length > 0) {
+        evaluations.value = data.evaluations;
+        saveCurrentEvaluation(false); // Lưu lại cache local
+      }
+    }
+  } catch (err) {
+    // Backend offline: dữ liệu local vẫn hiển thị bình thường
   }
 }
+
+// Tự động đồng bộ tuân thủ từ database nhóm mỗi 4 giây
+let compliancePollTimer = null;
+onMounted(() => {
+  compliancePollTimer = setInterval(async () => {
+    if (selectedContractId.value && !isScanning.value) {
+      try {
+        const resp = await fetch(`/api/compliance/${encodeURIComponent(selectedContractId.value)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.evaluations && Object.keys(data.evaluations).length > 0) {
+            evaluations.value = {
+              ...evaluations.value,
+              ...data.evaluations
+            };
+          }
+        }
+      } catch {}
+    }
+  }, 4000);
+});
+
+onUnmounted(() => {
+  if (compliancePollTimer) clearInterval(compliancePollTimer);
+});
 
 // Theo dõi khi đổi hợp đồng
 watch(selectedContractId, (newId) => {
@@ -108,7 +142,12 @@ watch(selectedContractId, (newId) => {
 
 // Cập nhật khi danh sách hợp đồng thay đổi
 watch(() => props.contracts, (newList) => {
-  if (!selectedContractId.value && newList.length > 0) {
+  if (!newList || newList.length === 0) {
+    selectedContractId.value = '';
+    return;
+  }
+  const exists = newList.some(c => c.id === selectedContractId.value);
+  if (!exists) {
     selectedContractId.value = newList[0].id;
   }
 }, { immediate: true });
@@ -120,7 +159,7 @@ function setStatus(criteriaId, status) {
   } else {
     evaluations.value[criteriaId].status = status;
   }
-  saveCurrentEvaluation();
+  saveCurrentEvaluation(true);
 }
 
 // Cập nhật dẫn chứng / ghi chú của tiêu chí
@@ -130,16 +169,16 @@ function setEvidence(criteriaId, text) {
   } else {
     evaluations.value[criteriaId].evidence = text;
   }
-  saveCurrentEvaluation();
+  saveCurrentEvaluation(true);
 }
 
-// Lưu đánh giá vào localStorage
-function saveCurrentEvaluation() {
+// Lưu đánh giá vào localStorage và PostgreSQL
+async function saveCurrentEvaluation(syncBackend = true) {
   if (!selectedContractId.value) return;
   const data = {
     contractId: selectedContractId.value,
     updatedAt: new Date().toISOString(),
-    auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+    auditor: 'Chuyên viên Pháp chế & Tuân thủ',
     note: generalNote.value,
     results: evaluations.value
   };
@@ -147,6 +186,21 @@ function saveCurrentEvaluation() {
     localStorage.setItem(`compliance_eval_${selectedContractId.value}`, JSON.stringify(data));
   } catch (e) {
     console.warn('Không thể lưu localStorage:', e);
+  }
+
+  if (syncBackend) {
+    try {
+      await fetch(`/api/compliance/${encodeURIComponent(selectedContractId.value)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          evaluations: evaluations.value,
+          criteria: criteria.value
+        })
+      });
+    } catch (e) {
+      // Backend offline: không chặn luồng UI
+    }
   }
 }
 
@@ -160,7 +214,7 @@ async function triggerAutoScan() {
   }
 
   isScanning.value = true;
-  autoScanNotice.value = 'Đang gửi hợp đồng sang n8n (WF10) & Gemini AI để rà soát 12 tiêu chí...';
+  autoScanNotice.value = 'Đang phân tích hợp đồng bằng AI theo 12 tiêu chí tuân thủ...';
 
   try {
     const res = await callN8nWebhook('wf10-compliance-check', {
@@ -181,9 +235,9 @@ async function triggerAutoScan() {
         ...res.evaluations
       };
       saveCurrentEvaluation();
-      autoScanNotice.value = `WF10 (n8n + Gemini + PostgreSQL) đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí! Điểm tuân thủ: ${res.complianceScore}% (${res.complianceStatus}).`;
+      autoScanNotice.value = `Đã rà soát xong ${Object.keys(res.evaluations).length} tiêu chí tuân thủ! Điểm đạt chuẩn: ${res.complianceScore}% (${res.complianceStatus}).`;
     } else {
-      throw new Error('Phản hồi WF10 chưa hợp lệ');
+      throw new Error('Phản hồi hệ thống rà soát AI chưa hợp lệ');
     }
   } catch (err) {
     const scannedResults = autoScanContractContent(content, criteria.value);
@@ -192,7 +246,7 @@ async function triggerAutoScan() {
       ...scannedResults
     };
     saveCurrentEvaluation();
-    autoScanNotice.value = `Không kết nối được n8n (${err.message}); đã tự động rà soát từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
+    autoScanNotice.value = `Chế độ rà soát nhanh (${err.message}): đã đối chiếu từ khóa cục bộ cho ${criteria.value.length} tiêu chí.`;
   } finally {
     isScanning.value = false;
     setTimeout(() => autoScanNotice.value = '', 7000);
@@ -202,7 +256,7 @@ async function triggerAutoScan() {
 function downloadComplianceReport() {
   if (!currentContract.value) return;
   const lines = [
-    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG (WF10)`,
+    `BIÊN BẢN KIỂM TRA TUÂN THỦ HỢP ĐỒNG`,
     `Hợp đồng: ${currentContract.value.title} (${currentContract.value.id})`,
     `Đối tác: ${currentContract.value.partner}`,
     `Tỷ lệ tuân thủ: ${stats.value.score}% - ${stats.value.statusText}`,
@@ -299,13 +353,13 @@ const filteredCriteria = computed(() => {
 
 <template>
   <div class="compliance-page">
-    <!-- Header giới thiệu WF10 -->
+    <!-- Header giới thiệu Kiểm tra tuân thủ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
         <div>
           <div class="wf-badge-tag">
-            <span class="wf-code">WF10</span>
-            <span>QUẢN LÝ TUÂN THỦ · THÀNH VIÊN 4</span>
+            <span class="wf-code">TUÂN THỦ</span>
+            <span>KIỂM SOÁT RỦI RO & PHÁP LÝ HỢP ĐỒNG</span>
           </div>
           <h2>Kiểm tra checklist tuân thủ theo tiêu chí đã xác định</h2>
           <p class="muted">
@@ -314,7 +368,7 @@ const filteredCriteria = computed(() => {
         </div>
         <div class="wf-actions">
           <button class="button secondary" @click="triggerAutoScan" :disabled="!currentContract || isScanning">
-            <Sparkles :size="16" /> {{ isScanning ? 'Đang chạy WF10 (n8n + AI)...' : 'Tự động rà soát (Auto-Scan)' }}
+            <Sparkles :size="16" /> {{ isScanning ? 'Đang rà soát AI...' : 'Tự động rà soát (Auto-Scan)' }}
           </button>
           <button class="button primary" @click="reportModalOpen = true" :disabled="!currentContract">
             <FileText :size="16" /> Xuất biên bản tuân thủ
@@ -522,11 +576,12 @@ const filteredCriteria = computed(() => {
     </div>
 
     <!-- Modal xuất biên bản tuân thủ -->
-    <div v-if="reportModalOpen" class="modal-backdrop" @click.self="reportModalOpen = false">
+    <Teleport to="body">
+      <div v-if="reportModalOpen" class="modal-backdrop" @click.self="reportModalOpen = false">
       <div class="modal report-modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow">LEGALFLOW · WF10 AUDIT REPORT</span>
+            <span class="eyebrow">LEGALFLOW · BIÊN BẢN KIỂM TRA TUÂN THỦ</span>
             <h2>Biên bản kiểm tra tuân thủ hợp đồng</h2>
           </div>
           <button class="icon-button" @click="reportModalOpen = false">✕</button>
@@ -537,7 +592,7 @@ const filteredCriteria = computed(() => {
             <div><b>Tên hợp đồng:</b> {{ currentContract.title }}</div>
             <div><b>Đối tác:</b> {{ currentContract.partner }}</div>
             <div><b>Loại hợp đồng:</b> {{ currentContract.type }}</div>
-            <div><b>Người rà soát:</b> Thành viên 4 (Quản lý tuân thủ)</div>
+            <div><b>Người rà soát:</b> Chuyên viên Pháp chế & Tuân thủ</div>
             <div><b>Ngày rà soát:</b> {{ new Date().toLocaleDateString('vi-VN') }}</div>
             <div>
               <b>Điểm số tuân thủ:</b>
@@ -604,13 +659,15 @@ const filteredCriteria = computed(() => {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Modal thêm tiêu chí mới -->
-    <div v-if="newCriteriaModalOpen" class="modal-backdrop" @click.self="newCriteriaModalOpen = false">
+    <Teleport to="body">
+      <div v-if="newCriteriaModalOpen" class="modal-backdrop" @click.self="newCriteriaModalOpen = false">
       <div class="modal">
         <div class="section-head">
           <div>
-            <span class="eyebrow">WF10 CONFIGURATION</span>
+            <span class="eyebrow">CẤU HÌNH TIÊU CHÍ TUÂN THỦ</span>
             <h2>Thêm tiêu chí tuân thủ mới</h2>
           </div>
           <button class="icon-button" @click="newCriteriaModalOpen = false">✕</button>
@@ -663,6 +720,7 @@ const filteredCriteria = computed(() => {
         </form>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 
@@ -674,7 +732,8 @@ const filteredCriteria = computed(() => {
 }
 
 .wf-intro-panel {
-  background: linear-gradient(135deg, #ffffff 0%, #f7f9fe 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-left: 4px solid #b37728;
 }
 
@@ -682,8 +741,8 @@ const filteredCriteria = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fdf5ea;
-  color: #925c15;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -692,7 +751,7 @@ const filteredCriteria = computed(() => {
 }
 
 .wf-code {
-  background: #b37728;
+  background: rgba(245, 158, 11, 0.25);
   color: white;
   padding: 2px 6px;
   border-radius: 4px;
@@ -708,9 +767,9 @@ const filteredCriteria = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #eef5ff;
-  border: 1px solid #c8ddfd;
-  color: #1e52a8;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
@@ -726,8 +785,8 @@ const filteredCriteria = computed(() => {
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f2;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
@@ -748,7 +807,7 @@ const filteredCriteria = computed(() => {
 .kpi-value {
   font-size: 26px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--color-text-main);
   line-height: 1.2;
 }
 
@@ -807,17 +866,17 @@ const filteredCriteria = computed(() => {
 .contract-select {
   font-size: 12px;
   font-weight: 600;
-  color: #1f385c;
+  color: var(--color-text-main);
   padding: 8px 12px;
   min-width: 280px;
 }
 
 .contract-summary-pill {
   font-size: 11px;
-  background: #f1f4f9;
+  background: rgba(255, 255, 255, 0.05);
   padding: 4px 10px;
   border-radius: 6px;
-  color: #55667e;
+  color: var(--color-text-muted);
 }
 
 .filter-actions-row {
@@ -845,17 +904,17 @@ const filteredCriteria = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--color-border);
   padding-top: 12px;
 }
 
 .category-tabs button {
-  background: #f7f9fc;
-  border: 1px solid #e2e8f2;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 6px 12px;
   font-size: 11px;
-  color: #627289;
+  color: var(--color-text-muted);
   transition: all 0.2s ease;
 }
 
@@ -874,7 +933,7 @@ const filteredCriteria = computed(() => {
 
 .criteria-card {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  border-left: 4px solid #cbd5e1;
+  border-left: 4px solid var(--color-border);
 }
 
 .criteria-card.status-pass {
@@ -907,8 +966,8 @@ const filteredCriteria = computed(() => {
 .criteria-id {
   font-size: 11px;
   font-weight: 700;
-  background: #edf2f9;
-  color: #354e70;
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
   padding: 3px 8px;
   border-radius: 5px;
 }
@@ -921,13 +980,13 @@ const filteredCriteria = computed(() => {
 }
 
 .tag-mandatory {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
 }
 
 .tag-important {
-  background: #fef3c7;
-  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde047;
 }
 
 .criteria-cat {
@@ -938,7 +997,7 @@ const filteredCriteria = computed(() => {
 .status-btn-group {
   display: inline-flex;
   gap: 5px;
-  background: #f3f6fa;
+  background: rgba(255, 255, 255, 0.04);
   padding: 4px;
   border-radius: 8px;
 }
@@ -984,20 +1043,20 @@ const filteredCriteria = computed(() => {
 .criteria-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--color-text-main);
   margin: 0 0 4px;
 }
 
 .criteria-desc {
   font-size: 12px;
-  color: #55657d;
+  color: var(--color-text-muted);
   margin: 0 0 8px;
 }
 
 .law-ref {
   font-size: 11px;
-  color: #4b6487;
-  background: #f7f9fc;
+  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.04);
   padding: 6px 10px;
   border-radius: 6px;
   display: inline-block;
@@ -1022,7 +1081,7 @@ const filteredCriteria = computed(() => {
 .evidence-box textarea {
   font-size: 11px;
   line-height: 1.6;
-  background: #fcfdfe;
+  background: var(--color-input-bg);
 }
 
 .text-success { color: #16a34a; }
@@ -1043,8 +1102,8 @@ const filteredCriteria = computed(() => {
 }
 
 .report-meta-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 14px 18px;
   display: grid;
@@ -1060,7 +1119,7 @@ const filteredCriteria = computed(() => {
 
 .report-section h3 {
   font-size: 13px;
-  color: #1e3a5f;
+  color: var(--color-text-main);
   margin-bottom: 8px;
 }
 
@@ -1089,15 +1148,15 @@ const filteredCriteria = computed(() => {
 }
 
 .issue-fail {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  color: #9f1239;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
 }
 
 .issue-warn {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
 }
 
 .issue-title {

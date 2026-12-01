@@ -8,7 +8,7 @@
       "typeVersion": 2,
       "position": [
         0,
-        0
+        180
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -23,12 +23,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
-        0
+        200,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); for(const k of ['fileName','text','lines']) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k]; delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body; \n  if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\"); \n  const contractId = b.contractId || b.id || b.contract_id;\n  for(const k of [\"fileName\",\"text\",\"lines\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k]; \n  if (contractId) d.contractId = String(contractId).trim();\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) { \n  return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; \n}"
       }
     },
     {
@@ -61,8 +61,8 @@
         "options": {}
       },
       "position": [
-        440,
-        0
+        400,
+        180
       ]
     },
     {
@@ -71,8 +71,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
-        0
+        900,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -85,8 +85,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        880,
-        0
+        1100,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -123,8 +123,8 @@
         "options": {}
       },
       "position": [
-        1100,
-        0
+        1300,
+        180
       ]
     },
     {
@@ -133,8 +133,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
-        0
+        1500,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -147,8 +147,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
-        0
+        1700,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -185,8 +185,8 @@
         "options": {}
       },
       "position": [
-        1760,
-        0
+        1900,
+        180
       ]
     },
     {
@@ -195,8 +195,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        0
+        2100,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -209,8 +209,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        0
+        2300,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -223,8 +223,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
-        0
+        2500,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -261,8 +261,8 @@
         "options": {}
       },
       "position": [
-        2640,
-        0
+        2700,
+        180
       ]
     },
     {
@@ -271,8 +271,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
-        0
+        2900,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -285,8 +285,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
-        0
+        3100,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -324,7 +324,7 @@
       },
       "position": [
         3300,
-        0
+        180
       ]
     },
     {
@@ -333,8 +333,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
-        0
+        3500,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -347,12 +347,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3740,
-        0
+        3700,
+        180
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const {fileName,byteCount,lines}=$json; return {json:{fileName,byteCount,lineCount:lines.length,blankLineCount:lines.filter(l=>!l.text.trim()).length,lines}};"
+        "jsCode": "const {fileName,byteCount,lines,contractId,partner,contractType}=$json; return {json:{ok:true,contractId:contractId||null,partner:partner||\"\",contractType:contractType||\"\",fileName,byteCount,lineCount:lines.length,blankLineCount:lines.filter(l=>!l.text.trim()).length,lines}};"
       }
     },
     {
@@ -361,8 +361,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3960,
-        0
+        3900,
+        180
       ],
       "parameters": {
         "respondWith": "json",
@@ -382,9 +382,184 @@
         }
       },
       "position": [
-        3960,
+        3900,
+        700
+      ]
+    },
+    {
+      "id": "8a23827b-5214-4c56-980b-9d239c7d463e",
+      "name": "01 · Nhận và kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        40
+      ],
+      "parameters": {
+        "content": "## 01 · Nhận và kiểm tra",
+        "width": 1200,
+        "height": 310,
+        "color": 4
+      }
+    },
+    {
+      "id": "0ec100eb-720d-4ab4-951f-3ceaef57b7f2",
+      "name": "02 · Xử lý tài liệu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1450,
+        40
+      ],
+      "parameters": {
+        "content": "## 02 · Xử lý tài liệu",
+        "width": 1200,
+        "height": 310,
+        "color": 5
+      }
+    },
+    {
+      "id": "ce2000c0-4df4-4cc4-96e3-acd8b892f4e5",
+      "name": "03 · Hoàn thiện kết quả",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2650,
+        40
+      ],
+      "parameters": {
+        "content": "## 03 · Hoàn thiện kết quả",
+        "width": 1400,
+        "height": 310,
+        "color": 6
+      }
+    },
+    {
+      "id": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+      "name": "2.1. Cần lấy từ CSDL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-need-db",
+              "leftValue": "={{ Boolean($json.contractId && !$json.text) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        420,
+        180
+      ]
+    },
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "name": "2.2. Truy vấn hợp đồng từ PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        420,
+        360
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, title, partner, type, content FROM contracts WHERE id = '{{ $json.contractId }}' LIMIT 1;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      },
+      "continueOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "name": "2.3. Ghép nội dung từ CSDL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prev = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst row = $input.first()?.json;\n\nif (!row || !row.content) {\n  return [{\n    json: {\n      ...prev,\n      _lfError: {\n        ok: false,\n        code: \"CONTRACT_NOT_FOUND\",\n        message: \"Không tìm thấy hợp đồng hoặc nội dung rỗng trong CSDL với mã: \" + (prev.contractId || \"\"),\n        status: 404\n      }\n    }\n  }];\n}\n\nconst safeTitle = (row.title || \"contract-\" + row.id).trim().replace(/[\\\\/\\x00-\\x1f]/g, \"_\").slice(0, 100);\n\nreturn [{\n  json: {\n    ...prev,\n    contractId: row.id,\n    fileName: safeTitle.endsWith(\".txt\") ? safeTitle : (safeTitle + \".txt\"),\n    text: row.content,\n    partner: row.partner || prev.partner || \"\",\n    contractType: row.type || prev.contractType || \"\"\n  }\n}];"
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f",
+      "name": "2.4. Tìm thấy trong CSDL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-db-found",
+              "leftValue": "={{ !$json._lfError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        740,
         360
       ]
+    },
+    {
+      "id": "d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a",
+      "name": "15. Ghi Audit Log vào PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3820,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)\nVALUES ('WF01', 'DOCUMENT_INGESTION', 'SUCCESS', 'Tiếp nhận thành công: ' || '{{ $json.fileName }}', '{{ JSON.stringify({ contractId: $json.contractId, fileName: $json.fileName, lineCount: $json.lineCount, byteCount: $json.byteCount }) }}'::jsonb);",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "NydDVNxotDnkirBx",
+          "name": "Postgres account"
+        }
+      },
+      "continueOnFail": true
     }
   ],
   "connections": {
@@ -414,7 +589,7 @@
       "main": [
         [
           {
-            "node": "3. Kiểm tra tên tệp",
+            "node": "2.1. Cần lấy từ CSDL?",
             "type": "main",
             "index": 0
           }
@@ -620,11 +795,81 @@
           }
         ]
       ]
+    },
+    "2.1. Cần lấy từ CSDL?": {
+      "main": [
+        [
+          {
+            "node": "2.2. Truy vấn hợp đồng từ PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3. Kiểm tra tên tệp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2.2. Truy vấn hợp đồng từ PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "2.3. Ghép nội dung từ CSDL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2.3. Ghép nội dung từ CSDL": {
+      "main": [
+        [
+          {
+            "node": "2.4. Tìm thấy trong CSDL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2.4. Tìm thấy trong CSDL?": {
+      "main": [
+        [
+          {
+            "node": "3. Kiểm tra tên tệp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NO · Trả lỗi cho bên gọi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14. Trả kết quả": {
+      "main": [
+        [
+          {
+            "node": "15. Ghi Audit Log vào PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1"
   },
-  "pinData": {}
+  "pinData": {},
+  "id": "Adrho56tFddi3YW4"
 }

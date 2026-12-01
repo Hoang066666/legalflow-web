@@ -124,7 +124,7 @@ export const defaultCriteria = [
 // Dữ liệu đánh giá mẫu lưu theo contractId để chạy thử nghiệm giao diện
 const evaluationHD1 = {
   checkedAt: '2026-11-03 14:30',
-  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  auditor: 'Chuyên viên Pháp chế & Tuân thủ',
   note: 'Hợp đồng đáp ứng cơ bản chuẩn pháp lý. Cần lưu ý điều chỉnh mức phạt vi phạm để tránh vượt trần 8% Luật Thương mại.',
   results: {
     C01: { status: 'pass', evidence: 'Thông tin bên A và bên B đầy đủ mã số thuế và trụ sở tại Hà Nội.' },
@@ -144,7 +144,7 @@ const evaluationHD1 = {
 
 const evaluationHD2 = {
   checkedAt: '2026-11-02 09:15',
-  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  auditor: 'Chuyên viên Pháp chế & Tuân thủ',
   note: 'Hợp đồng dịch vụ bảo trì định kỳ, đạt chuẩn tuân thủ cao (92%).',
   results: {
     C01: { status: 'pass', evidence: 'Đã đối chiếu thông tin MST trên Cổng thông tin đăng ký doanh nghiệp.' },
@@ -164,7 +164,7 @@ const evaluationHD2 = {
 
 const evaluationHD3 = {
   checkedAt: '2026-10-27 15:00',
-  auditor: 'Thành viên 4 (Quản lý tuân thủ)',
+  auditor: 'Chuyên viên Pháp chế & Tuân thủ',
   note: 'Thỏa thuận bảo mật thông tin (NDA) đạt chuẩn tuân thủ 100%.',
   results: {
     C01: { status: 'pass', evidence: 'Tư cách pháp nhân các bên đầy đủ.' },

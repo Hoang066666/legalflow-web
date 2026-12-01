@@ -1,5 +1,4 @@
 services:
-  # 1. Cơ sở dữ liệu PostgreSQL cho LegalFlow
   postgres:
     image: postgres:16-alpine
     container_name: legalflow-postgres
@@ -7,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-legalflow}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -30,7 +29,7 @@ services:
       PGPORT: 5432
       PGDATABASE: ${POSTGRES_DB:-legalflow}
       PGUSER: ${POSTGRES_USER:-postgres}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       LEGAL_API_BASE_URL: ${LEGAL_API_BASE_URL:-https://api.dulieuphapluat.vn/v1}
       LEGAL_API_TOKEN: ${LEGAL_API_TOKEN:-}
       LEGAL_API_TIMEOUT_MS: ${LEGAL_API_TIMEOUT_MS:-60000}
@@ -38,6 +37,9 @@ services:
       PGSSLMODE: disable
     ports:
       - "127.0.0.1:3001:3001"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
     depends_on:
       postgres:
         condition: service_healthy
@@ -47,7 +49,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # n8n automation platform for WF01–WF12.
   n8n:
     image: n8nio/n8n:latest
     container_name: legalflow-n8n
@@ -55,11 +56,14 @@ services:
     ports:
       - "127.0.0.1:5678:5678"
     environment:
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set a unique N8N_ENCRYPTION_KEY in .env}
-      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
-      N8N_HOST: ${N8N_HOST:-localhost}
-      N8N_PORT: ${N8N_PORT:-5678}
-      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL}
+      N8N_PROXY_HOPS: 1
+      N8N_HOST: ${N8N_HOST}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL}
+      N8N_SECURE_COOKIE: "true"
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
@@ -74,6 +78,23 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: legalflow-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infrastructure/nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      n8n:
+        condition: service_started
 
 volumes:
   postgres_data:

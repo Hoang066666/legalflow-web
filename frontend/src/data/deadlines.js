@@ -2,11 +2,11 @@
 // Phụ trách: Hoàng (Thành viên 4 · Quản lý tuân thủ & Thời hạn)
 
 export const obligationTypes = [
-  { id: 'payment', name: 'Nghĩa vụ thanh toán', color: '#0284c7', desc: 'Thanh toán tiền tạm ứng, nghiệm thu đợt hoặc quyết toán' },
-  { id: 'deliverable', name: 'Bàn giao & Nghiệm thu', color: '#16a34a', desc: 'Chuyển giao sản phẩm, tài liệu, mã nguồn hoặc nghiệm thu' },
-  { id: 'renewal', name: 'Gia hạn & Chấm dứt', color: '#d97706', desc: 'Hạn thông báo gia hạn hợp đồng hoặc chấm dứt trước hạn' },
-  { id: 'warranty', name: 'Bảo hành & Bảo trì', color: '#7c3aed', desc: 'Nghĩa vụ sửa lỗi, hỗ trợ kỹ thuật hoặc bảo dưỡng định kỳ' },
-  { id: 'compliance', name: 'Báo cáo & Tuân thủ', color: '#e11d48', desc: 'Nộp báo cáo định kỳ, kiểm toán hoặc chứng chỉ pháp lý' }
+  { id: 'payment', name: 'Nghĩa vụ thanh toán', color: '#38bdf8', desc: 'Thanh toán tiền tạm ứng, nghiệm thu đợt hoặc quyết toán' },
+  { id: 'deliverable', name: 'Bàn giao & Nghiệm thu', color: '#34d399', desc: 'Chuyển giao sản phẩm, tài liệu, mã nguồn hoặc nghiệm thu' },
+  { id: 'renewal', name: 'Gia hạn & Chấm dứt', color: '#fbbf24', desc: 'Hạn thông báo gia hạn hợp đồng hoặc chấm dứt trước hạn' },
+  { id: 'warranty', name: 'Bảo hành & Bảo trì', color: '#c084fc', desc: 'Nghĩa vụ sửa lỗi, hỗ trợ kỹ thuật hoặc bảo dưỡng định kỳ' },
+  { id: 'compliance', name: 'Báo cáo & Tuân thủ', color: '#f87171', desc: 'Nộp báo cáo định kỳ, kiểm toán hoặc chứng chỉ pháp lý' }
 ];
 
 export const demoObligations = [
@@ -56,7 +56,7 @@ export const demoObligations = [
     amount: null,
     status: 'pending',
     completedAt: null,
-    notes: 'Thời hạn phản hồi kết quả nghiệm thu là 05 ngày làm việc theo khuyến nghị của WF10.'
+    notes: 'Thời hạn phản hồi kết quả nghiệm thu là 05 ngày làm việc theo khuyến nghị kiểm tra tuân thủ.'
   },
   {
     id: 'OBL-004',
@@ -144,8 +144,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'completed',
       label: 'Đã hoàn thành',
-      color: '#16a34a',
-      bg: '#eaf7ef',
+      color: '#34d399',
+      bg: 'rgba(16, 185, 129, 0.18)',
+      border: 'rgba(16, 185, 129, 0.35)',
       daysText: 'Đã xong'
     };
   }
@@ -156,8 +157,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'overdue',
       label: `Quá hạn ${Math.abs(days)} ngày`,
-      color: '#e11d48',
-      bg: '#fff1f2',
+      color: '#f87171',
+      bg: 'rgba(239, 68, 68, 0.18)',
+      border: 'rgba(239, 68, 68, 0.35)',
       daysText: `${Math.abs(days)} ngày trước`,
       days
     };
@@ -165,8 +167,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'due_today',
       label: 'Đến hạn hôm nay',
-      color: '#ea580c',
-      bg: '#fff7ed',
+      color: '#fb923c',
+      bg: 'rgba(249, 115, 22, 0.18)',
+      border: 'rgba(249, 115, 22, 0.35)',
       daysText: 'Hôm nay',
       days
     };
@@ -174,8 +177,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'due_soon',
       label: `Đến hạn sau ${days} ngày`,
-      color: '#d97706',
-      bg: '#fffbeb',
+      color: '#fbbf24',
+      bg: 'rgba(245, 158, 11, 0.18)',
+      border: 'rgba(245, 158, 11, 0.35)',
       daysText: `${days} ngày nữa`,
       days
     };
@@ -183,8 +187,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'upcoming',
       label: `Còn ${days} ngày`,
-      color: '#2563eb',
-      bg: '#eff6ff',
+      color: '#38bdf8',
+      bg: 'rgba(56, 189, 248, 0.18)',
+      border: 'rgba(56, 189, 248, 0.35)',
       daysText: `${days} ngày nữa`,
       days
     };
@@ -192,8 +197,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'normal',
       label: `Còn ${days} ngày`,
-      color: '#64748b',
-      bg: '#f8fafc',
+      color: '#94a3b8',
+      bg: 'rgba(255, 255, 255, 0.08)',
+      border: 'rgba(255, 255, 255, 0.15)',
       daysText: `${days} ngày nữa`,
       days
     };

@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "http://103.82.37.245:3001/api/:path*"
+    },
+    {
+      "source": "/n8n-webhook/:path*",
+      "destination": "http://103.82.37.245:5678/webhook/:path*"
+    },
+    {
+      "source": "/api-n8n/:path*",
+      "destination": "http://103.82.37.245:5678/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
