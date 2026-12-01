@@ -283,6 +283,73 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_templates (
+      id VARCHAR(100) PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      contract_type VARCHAR(100) NOT NULL,
+      template_content TEXT NOT NULL,
+      version VARCHAR(20) DEFAULT '1.0',
+      status VARCHAR(50) DEFAULT 'APPROVED',
+      placeholders JSONB DEFAULT '["partyA", "partyB", "scope", "contractValue", "paymentTerms", "startDate", "endDate"]'::jsonb,
+      required_fields JSONB DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_drafts (
+      id VARCHAR(100) PRIMARY KEY,
+      template_id VARCHAR(100),
+      contract_type VARCHAR(100) NOT NULL,
+      title VARCHAR(255),
+      party_a VARCHAR(255),
+      party_b VARCHAR(255),
+      start_date DATE,
+      end_date DATE,
+      contract_value NUMERIC,
+      currency VARCHAR(10),
+      preview_content TEXT NOT NULL,
+      input_data JSONB,
+      status VARCHAR(50) DEFAULT 'DRAFT',
+      created_by VARCHAR(100),
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_summaries (
+      id VARCHAR(100) PRIMARY KEY,
+      contract_id VARCHAR(100),
+      contract_type VARCHAR(100),
+      summary TEXT NOT NULL,
+      key_points JSONB,
+      classification VARCHAR(150),
+      tags JSONB,
+      risk_level VARCHAR(30) DEFAULT 'LOW',
+      model_name VARCHAR(50),
+      created_by VARCHAR(100),
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contract_comparisons (
+      id VARCHAR(100) PRIMARY KEY,
+      contract_id_v1 VARCHAR(100),
+      contract_id_v2 VARCHAR(100),
+      summary_changes TEXT NOT NULL,
+      added_clauses JSONB,
+      removed_clauses JSONB,
+      modified_clauses JSONB,
+      risk_impact VARCHAR(30) DEFAULT 'LOW',
+      diff_stats JSONB,
+      model_name VARCHAR(50),
+      created_by VARCHAR(100),
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 }
 
 function requireApiToken() {
