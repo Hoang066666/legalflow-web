@@ -42,6 +42,7 @@ The API listens on port 3001 by default.
 - `GET /api/wf09/scan-context?lawId=...` — law summary, active contracts, and stored clauses for WF09
 - `POST /api/wf09/impact-results` — transactionally replace a law's contract impact scan and write its audit event
 - `GET /api/laws/:id/wf09-impacts` — persisted per-contract impact results
+- `GET /api/wf09/impact-summary` — aggregate counts from persisted WF09 results
 - `POST /api/laws` — save one selected API document
 - `PUT /api/laws/:id` — update an existing saved record
 - `DELETE /api/laws/:id` — delete one saved record

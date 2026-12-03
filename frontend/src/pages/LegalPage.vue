@@ -56,7 +56,6 @@ function defaultManualForm() {
     content: "",
   };
 }
-
 function normalizeLawRecord(record) {
   return {
     id: record.id || `law-${crypto.randomUUID()}`,
@@ -84,6 +83,9 @@ function normalizeLawRecord(record) {
     affectedDemoContractIds: Array.isArray(record.affectedDemoContractIds)
       ? record.affectedDemoContractIds
       : [],
+    affectedContractCount: Number(record.affectedContractCount) || 0,
+    highRiskContractCount: Number(record.highRiskContractCount) || 0,
+    impactScannedAt: record.impactScannedAt || null,
     impactAssessment: record.impactAssessment || "",
     actionRequired: record.actionRequired || "",
     content: record.content || record.fullText || record.text || "",
@@ -99,6 +101,14 @@ const impactFilter = ref("all");
 const fieldFilter = ref("all");
 const selectedLaw = ref(null);
 const activeDetailTab = ref("research");
+const lawImpactResults = ref([]);
+const lawImpactScan = ref(null);
+const isLoadingLawImpacts = ref(false);
+const lawImpactsError = ref("");
+const impactResultFilter = ref("affected");
+const impactSummary = ref(null);
+const isLoadingImpactSummary = ref(false);
+const impactSummaryError = ref("");
 const toastMessage = ref("");
 const isCopied = ref(false);
 const isScanning = ref(false);
@@ -119,6 +129,53 @@ const isWf08Running = ref(false);
 const wf08Error = ref("");
 const isWf07ResearchRunning = ref(false);
 const wf07ResearchError = ref("");
+let impactRequestId = 0;
+
+async function loadImpactSummary(silent = false) {
+  if (!silent) isLoadingImpactSummary.value = true;
+  impactSummaryError.value = "";
+  try {
+    const response = await fetch("/api/wf09/impact-summary", {
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.success || !payload?.data) {
+      throw new Error(payload?.message || `HTTP ${response.status}`);
+    }
+    impactSummary.value = payload.data;
+  } catch (error) {
+    impactSummaryError.value = `Không tải được thống kê WF09: ${error.message}`;
+  } finally {
+    if (!silent) isLoadingImpactSummary.value = false;
+  }
+}
+
+async function loadLawImpactResults(lawId) {
+  const requestId = ++impactRequestId;
+  isLoadingLawImpacts.value = true;
+  lawImpactsError.value = "";
+  lawImpactScan.value = null;
+  lawImpactResults.value = [];
+  try {
+    const response = await fetch(`/api/laws/${encodeURIComponent(lawId)}/wf09-impacts`, {
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.success || !Array.isArray(payload?.data)) {
+      throw new Error(payload?.message || `HTTP ${response.status}`);
+    }
+    if (requestId === impactRequestId && selectedLaw.value?.id === lawId) {
+      lawImpactResults.value = payload.data;
+      lawImpactScan.value = payload.scan || null;
+    }
+  } catch (error) {
+    if (requestId === impactRequestId && selectedLaw.value?.id === lawId) {
+      lawImpactsError.value = `Không tải được kết quả WF09: ${error.message}`;
+    }
+  } finally {
+    if (requestId === impactRequestId) isLoadingLawImpacts.value = false;
+  }
+}
 
 async function loadLaws() {
   isLoadingLaws.value = true;
@@ -133,6 +190,7 @@ async function loadLaws() {
     }
     if (!Array.isArray(payload)) throw new Error("Backend trả dữ liệu không hợp lệ.");
     laws.value = payload.map((law) => normalizeLawRecord(law));
+    await loadImpactSummary();
   } catch (error) {
     lawsError.value = `Không tải được dữ liệu từ database: ${error.message}`;
   } finally {
@@ -148,6 +206,7 @@ async function loadLawsSilent() {
     const payload = await response.json().catch(() => null);
     if (response.ok && Array.isArray(payload)) {
       laws.value = payload.map((law) => normalizeLawRecord(law));
+      await loadImpactSummary(true);
     }
   } catch {}
 }
@@ -516,7 +575,7 @@ function showToast(msg) {
 const filteredLaws = computed(() => {
   return laws.value.filter((law) => {
     const matchImpact =
-      impactFilter.value === "all" || law.impactLevel === impactFilter.value;
+      impactFilter.value === "all" || getLawImpactLevel(law) === impactFilter.value;
     const matchField =
       fieldFilter.value === "all" || law.field === fieldFilter.value;
     const text = [law.code, law.title, law.field, law.summary]
@@ -529,11 +588,11 @@ const filteredLaws = computed(() => {
 
 const stats = computed(() => {
   const total = laws.value.length;
-  const highImpact = laws.value.filter((l) => l.impactLevel === "high").length;
-  const affectedContractCount = new Set(
-    laws.value.flatMap((l) => l.affectedDemoContractIds || []),
-  ).size;
-  return { total, highImpact, affectedContractCount };
+  return {
+    total,
+    highRiskContractCount: Number(impactSummary.value?.highRiskContractCount) || 0,
+    affectedContractCount: Number(impactSummary.value?.affectedContractCount) || 0,
+  };
 });
 
 function getImpactBadge(level) {
@@ -549,17 +608,93 @@ function getImpactBadge(level) {
   }
 }
 
-function getAffectedContracts(law) {
-  if (!law || !props.contracts) return [];
-  const directMatches = (law.affectedDemoContractIds || [])
-    .map((id) => props.contracts.find((c) => c.id === id))
-    .filter(Boolean);
+function getLawImpactLevel(law) {
+  if (!law?.impactScannedAt) return "unassessed";
+  if (law.highRiskContractCount > 0) return "high";
+  if (law.affectedContractCount > 0) return "medium";
+  return "low";
+}
 
-  if (directMatches.length) return directMatches;
-
-  return props.contracts.filter((c) =>
-    (law.affectedContractTypes || []).includes(c.type),
+const visibleLawImpactResults = computed(() => {
+  if (impactResultFilter.value === "all") return lawImpactResults.value;
+  return lawImpactResults.value.filter((item) =>
+    item.riskLevel === "HIGH" || item.riskLevel === "MEDIUM",
   );
+});
+
+function getImpactResultTone(riskLevel) {
+  return getImpactBadge(String(riskLevel || "").toLowerCase()).tone;
+}
+
+function getImpactResultLabel(riskLevel) {
+  return getImpactBadge(String(riskLevel || "").toLowerCase()).label;
+}
+
+function getContractForImpact(impact) {
+  return props.contracts.find((contract) => contract.id === impact.contractId);
+}
+
+function getContractStageLabel(stage) {
+  const labels = {
+    draft: "Bản nháp",
+    signed: "Đã ký",
+    in_progress: "Đang thực hiện",
+  };
+  return labels[stage] || stage || "Chưa xác định";
+}
+
+function getImpactReviewStatus(status) {
+  const labels = {
+    PENDING_REVIEW: "Chờ pháp chế rà soát",
+    ADDENDUM_DRAFTED: "Đã có dự thảo phụ lục",
+    RESOLVED: "Đã xử lý",
+  };
+  return labels[status] || status || "Chưa xác định trạng thái";
+}
+
+function formatScanDateTime(value) {
+  if (!value) return "Chưa có thời điểm";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Chưa có thời điểm"
+    : date.toLocaleString("vi-VN");
+}
+
+function openLawDetails(law, tab = "research") {
+  selectedLaw.value = law;
+  activeDetailTab.value = tab;
+  if (tab === "impact") loadLawImpactResults(law.id);
+}
+
+async function runSingleLawImpactScan(law) {
+  if (isScanning.value) return;
+  isScanning.value = true;
+  lawImpactsError.value = "";
+  try {
+    const response = await fetch("/n8n-webhook/wf09-impact-analysis", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lawId: law.id, triggerMode: "MANUAL_SCAN" }),
+    });
+    const payload = await response.json().catch(() => null);
+    const result = Array.isArray(payload)
+      ? payload[0]?.json || payload[0]
+      : payload?.data || payload;
+    if (!response.ok || result?.status !== "SUCCESS") {
+      throw new Error(result?.message || `WF09 trả HTTP ${response.status}`);
+    }
+    await Promise.all([loadLawImpactResults(law.id), loadLaws()]);
+    const refreshedLaw = laws.value.find((item) => item.id === law.id);
+    if (refreshedLaw) selectedLaw.value = refreshedLaw;
+    showToast(`WF09 đã lưu kết quả cho ${law.code}.`);
+  } catch (error) {
+    lawImpactsError.value = `Không quét được tác động: ${error.message}`;
+  } finally {
+    isScanning.value = false;
+  }
 }
 
 function handleOpenContract(contract) {
@@ -770,8 +905,8 @@ async function runFullImpactScan() {
 
       <article>
         <div>
-          <span>RỦI RO CAO</span>
-          <strong style="color: #bd7270">{{ stats.highImpact }}</strong>
+          <span>HỢP ĐỒNG RỦI RO CAO</span>
+          <strong style="color: #bd7270">{{ isLoadingImpactSummary ? "…" : stats.highRiskContractCount }}</strong>
         </div>
         <ShieldAlert :size="20" />
       </article>
@@ -779,9 +914,7 @@ async function runFullImpactScan() {
       <article>
         <div>
           <span>HỢP ĐỒNG ẢNH HƯỞNG</span>
-          <strong style="color: #b08630">{{
-            stats.affectedContractCount
-          }}</strong>
+          <strong style="color: #b08630">{{ isLoadingImpactSummary ? "…" : stats.affectedContractCount }}</strong>
         </div>
         <FileText :size="20" />
       </article>
@@ -793,6 +926,10 @@ async function runFullImpactScan() {
         </div>
         <Building :size="20" />
       </article>
+    </div>
+    <div v-if="impactSummaryError" class="api-error" role="alert">
+      {{ impactSummaryError }}
+      <button class="text-button" @click="loadImpactSummary">Thử tải lại</button>
     </div>
 
     <section class="panel">
@@ -884,19 +1021,20 @@ async function runFullImpactScan() {
                 <span class="badge neutral">{{ law.field }}</span>
               </td>
               <td data-label="Tác động">
-                <span :class="['badge', getImpactBadge(law.impactLevel).tone]">
-                  {{ getImpactBadge(law.impactLevel).label }}
+                <span :class="['badge', getImpactBadge(getLawImpactLevel(law)).tone]">
+                    {{ getImpactBadge(getLawImpactLevel(law)).label }}
                 </span>
               </td>
               <td data-label="Hợp đồng">
-                <div v-if="getAffectedContracts(law).length">
+                <div v-if="law.impactScannedAt && law.affectedContractCount">
                   <span class="badge warning">
-                    {{ getAffectedContracts(law).length }} hợp đồng
+                    {{ law.affectedContractCount }} hợp đồng
                   </span>
                 </div>
-                <span v-else class="muted" style="font-size: 10px"
-                  >—</span
-                >
+                <span v-else-if="law.impactScannedAt" class="muted" style="font-size: 10px">
+                  Không phát hiện
+                </span>
+                <span v-else class="muted" style="font-size: 10px">Chưa quét</span>
               </td>
               <td data-label="Thao tác">
                 <div class="row-actions" style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
@@ -904,8 +1042,7 @@ async function runFullImpactScan() {
                     class="button secondary"
                     style="min-height: 32px; padding: 4px 10px; font-size: 10px"
                     @click="
-                      selectedLaw = law;
-                      activeDetailTab = 'research';
+                      openLawDetails(law);
                     "
                   >
                     Chi tiết <ArrowUpRight :size="14" />
@@ -981,9 +1118,9 @@ async function runFullImpactScan() {
           >
           <span class="badge neutral">Lĩnh vực: {{ selectedLaw.field }}</span>
           <span
-            :class="['badge', getImpactBadge(selectedLaw.impactLevel).tone]"
+            :class="['badge', getImpactBadge(getLawImpactLevel(selectedLaw)).tone]"
           >
-            {{ getImpactBadge(selectedLaw.impactLevel).label }}
+            {{ getImpactBadge(getLawImpactLevel(selectedLaw)).label }}
           </span>
           <span class="badge success">{{ selectedLaw.status }}</span>
         </div>
@@ -1009,7 +1146,7 @@ async function runFullImpactScan() {
           </button>
           <button
             :class="{ selected: activeDetailTab === 'impact' }"
-            @click="activeDetailTab = 'impact'"
+            @click="activeDetailTab = 'impact'; loadLawImpactResults(selectedLaw.id)"
           >
             Tác động
           </button>
@@ -1135,71 +1272,110 @@ async function runFullImpactScan() {
         </div>
 
         <div v-else class="legal-section impact-box">
-          <div class="section-title" style="color: #bd7270">
-            <AlertTriangle :size="17" />
-            <b>Kết quả sàng lọc</b>
-          </div>
-          <p style="margin: 8px 0; font-size: 11px; color: #49586d">
-            {{ selectedLaw.impactAssessment }}
-          </p>
-
-          <div class="action-recommendation">
-            <b>Hướng xử lý</b>
-            <span>{{ selectedLaw.actionRequired }}</span>
-          </div>
-
-          <div class="affected-contracts-list" style="margin-top: 14px">
-            <div
-              style="
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 8px;
-              "
-            >
-              <h4 style="font-size: 11px; margin: 0; color: #233956">
-                Hợp đồng liên quan
-              </h4>
+          <div class="impact-results-heading">
+            <div class="section-title" style="color: #bd7270">
+              <AlertTriangle :size="17" />
+              <b>Kết quả WF09 đã lưu</b>
             </div>
-
-            <div
-              v-if="getAffectedContracts(selectedLaw).length"
-              class="contract-chips"
-            >
-              <div
-                v-for="c in getAffectedContracts(selectedLaw)"
-                :key="c.id"
-                class="affected-card"
+            <div class="impact-result-actions">
+              <button
+                class="button secondary"
+                :disabled="isLoadingLawImpacts || isScanning"
+                @click="loadLawImpactResults(selectedLaw.id)"
               >
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px">
-                    <b>{{ c.title }}</b>
-                    <span
-                      :class="[
-                        'badge',
-                        getImpactBadge(selectedLaw.impactLevel).tone,
-                      ]"
-                    >
-                      {{ getImpactBadge(selectedLaw.impactLevel).label }}
+                <RefreshCw :size="14" :class="{ 'spin-icon': isLoadingLawImpacts }" />
+                Tải kết quả
+              </button>
+              <button
+                class="button primary"
+                :disabled="isScanning"
+                @click="runSingleLawImpactScan(selectedLaw)"
+              >
+                <RefreshCw :size="14" :class="{ 'spin-icon': isScanning }" />
+                {{ isScanning ? "Đang quét…" : "Quét lại văn bản này" }}
+              </button>
+            </div>
+          </div>
+          <p class="muted impact-screening-note">
+            Kết quả sàng lọc tự động chỉ mang tính tham khảo, cần chuyên viên pháp chế xác minh trước khi xử lý.
+          </p>
+          <p v-if="lawImpactsError" class="wf08-error" role="alert">
+            {{ lawImpactsError }}
+            <button class="text-button" @click="loadLawImpactResults(selectedLaw.id)">Thử lại</button>
+          </p>
+          <div v-else-if="isLoadingLawImpacts" class="empty" role="status">
+            Đang tải kết quả quét WF09…
+          </div>
+          <div v-else-if="!lawImpactScan" class="empty impact-empty">
+            Chưa có kết quả WF09 đã lưu cho văn bản này. Chạy quét để đối chiếu với các hợp đồng trong hệ thống.
+          </div>
+          <div v-else>
+            <div class="impact-scan-meta">
+              <span>Quét gần nhất: <b>{{ formatScanDateTime(lawImpactScan.scannedAt) }}</b></span>
+              <span>{{ lawImpactScan.totalContractsScanned }} hợp đồng được quét</span>
+              <span>{{ lawImpactScan.affectedContractsCount }} hợp đồng rủi ro vừa/cao</span>
+            </div>
+            <div class="impact-result-filters">
+              <button
+                :class="{ selected: impactResultFilter === 'affected' }"
+                @click="impactResultFilter = 'affected'"
+              >
+                Bị ảnh hưởng ({{ lawImpactScan.affectedContractsCount }})
+              </button>
+              <button
+                :class="{ selected: impactResultFilter === 'all' }"
+                @click="impactResultFilter = 'all'"
+              >
+                Tất cả kết quả ({{ lawImpactResults.length }})
+              </button>
+              <span class="impact-risk-counts">
+                Cao {{ lawImpactScan.highRiskCount }} · Vừa {{ lawImpactScan.mediumRiskCount }}
+              </span>
+            </div>
+            <div v-if="visibleLawImpactResults.length" class="contract-chips">
+              <div
+                v-for="impact in visibleLawImpactResults"
+                :key="impact.contractId"
+                class="affected-card impact-result-card"
+              >
+                <div class="impact-result-content">
+                  <div class="impact-result-title">
+                    <b>{{ impact.contractTitle || impact.contractId }}</b>
+                    <span :class="['badge', getImpactResultTone(impact.riskLevel)]">
+                      {{ getImpactResultLabel(impact.riskLevel) }}
                     </span>
+                    <span class="badge neutral">{{ getImpactReviewStatus(impact.status) }}</span>
                   </div>
-                  <small
-                    >{{ c.partner }} · {{ c.type }} ·
-                    {{ c.stage === "signed" ? "Đã ký" : "Bản nháp" }}</small
-                  >
+                  <small>{{ [impact.partner, impact.contractType, getContractStageLabel(impact.stage)].filter(Boolean).join(" · ") }}</small>
+                  <div v-if="impact.matchedClause" class="impact-result-detail">
+                    <b>Điều khoản liên quan:</b> {{ impact.matchedClause }}
+                  </div>
+                  <div class="impact-result-detail">
+                    <b>Đánh giá:</b> {{ impact.impactAssessment || "Chưa có nhận định." }}
+                  </div>
+                  <div v-if="impact.actionRequired" class="impact-result-detail">
+                    <b>Đề xuất xử lý:</b> {{ impact.actionRequired }}
+                  </div>
+                  <details v-if="impact.addendumSample" class="impact-addendum">
+                    <summary>Xem gợi ý nội dung phụ lục</summary>
+                    <p>{{ impact.addendumSample }}</p>
+                  </details>
+                  <small class="impact-scanned-at">Quét lúc {{ formatScanDateTime(impact.scannedAt) }}</small>
                 </div>
                 <button
+                  v-if="getContractForImpact(impact)"
                   class="button secondary"
-                  style="min-height: 28px; padding: 2px 8px; font-size: 9px"
-                  @click="handleOpenContract(c)"
+                  style="min-height: 28px; padding: 2px 8px; font-size: 9px; flex-shrink: 0"
+                  @click="handleOpenContract(getContractForImpact(impact))"
                 >
                   Mở <ExternalLink :size="12" />
                 </button>
               </div>
             </div>
-
-            <p v-else class="muted" style="font-size: 11px; margin: 5px 0">
-              Chưa có hợp đồng cần rà soát.
+            <p v-else class="empty impact-empty">
+              {{ impactResultFilter === "all"
+                ? "Lần quét này chưa lưu kết quả hợp đồng nào."
+                : "Đã quét nhưng chưa phát hiện hợp đồng có rủi ro vừa hoặc cao. Xem tất cả kết quả để kiểm tra các hợp đồng rủi ro thấp." }}
             </p>
           </div>
         </div>
@@ -1995,6 +2171,100 @@ async function runFullImpactScan() {
 .impact-box {
   background: var(--color-surface);
   border-color: var(--color-border);
+}
+.impact-results-heading,
+.impact-result-actions,
+.impact-result-filters,
+.impact-result-title,
+.impact-scan-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.impact-results-heading {
+  justify-content: space-between;
+}
+.impact-result-actions .button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 10px;
+}
+.impact-screening-note {
+  margin: 8px 0 12px;
+  font-size: 10px;
+}
+.impact-scan-meta {
+  margin: 10px 0;
+  color: #68778a;
+  font-size: 10px;
+}
+.impact-scan-meta span {
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.impact-result-filters {
+  margin: 12px 0 8px;
+}
+.impact-result-filters button {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  cursor: pointer;
+  font-size: 10px;
+}
+.impact-result-filters button.selected {
+  border-color: #16836e;
+  background: #eaf6f3;
+  color: #126d5c;
+}
+.impact-risk-counts {
+  margin-left: auto;
+  color: #68778a;
+  font-size: 10px;
+}
+.impact-result-card {
+  align-items: flex-start;
+}
+.impact-result-content {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.impact-result-title {
+  color: var(--color-text-main);
+  font-size: 11px;
+}
+.impact-result-detail {
+  color: #49586d;
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.impact-addendum {
+  color: #49586d;
+  font-size: 10px;
+}
+.impact-addendum summary {
+  cursor: pointer;
+  color: #16836e;
+  font-weight: 600;
+}
+.impact-addendum p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+.impact-scanned-at {
+  color: #8393a7;
+  font-size: 9px;
+}
+.impact-empty {
+  margin: 10px 0;
+  padding: 14px;
 }
 .action-recommendation {
   background: rgba(245, 158, 11, 0.12);
