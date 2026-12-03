@@ -77,6 +77,9 @@ function mapLaw(row) {
     actionRequired: row.action_required || '',
     affectedContractTypes: parseJson(row.affected_contract_types, []),
     affectedDemoContractIds: parseJson(row.affected_demo_contract_ids, []),
+    affectedContractCount: Number(row.impact_affected_contract_count) || 0,
+    highRiskContractCount: Number(row.impact_high_risk_contract_count) || 0,
+    impactScannedAt: row.impact_scanned_at || null,
     impactAssessment: row.impact_assessment || '',
     apiPayload: parseJson(row.api_payload, null),
     ingestedAt: row.created_at || null,
@@ -912,7 +915,30 @@ app.get('/api/audit-logs', asyncRoute(async (_req, res) => {
 
 
 app.get('/api/laws', asyncRoute(async (_req, res) => {
-  const { rows } = await pool.query('SELECT * FROM laws ORDER BY created_at DESC, code');
+  const { rows } = await pool.query(
+    `SELECT l.*,
+            COALESCE(impacts.affected_contract_count, 0)::int AS impact_affected_contract_count,
+            COALESCE(impacts.high_risk_contract_count, 0)::int AS impact_high_risk_contract_count,
+            latest_scan.scanned_at AS impact_scanned_at
+     FROM laws l
+     LEFT JOIN LATERAL (
+       SELECT COUNT(*) FILTER (WHERE risk_level IN ('HIGH', 'MEDIUM')) AS affected_contract_count,
+              COUNT(*) FILTER (WHERE risk_level = 'HIGH') AS high_risk_contract_count
+       FROM contract_law_impacts
+       WHERE law_id = l.id
+     ) impacts ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT created_at AS scanned_at
+       FROM system_audit_logs
+       WHERE workflow_code = 'WF09'
+         AND event_type = 'IMPACT_ANALYSIS_COMPLETED'
+         AND status = 'SUCCESS'
+         AND payload->>'lawId' = l.id
+       ORDER BY id DESC
+       LIMIT 1
+     ) latest_scan ON TRUE
+     ORDER BY l.created_at DESC, l.code`,
+  );
   res.json(rows.map(mapLaw));
 }));
 
@@ -979,20 +1005,64 @@ app.get('/api/laws/:id/wf09-impacts', asyncRoute(async (req, res) => {
   if (!lawResult.rows.length) {
     throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
   }
+  const [impactResult, scanResult] = await Promise.all([
+    pool.query(
+      `SELECT i.contract_id AS "contractId", c.title AS "contractTitle",
+              c.partner, c.type AS "contractType", c.stage, i.risk_level AS "riskLevel",
+              i.matched_clause AS "matchedClause", i.impact_assessment AS "impactAssessment",
+              i.action_required AS "actionRequired", i.addendum_sample AS "addendumSample",
+              i.status, i.scanned_at AS "scannedAt"
+       FROM contract_law_impacts i
+       JOIN contracts c ON c.id = i.contract_id
+       WHERE i.law_id = $1
+       ORDER BY CASE i.risk_level WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END,
+                c.title`,
+      [req.params.id],
+    ),
+    pool.query(
+      `SELECT created_at AS "scannedAt",
+              payload->>'totalContractsScanned' AS "totalContractsScanned",
+              payload->>'affectedContractsCount' AS "affectedContractsCount",
+              payload->>'highRiskCount' AS "highRiskCount",
+              payload->>'mediumRiskCount' AS "mediumRiskCount"
+       FROM system_audit_logs
+       WHERE workflow_code = 'WF09'
+         AND event_type = 'IMPACT_ANALYSIS_COMPLETED'
+         AND status = 'SUCCESS'
+         AND payload->>'lawId' = $1
+       ORDER BY id DESC
+       LIMIT 1`,
+      [req.params.id],
+    ),
+  ]);
+  const scan = scanResult.rows[0];
+  res.json({
+    success: true,
+    data: impactResult.rows,
+    scan: scan
+      ? {
+          ...scan,
+          totalContractsScanned: Number(scan.totalContractsScanned) || 0,
+          affectedContractsCount: Number(scan.affectedContractsCount) || 0,
+          highRiskCount: Number(scan.highRiskCount) || 0,
+          mediumRiskCount: Number(scan.mediumRiskCount) || 0,
+        }
+      : null,
+  });
+}));
+
+app.get('/api/wf09/impact-summary', asyncRoute(async (_req, res) => {
   const { rows } = await pool.query(
-    `SELECT i.contract_id AS "contractId", c.title AS "contractTitle",
-            c.partner, c.type AS "contractType", c.stage, i.risk_level AS "riskLevel",
-            i.matched_clause AS "matchedClause", i.impact_assessment AS "impactAssessment",
-            i.action_required AS "actionRequired", i.addendum_sample AS "addendumSample",
-            i.status, i.scanned_at AS "scannedAt"
-     FROM contract_law_impacts i
-     JOIN contracts c ON c.id = i.contract_id
-     WHERE i.law_id = $1
-     ORDER BY CASE i.risk_level WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END,
-              c.title`,
-    [req.params.id],
+    `SELECT
+       COUNT(DISTINCT contract_id) FILTER (WHERE risk_level IN ('HIGH', 'MEDIUM'))::int
+         AS "affectedContractCount",
+       COUNT(DISTINCT contract_id) FILTER (WHERE risk_level = 'HIGH')::int
+         AS "highRiskContractCount",
+       COUNT(DISTINCT law_id)::int AS "scannedLawCount",
+       MAX(scanned_at) AS "latestScanAt"
+     FROM contract_law_impacts`,
   );
-  res.json({ success: true, data: rows });
+  res.json({ success: true, data: rows[0] });
 }));
 
 app.post('/api/wf09/impact-results', asyncRoute(async (req, res) => {
