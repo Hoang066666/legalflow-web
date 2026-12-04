@@ -10,6 +10,7 @@ export const alertSeverities = [
 export const alertSources = [
   { id: 'compliance', name: 'Rà soát tuân thủ', badge: 'Tuân thủ', color: '#fbbf24' },
   { id: 'deadline', name: 'Thời hạn & Nghĩa vụ', badge: 'Thời hạn', color: '#38bdf8' },
+  { id: 'declaration', name: 'Kê khai bắt buộc', badge: 'Kê khai', color: '#a78bfa' },
   { id: 'law_change', name: 'Biến động pháp luật', badge: 'Pháp luật', color: '#34d399' },
   { id: 'contract_risk', name: 'Rủi ro điều khoản', badge: 'Rủi ro', color: '#c084fc' }
 ];

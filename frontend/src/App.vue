@@ -34,7 +34,7 @@ function generateUUID() {
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   Scale, LayoutDashboard, Files, BookOpen, ClipboardCheck,
-  CalendarClock, ShieldAlert, GitBranch, Users, Settings,
+  CalendarClock, FileCheck2, ShieldAlert, GitBranch, Users, Settings,
   Plus, Menu, X, ArrowUpRight, Sun, Moon, Volume2, VolumeX,
   Database, Server, Cpu, Activity
 } from 'lucide-vue-next';
@@ -45,6 +45,7 @@ import DocumentUploadPage from './pages/DocumentUploadPage.vue';
 import LegalPage from './pages/LegalPage.vue';
 import CompliancePage from './pages/CompliancePage.vue';
 import DeadlinesPage from './pages/DeadlinesPage.vue';
+import DeclarationsPage from './pages/DeclarationsPage.vue';
 import ReportsPage from './pages/ReportsPage.vue';
 import WorkflowsPage from './pages/WorkflowsPage.vue';
 import TeamPage from './pages/TeamPage.vue';
@@ -150,6 +151,7 @@ const nav = [
   { id: 'laws', name: 'Theo dõi luật', icon: BookOpen, description: 'Văn bản quy phạm pháp luật & phân tích tác động (WF07–09)' },
   { id: 'compliance', name: 'Kiểm tra tuân thủ', icon: ClipboardCheck, description: 'Checklist tuân thủ & đối chiếu tiêu chí pháp lý (WF10)' },
   { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'Theo dõi hạn hợp đồng, tiến độ bàn giao & thanh toán (WF11)' },
+  { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'Quản lý tờ khai định kỳ, đếm ngược hạn nộp & kho lưu trữ hồ sơ' },
   { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'Tổng hợp cảnh báo rủi ro, thời hạn & xuất báo cáo (WF12)' },
   { id: 'workflows', name: 'Chức năng & workflow', icon: GitBranch, description: 'Phạm vi phát triển & sơ đồ của 12 workflow' },
   { id: 'team', name: 'Thành viên', icon: Users, description: 'Phân công 4 thành viên & cơ chế phối hợp' },
@@ -504,6 +506,11 @@ function resetDemo() {
             :contracts="contracts"
             :today="today"
             @open-contract="editing = { ...$event }"
+          />
+          <DeclarationsPage
+            v-else-if="view === 'declarations'"
+            :today="today"
+            @navigate="navigate"
           />
           <ReportsPage
             v-else-if="view === 'reports'"

@@ -353,6 +353,259 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS mandatory_declarations (
+      id SERIAL PRIMARY KEY,
+      declaration_code VARCHAR(64) UNIQUE NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      category VARCHAR(50) NOT NULL DEFAULT 'tax' CHECK (category IN ('tax', 'labor', 'insurance', 'finance', 'regulatory')),
+      authority VARCHAR(255) NOT NULL,
+      frequency VARCHAR(30) NOT NULL DEFAULT 'quarterly' CHECK (frequency IN ('monthly', 'quarterly', 'annual', 'one_time')),
+      period_label VARCHAR(50) NOT NULL,
+      declaration_year INTEGER NOT NULL DEFAULT 2026,
+      due_date DATE NOT NULL,
+      responsible_department VARCHAR(150) DEFAULT 'Phòng Pháp chế & Kế toán',
+      legal_basis TEXT,
+      estimated_penalty TEXT,
+      required_documents JSONB NOT NULL DEFAULT '[]'::jsonb,
+      checklist_passed BOOLEAN NOT NULL DEFAULT false,
+      status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'ready', 'submitted', 'archived')),
+      submitted_at TIMESTAMPTZ,
+      submission_receipt VARCHAR(150),
+      archived_at TIMESTAMPTZ,
+      archive_folder VARCHAR(150),
+      notes TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  const { rows: decCount } = await pool.query('SELECT COUNT(*)::int AS cnt FROM mandatory_declarations');
+  if (!decCount[0]?.cnt) {
+    await seedDemoDeclarations(false);
+  }
+}
+
+const DEMO_DECLARATIONS = [
+  {
+    declarationCode: 'DEC-2026-T11-BHXH',
+    title: 'Báo tăng/giảm & đối chiếu đóng BHXH, BHYT, BHTN Tháng 11/2026',
+    category: 'insurance',
+    authority: 'Bảo hiểm Xã hội TP. Đà Nẵng',
+    frequency: 'monthly',
+    periodLabel: 'Tháng 11/2026',
+    declarationYear: 2026,
+    dueDate: '2026-11-30',
+    responsibleDepartment: 'Phòng Nhân sự (C&B) & Pháp chế',
+    legalBasis: 'Luật BHXH 2024 & Quyết định 490/QĐ-BHXH',
+    estimatedPenalty: 'Phạt chậm đóng 0,03%/ngày + phạt hành chính 12%–15% số tiền chậm đóng (NĐ 12/2022/NĐ-CP)',
+    requiredDocuments: [
+      { name: 'Bảng tổng hợp danh sách lao động tham gia BHXH (Mẫu D02-LT)', ready: true, note: 'Đã chốt dữ liệu chấm công tháng 11' },
+      { name: 'Hồ sơ nhân sự ký mới / chấm dứt HĐLĐ phát sinh trong tháng', ready: true, note: 'Đủ 03 quyết định nghỉ việc' },
+      { name: 'Chứng từ ủy nhiệm chi chuyển tiền đóng BHXH kỳ 11/2026', ready: false, note: 'Đang chờ Kế toán trưởng phê duyệt lệnh chi' }
+    ],
+    checklistPassed: false,
+    status: 'pending',
+    submittedAt: null,
+    submissionReceipt: null,
+    archivedAt: null,
+    archiveFolder: null,
+    notes: 'Cần hoàn tất đối soát chứng từ chuyển tiền và nộp trên cổng Giao dịch điện tử BHXH ngay.'
+  },
+  {
+    declarationCode: 'DEC-2026-LD-6T2',
+    title: 'Báo cáo tình hình sử dụng lao động 6 tháng cuối năm 2026',
+    category: 'labor',
+    authority: 'Sở Lao động - Thương binh và Xã hội',
+    frequency: 'annual',
+    periodLabel: '6 tháng cuối năm 2026',
+    declarationYear: 2026,
+    dueDate: '2026-12-05',
+    responsibleDepartment: 'Phòng Nhân sự & Pháp chế',
+    legalBasis: 'Điều 4 Nghị định 145/2020/NĐ-CP (hạn chót trước 05/12 hàng năm)',
+    estimatedPenalty: 'Phạt tiền từ 5.000.000 – 10.000.000 VNĐ đối với hành vi không báo cáo tình hình thay đổi lao động (Khoản 2 Điều 8 NĐ 12/2022)',
+    requiredDocuments: [
+      { name: 'Mẫu số 01/PLI — Báo cáo tình hình thay đổi lao động', ready: true, note: 'Đã tổng hợp số liệu đầu kỳ/cuối kỳ' },
+      { name: 'Bảng danh sách hợp đồng lao động theo loại hình & trình độ', ready: false, note: 'Cần rà soát bổ sung 02 HĐ thử việc mới' },
+      { name: 'Chữ ký số USB Token doanh nghiệp để nộp qua Cổng DVC Quốc gia', ready: false, note: 'Đang gia hạn chứng thư số' }
+    ],
+    checklistPassed: false,
+    status: 'pending',
+    submittedAt: null,
+    submissionReceipt: null,
+    archivedAt: null,
+    archiveFolder: null,
+    notes: 'Nộp trực tuyến qua Cổng Dịch vụ công Quốc gia để tự động liên thông cơ quan BHXH.'
+  },
+  {
+    declarationCode: 'DEC-2026-T11-GTGT',
+    title: 'Tờ khai Thuế Giá trị gia tăng (Mẫu 01/GTGT) Tháng 11/2026',
+    category: 'tax',
+    authority: 'Chi cục Thuế khu vực',
+    frequency: 'monthly',
+    periodLabel: 'Tháng 11/2026',
+    declarationYear: 2026,
+    dueDate: '2026-12-20',
+    responsibleDepartment: 'Phòng Kế toán Thuế',
+    legalBasis: 'Khoản 1 Điều 44 Luật Quản lý thuế 2019 & Nghị định 126/2020/NĐ-CP',
+    estimatedPenalty: 'Phạt từ 2.000.000 – 25.000.000 VNĐ theo Điều 13 Nghị định 125/2020/NĐ-CP + tiền chậm nộp 0,03%/ngày',
+    requiredDocuments: [
+      { name: 'Bảng kê hóa đơn, chứng từ hàng hóa dịch vụ mua vào (đầu vào)', ready: true, note: 'Đã đồng bộ từ phần mềm hóa đơn điện tử' },
+      { name: 'Bảng kê hóa đơn bán ra phát sinh trong tháng 11/2026', ready: true, note: 'Đã kiểm khớp doanh thu' },
+      { name: 'File XML tờ khai 01/GTGT xuất từ HTKK', ready: false, note: 'Chờ kiểm tra lại 02 hóa đơn điều chỉnh giảm' },
+      { name: 'Biên bản đối chiếu công nợ thuế khấu trừ', ready: false, note: 'Chưa lập biên bản đối chiếu' }
+    ],
+    checklistPassed: false,
+    status: 'pending',
+    submittedAt: null,
+    submissionReceipt: null,
+    archivedAt: null,
+    archiveFolder: null,
+    notes: 'Hạn nộp theo tháng chậm nhất là ngày 20 của tháng tiếp theo.'
+  },
+  {
+    declarationCode: 'DEC-2026-Q4-TNDN',
+    title: 'Tạm nộp Thuế Thu nhập doanh nghiệp Quý 4/2026',
+    category: 'tax',
+    authority: 'Cục Thuế doanh nghiệp',
+    frequency: 'quarterly',
+    periodLabel: 'Quý 4/2026',
+    declarationYear: 2026,
+    dueDate: '2027-01-30',
+    responsibleDepartment: 'Phòng Kế toán & Pháp chế',
+    legalBasis: 'Điều 8 Nghị định 126/2020/NĐ-CP (sửa đổi bởi Nghị định 91/2022/NĐ-CP)',
+    estimatedPenalty: 'Tính tiền chậm nộp 0,03%/ngày nếu tổng số thuế tạm nộp 4 quý < 80% số phải nộp cả năm',
+    requiredDocuments: [
+      { name: 'Báo cáo kết quả hoạt động kinh doanh ước tính Quý 4/2026', ready: true, note: 'Đã hoàn tất bản ước tính' },
+      { name: 'Bảng tính chi phí hợp lý được trừ & tạm tính thuế TNDN', ready: true, note: 'Đã kiểm tra chứng từ hợp lệ' },
+      { name: 'Đề xuất trích lập quỹ phát triển KH&CN (nếu có)', ready: true, note: 'Không phát sinh trong kỳ' }
+    ],
+    checklistPassed: true,
+    status: 'ready',
+    submittedAt: null,
+    submissionReceipt: null,
+    archivedAt: null,
+    archiveFolder: null,
+    notes: 'Hồ sơ đã kiểm tra đầy đủ, sẵn sàng thực hiện nộp đúng hạn.'
+  },
+  {
+    declarationCode: 'DEC-2026-Q3-GTGT',
+    title: 'Tờ khai Thuế GTGT & Báo cáo tình hình sử dụng hóa đơn Quý 3/2026',
+    category: 'tax',
+    authority: 'Chi cục Thuế khu vực',
+    frequency: 'quarterly',
+    periodLabel: 'Quý 3/2026',
+    declarationYear: 2026,
+    dueDate: '2026-10-30',
+    responsibleDepartment: 'Phòng Kế toán Thuế',
+    legalBasis: 'Luật Quản lý thuế 2019 & Nghị định 123/2020/NĐ-CP',
+    estimatedPenalty: 'Không phát sinh phạt (đã nộp trước hạn 02 ngày)',
+    requiredDocuments: [
+      { name: 'Tờ khai XML 01/GTGT Quý 3/2026 đã ký số', ready: true, note: 'Hợp lệ' },
+      { name: 'Thông báo xác nhận đã nộp hồ sơ thuế điện tử (Mẫu 01-2/TB-TĐT)', ready: true, note: 'Đã tải về bản PDF' }
+    ],
+    checklistPassed: true,
+    status: 'submitted',
+    submittedAt: '2026-10-28T09:15:00+07:00',
+    submissionReceipt: 'ETAX-2026-Q3-88412',
+    archivedAt: null,
+    archiveFolder: null,
+    notes: 'Đã nộp thành công trên eTax, chờ chuyển sang kho lưu trữ hồ sơ theo kỳ/năm.'
+  },
+  {
+    declarationCode: 'DEC-2026-LD-6T1',
+    title: 'Báo cáo tình hình sử dụng lao động 6 tháng đầu năm 2026',
+    category: 'labor',
+    authority: 'Sở Lao động - Thương binh và Xã hội',
+    frequency: 'annual',
+    periodLabel: '6 tháng đầu năm 2026',
+    declarationYear: 2026,
+    dueDate: '2026-06-05',
+    responsibleDepartment: 'Phòng Nhân sự & Pháp chế',
+    legalBasis: 'Điều 4 Nghị định 145/2020/NĐ-CP (hạn chót trước 05/06 hàng năm)',
+    estimatedPenalty: 'Không phát sinh phạt (đã hoàn thành trước hạn)',
+    requiredDocuments: [
+      { name: 'Báo cáo Mẫu 01/PLI 6 tháng đầu năm 2026', ready: true, note: 'Đã lưu bản ký số PDF' },
+      { name: 'Xác nhận tiếp nhận hồ sơ từ Cổng Dịch vụ công Quốc gia', ready: true, note: 'Mã hồ sơ DVCQG-LD-2026-0194' }
+    ],
+    checklistPassed: true,
+    status: 'archived',
+    submittedAt: '2026-06-03T14:20:00+07:00',
+    submissionReceipt: 'DVCQG-LD-2026-0194',
+    archivedAt: '2026-06-06T10:00:00+07:00',
+    archiveFolder: '2026/6 tháng đầu năm',
+    notes: 'Đã đối soát và lưu trữ đầy đủ bộ hồ sơ kèm biên nhận điện tử.'
+  },
+  {
+    declarationCode: 'DEC-2025-NAM-BCTC',
+    title: 'Báo cáo tài chính năm & Quyết toán Thuế TNDN/TNCN 2025',
+    category: 'finance',
+    authority: 'Cục Thuế doanh nghiệp & Sở KH&ĐT',
+    frequency: 'annual',
+    periodLabel: 'Năm 2025',
+    declarationYear: 2025,
+    dueDate: '2026-03-31',
+    responsibleDepartment: 'Phòng Tài chính - Kế toán & Pháp chế',
+    legalBasis: 'Điều 44 Luật Quản lý thuế 2019 & Thông tư 200/2014/TT-BTC',
+    estimatedPenalty: 'Không phát sinh phạt (đã hoàn thành trước hạn 04 ngày)',
+    requiredDocuments: [
+      { name: 'Báo cáo tài chính năm 2025 đã kiểm toán', ready: true, note: 'Bản PDF có chữ ký kiểm toán viên' },
+      { name: 'Tờ khai quyết toán thuế TNDN (03/TNDN) & TNCN (05/QTT-TNCN)', ready: true, note: 'Đã ký số nộp eTax' },
+      { name: 'Biên nhận tiếp nhận hồ sơ quyết toán năm 2025', ready: true, note: 'Mã biên nhận ETAX-QT-2025-99301' }
+    ],
+    checklistPassed: true,
+    status: 'archived',
+    submittedAt: '2026-03-27T16:40:00+07:00',
+    submissionReceipt: 'ETAX-QT-2025-99301',
+    archivedAt: '2026-04-02T09:00:00+07:00',
+    archiveFolder: '2025/Cả năm',
+    notes: 'Hồ sơ quyết toán năm tài chính 2025 đã niêm phong và lưu kho điện tử.'
+  }
+];
+
+async function seedDemoDeclarations(overwrite = false) {
+  const conflictSql = overwrite
+    ? `DO UPDATE SET
+         title = EXCLUDED.title,
+         category = EXCLUDED.category,
+         authority = EXCLUDED.authority,
+         frequency = EXCLUDED.frequency,
+         period_label = EXCLUDED.period_label,
+         declaration_year = EXCLUDED.declaration_year,
+         due_date = EXCLUDED.due_date,
+         responsible_department = EXCLUDED.responsible_department,
+         legal_basis = EXCLUDED.legal_basis,
+         estimated_penalty = EXCLUDED.estimated_penalty,
+         required_documents = EXCLUDED.required_documents,
+         checklist_passed = EXCLUDED.checklist_passed,
+         status = EXCLUDED.status,
+         submitted_at = EXCLUDED.submitted_at,
+         submission_receipt = EXCLUDED.submission_receipt,
+         archived_at = EXCLUDED.archived_at,
+         archive_folder = EXCLUDED.archive_folder,
+         notes = EXCLUDED.notes,
+         updated_at = CURRENT_TIMESTAMP`
+    : 'DO NOTHING';
+
+  for (const item of DEMO_DECLARATIONS) {
+    await pool.query(
+      `INSERT INTO mandatory_declarations (
+         declaration_code, title, category, authority, frequency, period_label, declaration_year,
+         due_date, responsible_department, legal_basis, estimated_penalty, required_documents,
+         checklist_passed, status, submitted_at, submission_receipt, archived_at, archive_folder, notes
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,$12::jsonb,$13,$14,$15::timestamptz,$16,$17::timestamptz,$18,$19)
+       ON CONFLICT (declaration_code) ${conflictSql}`,
+      [
+        item.declarationCode, item.title, item.category, item.authority, item.frequency,
+        item.periodLabel, item.declarationYear, item.dueDate, item.responsibleDepartment,
+        item.legalBasis, item.estimatedPenalty, JSON.stringify(item.requiredDocuments),
+        item.checklistPassed, item.status, item.submittedAt, item.submissionReceipt,
+        item.archivedAt, item.archiveFolder, item.notes,
+      ]
+    );
+  }
 }
 
 function requireApiToken() {
@@ -911,6 +1164,467 @@ app.get('/api/audit-logs', asyncRoute(async (_req, res) => {
      LIMIT 8`
   );
   res.json(rows);
+}));
+
+// ==========================================
+// WF14: Kê khai Bắt buộc (Mandatory Declarations)
+// ==========================================
+function mapDeclaration(row) {
+  return {
+    id: row.id,
+    declarationCode: row.declaration_code,
+    title: row.title,
+    category: row.category || 'tax',
+    authority: row.authority || '',
+    frequency: row.frequency || 'quarterly',
+    periodLabel: row.period_label || '',
+    declarationYear: Number(row.declaration_year) || 2026,
+    dueDate: row.due_date_str || '',
+    responsibleDepartment: row.responsible_department || 'Phòng Pháp chế & Kế toán',
+    legalBasis: row.legal_basis || '',
+    estimatedPenalty: row.estimated_penalty || '',
+    requiredDocuments: parseJson(row.required_documents, []),
+    checklistPassed: Boolean(row.checklist_passed),
+    status: row.status || 'pending',
+    submittedAt: row.submitted_at_str || null,
+    submissionReceipt: row.submission_receipt || '',
+    archivedAt: row.archived_at_str || null,
+    archiveFolder: row.archive_folder || '',
+    notes: row.notes || '',
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+}
+
+function normalizeRequiredDocuments(docs) {
+  if (!Array.isArray(docs)) return [];
+  return docs
+    .map((d) => {
+      if (typeof d === 'string') {
+        const name = d.trim();
+        return name ? { name, ready: false, note: '' } : null;
+      }
+      if (!d || typeof d !== 'object') return null;
+      const name = String(d.name || '').trim();
+      if (!name) return null;
+      return {
+        name,
+        ready: Boolean(d.ready),
+        note: String(d.note || '').trim(),
+      };
+    })
+    .filter(Boolean);
+}
+
+function assertIsoDate(value, fieldLabel = 'Ngày đến hạn') {
+  const cleanDate = typeof value === 'string' ? value.trim() : '';
+  const parsedDate = cleanDate ? new Date(`${cleanDate}T00:00:00Z`) : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate) || !parsedDate || Number.isNaN(parsedDate.getTime())) {
+    throw new HttpError(400, `${fieldLabel} không hợp lệ (định dạng YYYY-MM-DD).`, 'INVALID_DATE');
+  }
+  return cleanDate;
+}
+
+const DECLARATION_SELECT_FIELDS = `
+  id, declaration_code, title, category, authority, frequency,
+  period_label, declaration_year,
+  TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date_str,
+  responsible_department, legal_basis, estimated_penalty,
+  required_documents, checklist_passed, status,
+  TO_CHAR(submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS submitted_at_str,
+  submission_receipt,
+  TO_CHAR(archived_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS archived_at_str,
+  archive_folder, notes, created_at, updated_at
+`;
+
+app.get('/api/declarations', asyncRoute(async (req, res) => {
+  const { year, status, category, period, archivedOnly } = req.query;
+  const conditions = [];
+  const params = [];
+
+  if (year && /^\d{4}$/.test(String(year))) {
+    params.push(parseInt(String(year), 10));
+    conditions.push(`declaration_year = $${params.length}`);
+  }
+  if (status && ['pending', 'ready', 'submitted', 'archived'].includes(String(status))) {
+    params.push(String(status));
+    conditions.push(`status = $${params.length}`);
+  }
+  if (category && ['tax', 'labor', 'insurance', 'finance', 'regulatory'].includes(String(category))) {
+    params.push(String(category));
+    conditions.push(`category = $${params.length}`);
+  }
+  if (period && String(period).trim()) {
+    params.push(`%${String(period).trim()}%`);
+    conditions.push(`period_label ILIKE $${params.length}`);
+  }
+  if (archivedOnly === 'true') {
+    conditions.push(`status IN ('submitted', 'archived')`);
+  }
+
+  let query = `SELECT ${DECLARATION_SELECT_FIELDS} FROM mandatory_declarations`;
+  if (conditions.length) {
+    query += ` WHERE ${conditions.join(' AND ')}`;
+  }
+  query += ' ORDER BY due_date ASC, id DESC';
+
+  const { rows } = await pool.query(query, params);
+  res.json(rows.map(mapDeclaration));
+}));
+
+app.post('/api/declarations/reset-demo', asyncRoute(async (_req, res) => {
+  await seedDemoDeclarations(true);
+  const { rows } = await pool.query(`SELECT ${DECLARATION_SELECT_FIELDS} FROM mandatory_declarations ORDER BY due_date ASC, id DESC`);
+  res.json(rows.map(mapDeclaration));
+}));
+
+app.get('/api/declarations/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const isNumeric = /^\d+$/.test(String(id));
+  const { rows } = await pool.query(
+    `SELECT ${DECLARATION_SELECT_FIELDS}
+     FROM mandatory_declarations
+     WHERE ${isNumeric ? 'id = $1' : 'declaration_code = $1'}`,
+    [isNumeric ? parseInt(id, 10) : String(id)]
+  );
+  if (!rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy tờ khai bắt buộc.' });
+  }
+  res.json(mapDeclaration(rows[0]));
+}));
+
+app.post('/api/declarations', asyncRoute(async (req, res) => {
+  const {
+    declarationCode, title, category, authority, frequency,
+    periodLabel, declarationYear, dueDate, responsibleDepartment,
+    legalBasis, estimatedPenalty, requiredDocuments, status, notes
+  } = req.body ?? {};
+
+  if (!title?.trim() || !authority?.trim() || !dueDate) {
+    return res.status(400).json({ error: 'Thiếu tên tờ khai, cơ quan tiếp nhận hoặc hạn nộp.' });
+  }
+
+  const validCategories = ['tax', 'labor', 'insurance', 'finance', 'regulatory'];
+  const validFrequencies = ['monthly', 'quarterly', 'annual', 'one_time'];
+  const validStatuses = ['pending', 'ready', 'submitted', 'archived'];
+
+  const cleanDate = assertIsoDate(dueDate, 'Hạn nộp');
+  const yearNum = Number.isFinite(Number(declarationYear)) && Number(declarationYear) > 2000
+    ? parseInt(String(declarationYear), 10)
+    : parseInt(cleanDate.slice(0, 4), 10);
+
+  const docs = normalizeRequiredDocuments(requiredDocuments);
+  const checklistPassed = docs.length > 0 && docs.every((d) => d.ready);
+  const cat = validCategories.includes(category) ? category : 'tax';
+  const freq = validFrequencies.includes(frequency) ? frequency : 'quarterly';
+  const period = String(periodLabel || `Năm ${yearNum}`).trim();
+  const code = String(declarationCode || `DEC-${yearNum}-${randomUUID().slice(0, 6).toUpperCase()}`).trim();
+
+  let finalStatus = validStatuses.includes(status) ? status : (checklistPassed ? 'ready' : 'pending');
+  if (finalStatus === 'pending' && checklistPassed) finalStatus = 'ready';
+
+  const { rows } = await pool.query(
+    `INSERT INTO mandatory_declarations (
+       declaration_code, title, category, authority, frequency, period_label, declaration_year,
+       due_date, responsible_department, legal_basis, estimated_penalty, required_documents,
+       checklist_passed, status, notes
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,$12::jsonb,$13,$14,$15)
+     ON CONFLICT (declaration_code) DO UPDATE
+     SET title = EXCLUDED.title,
+         category = EXCLUDED.category,
+         authority = EXCLUDED.authority,
+         frequency = EXCLUDED.frequency,
+         period_label = EXCLUDED.period_label,
+         declaration_year = EXCLUDED.declaration_year,
+         due_date = EXCLUDED.due_date,
+         responsible_department = EXCLUDED.responsible_department,
+         legal_basis = EXCLUDED.legal_basis,
+         estimated_penalty = EXCLUDED.estimated_penalty,
+         required_documents = EXCLUDED.required_documents,
+         checklist_passed = EXCLUDED.checklist_passed,
+         status = CASE
+           WHEN mandatory_declarations.status IN ('submitted', 'archived') THEN mandatory_declarations.status
+           ELSE EXCLUDED.status
+         END,
+         notes = EXCLUDED.notes,
+         updated_at = CURRENT_TIMESTAMP
+     RETURNING ${DECLARATION_SELECT_FIELDS}`,
+    [
+      code,
+      title.trim(),
+      cat,
+      authority.trim(),
+      freq,
+      period,
+      yearNum,
+      cleanDate,
+      responsibleDepartment?.trim() || 'Phòng Pháp chế & Kế toán',
+      legalBasis?.trim() || '',
+      estimatedPenalty?.trim() || '',
+      JSON.stringify(docs),
+      checklistPassed,
+      finalStatus,
+      notes?.trim() || '',
+    ]
+  );
+
+  res.status(201).json(mapDeclaration(rows[0]));
+}));
+
+async function handleDeclarationUpdate(req, res) {
+  const { id } = req.params;
+  const isNumeric = /^\d+$/.test(String(id));
+  const idCondition = isNumeric ? 'id = $1' : 'declaration_code = $1';
+  const idParam = isNumeric ? parseInt(id, 10) : String(id);
+
+  const existing = await pool.query(
+    `SELECT status FROM mandatory_declarations WHERE ${idCondition}`,
+    [idParam]
+  );
+  if (!existing.rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy tờ khai cần cập nhật.' });
+  }
+  const currentStatus = existing.rows[0].status;
+
+  const {
+    title, category, authority, frequency, periodLabel, declarationYear,
+    dueDate, responsibleDepartment, legalBasis, estimatedPenalty,
+    requiredDocuments, status, notes, submissionReceipt, archiveFolder
+  } = req.body ?? {};
+
+  const updates = [];
+  const params = [idParam];
+
+  if (typeof title === 'string' && title.trim()) {
+    params.push(title.trim());
+    updates.push(`title = $${params.length}`);
+  }
+  if (category && ['tax', 'labor', 'insurance', 'finance', 'regulatory'].includes(category)) {
+    params.push(category);
+    updates.push(`category = $${params.length}`);
+  }
+  if (typeof authority === 'string' && authority.trim()) {
+    params.push(authority.trim());
+    updates.push(`authority = $${params.length}`);
+  }
+  if (frequency && ['monthly', 'quarterly', 'annual', 'one_time'].includes(frequency)) {
+    params.push(frequency);
+    updates.push(`frequency = $${params.length}`);
+  }
+  if (typeof periodLabel === 'string' && periodLabel.trim()) {
+    params.push(periodLabel.trim());
+    updates.push(`period_label = $${params.length}`);
+  }
+  if (declarationYear !== undefined && Number.isFinite(Number(declarationYear))) {
+    params.push(parseInt(String(declarationYear), 10));
+    updates.push(`declaration_year = $${params.length}`);
+  }
+  if (dueDate !== undefined) {
+    const cleanDate = assertIsoDate(dueDate, 'Hạn nộp');
+    params.push(cleanDate);
+    updates.push(`due_date = $${params.length}::date`);
+  }
+  if (typeof responsibleDepartment === 'string') {
+    params.push(responsibleDepartment.trim());
+    updates.push(`responsible_department = $${params.length}`);
+  }
+  if (typeof legalBasis === 'string') {
+    params.push(legalBasis.trim());
+    updates.push(`legal_basis = $${params.length}`);
+  }
+  if (typeof estimatedPenalty === 'string') {
+    params.push(estimatedPenalty.trim());
+    updates.push(`estimated_penalty = $${params.length}`);
+  }
+
+  let computedChecklistPassed = null;
+  if (requiredDocuments !== undefined) {
+    const docs = normalizeRequiredDocuments(requiredDocuments);
+    computedChecklistPassed = docs.length > 0 && docs.every((d) => d.ready);
+    params.push(JSON.stringify(docs));
+    updates.push(`required_documents = $${params.length}::jsonb`);
+    params.push(computedChecklistPassed);
+    updates.push(`checklist_passed = $${params.length}`);
+  }
+
+  if (status && ['pending', 'ready', 'submitted', 'archived'].includes(status)) {
+    params.push(status);
+    updates.push(`status = $${params.length}`);
+  } else if (computedChecklistPassed !== null && ['pending', 'ready'].includes(currentStatus)) {
+    params.push(computedChecklistPassed ? 'ready' : 'pending');
+    updates.push(`status = $${params.length}`);
+  }
+
+  if (typeof notes === 'string') {
+    params.push(notes);
+    updates.push(`notes = $${params.length}`);
+  }
+  if (typeof submissionReceipt === 'string') {
+    params.push(submissionReceipt.trim());
+    updates.push(`submission_receipt = $${params.length}`);
+  }
+  if (typeof archiveFolder === 'string') {
+    params.push(archiveFolder.trim());
+    updates.push(`archive_folder = $${params.length}`);
+  }
+
+  if (!updates.length) {
+    return res.status(400).json({ error: 'Không có trường dữ liệu nào cần cập nhật.' });
+  }
+
+  updates.push('updated_at = CURRENT_TIMESTAMP');
+
+  const { rows } = await pool.query(
+    `UPDATE mandatory_declarations
+     SET ${updates.join(', ')}
+     WHERE ${idCondition}
+     RETURNING ${DECLARATION_SELECT_FIELDS}`,
+    params
+  );
+
+  res.json(mapDeclaration(rows[0]));
+}
+
+app.patch('/api/declarations/:id', asyncRoute(handleDeclarationUpdate));
+app.put('/api/declarations/:id', asyncRoute(handleDeclarationUpdate));
+
+async function handleDeclarationSubmit(req, res) {
+  const { id } = req.params;
+  const {
+    submissionReceipt,
+    submittedAt,
+    archiveImmediately,
+    archiveFolder,
+    notes
+  } = req.body ?? {};
+
+  const isNumeric = /^\d+$/.test(String(id));
+  const idCondition = isNumeric ? 'id = $1' : 'declaration_code = $1';
+  const idParam = isNumeric ? parseInt(id, 10) : String(id);
+
+  const existing = await pool.query(
+    `SELECT id, declaration_code, title, declaration_year, period_label, required_documents
+     FROM mandatory_declarations WHERE ${idCondition}`,
+    [idParam]
+  );
+  if (!existing.rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy tờ khai để đánh dấu đã nộp.' });
+  }
+
+  const row = existing.rows[0];
+  const receipt = String(submissionReceipt || '').trim()
+    || `RCPT-${row.declaration_year}-${String(row.id).padStart(4, '0')}`;
+  const shouldArchive = Boolean(archiveImmediately);
+  const folder = String(archiveFolder || `${row.declaration_year}/${row.period_label}`).trim();
+  const submittedTs = submittedAt ? String(submittedAt).trim() : null;
+
+  const docs = parseJson(row.required_documents, []).map((d) => ({ ...d, ready: true }));
+
+  const { rows } = await pool.query(
+    `UPDATE mandatory_declarations
+     SET status = $2,
+         checklist_passed = true,
+         required_documents = $3::jsonb,
+         submission_receipt = $4,
+         submitted_at = COALESCE($5::timestamptz, CURRENT_TIMESTAMP),
+         archived_at = CASE WHEN $6 THEN CURRENT_TIMESTAMP ELSE archived_at END,
+         archive_folder = CASE WHEN $6 THEN $7 ELSE archive_folder END,
+         notes = CASE WHEN LENGTH(COALESCE($8, '')) > 0 THEN $8 ELSE notes END,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE ${idCondition}
+     RETURNING ${DECLARATION_SELECT_FIELDS}`,
+    [
+      idParam,
+      shouldArchive ? 'archived' : 'submitted',
+      JSON.stringify(docs),
+      receipt,
+      submittedTs,
+      shouldArchive,
+      folder,
+      typeof notes === 'string' ? notes.trim() : '',
+    ]
+  );
+
+  await pool.query(
+    `INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)
+     VALUES ('WF14', $1, 'SUCCESS', $2, $3::jsonb)`,
+    [
+      shouldArchive ? 'DECLARATION_SUBMITTED_AND_ARCHIVED' : 'DECLARATION_SUBMITTED',
+      `${shouldArchive ? 'Đã nộp & lưu trữ' : 'Đã nộp'} tờ khai ${row.title} (Biên nhận: ${receipt})`,
+      JSON.stringify({ declarationCode: row.declaration_code, receipt, archiveFolder: shouldArchive ? folder : null }),
+    ]
+  );
+
+  res.json(mapDeclaration(rows[0]));
+}
+
+app.post('/api/declarations/:id/submit', asyncRoute(handleDeclarationSubmit));
+app.patch('/api/declarations/:id/submit', asyncRoute(handleDeclarationSubmit));
+
+async function handleDeclarationArchive(req, res) {
+  const { id } = req.params;
+  const { archiveFolder, notes } = req.body ?? {};
+  const isNumeric = /^\d+$/.test(String(id));
+  const idCondition = isNumeric ? 'id = $1' : 'declaration_code = $1';
+  const idParam = isNumeric ? parseInt(id, 10) : String(id);
+
+  const existing = await pool.query(
+    `SELECT id, declaration_code, title, declaration_year, period_label, submission_receipt
+     FROM mandatory_declarations WHERE ${idCondition}`,
+    [idParam]
+  );
+  if (!existing.rows.length) {
+    return res.status(404).json({ error: 'Không tìm thấy tờ khai để lưu trữ.' });
+  }
+
+  const row = existing.rows[0];
+  const folder = String(archiveFolder || `${row.declaration_year}/${row.period_label}`).trim();
+  const receipt = row.submission_receipt || `RCPT-${row.declaration_year}-${String(row.id).padStart(4, '0')}`;
+
+  const { rows } = await pool.query(
+    `UPDATE mandatory_declarations
+     SET status = 'archived',
+         checklist_passed = true,
+         submitted_at = COALESCE(submitted_at, CURRENT_TIMESTAMP),
+         submission_receipt = COALESCE(NULLIF(submission_receipt, ''), $2),
+         archived_at = CURRENT_TIMESTAMP,
+         archive_folder = $3,
+         notes = CASE WHEN LENGTH(COALESCE($4, '')) > 0 THEN $4 ELSE notes END,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE ${idCondition}
+     RETURNING ${DECLARATION_SELECT_FIELDS}`,
+    [idParam, receipt, folder, typeof notes === 'string' ? notes.trim() : '']
+  );
+
+  await pool.query(
+    `INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)
+     VALUES ('WF14', 'DECLARATION_ARCHIVED', 'SUCCESS', $1, $2::jsonb)`,
+    [
+      `Lưu trữ hồ sơ ${row.title} vào kho ${folder}`,
+      JSON.stringify({ declarationCode: row.declaration_code, archiveFolder: folder }),
+    ]
+  );
+
+  res.json(mapDeclaration(rows[0]));
+}
+
+app.post('/api/declarations/:id/archive', asyncRoute(handleDeclarationArchive));
+app.patch('/api/declarations/:id/archive', asyncRoute(handleDeclarationArchive));
+
+app.delete('/api/declarations/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  const isNumeric = /^\d+$/.test(String(id));
+  const { rowCount } = await pool.query(
+    isNumeric
+      ? 'DELETE FROM mandatory_declarations WHERE id = $1'
+      : 'DELETE FROM mandatory_declarations WHERE declaration_code = $1',
+    [isNumeric ? parseInt(id, 10) : String(id)]
+  );
+  if (!rowCount) {
+    return res.status(404).json({ error: 'Không tìm thấy tờ khai cần xóa.' });
+  }
+  res.json({ ok: true });
 }));
 
 

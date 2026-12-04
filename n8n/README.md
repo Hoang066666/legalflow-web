@@ -62,7 +62,11 @@ Import `WF09_IMPACT_ANALYSIS.json` into n8n, review it, and activate it to enabl
 
 ### WF12 — Tổng hợp cảnh báo & báo cáo (`WF12_ALERTS_REPORTING.json`)
 
-- Webhook Trigger (`POST /webhook/wf12-alert-ingestion`) / Schedule Trigger $\rightarrow$ Postgres truy vấn sự kiện vi phạm WF10 & quá hạn WF11 $\rightarrow$ Code chuẩn hóa thực thể Cảnh báo (ALT-ID) $\rightarrow$ Phân loại 3 cấp độ (Critical / Warning / Info) $\rightarrow$ Code định lượng rủi ro tài chính $\rightarrow$ LLM đối chiếu căn cứ pháp lý & án lệ $\rightarrow$ LLM đề xuất giải pháp khắc phục thực tế $\rightarrow$ Code phân bổ phòng ban $\rightarrow$ Code tính chỉ số sức khỏe danh mục Portfolio Health Score $\rightarrow$ Lưu `contract_alerts` $\rightarrow$ LLM biên soạn Báo cáo điều hành Executive Dossier 3 phần $\rightarrow$ Xuất bản lên giao diện ReportsPage.
+- Webhook Trigger (`POST /webhook/wf12-alert-ingestion`) / Schedule Trigger $\rightarrow$ Postgres truy vấn sự kiện vi phạm WF10, quá hạn WF11 & kê khai bắt buộc WF14 $\rightarrow$ Code chuẩn hóa thực thể Cảnh báo (ALT-ID) $\rightarrow$ Phân loại 3 cấp độ (Critical / Warning / Info) $\rightarrow$ Code định lượng rủi ro tài chính $\rightarrow$ LLM đối chiếu căn cứ pháp lý & án lệ $\rightarrow$ LLM đề xuất giải pháp khắc phục thực tế $\rightarrow$ Code phân bổ phòng ban $\rightarrow$ Code tính chỉ số sức khỏe danh mục Portfolio Health Score $\rightarrow$ Lưu `contract_alerts` $\rightarrow$ LLM biên soạn Báo cáo điều hành Executive Dossier 3 phần $\rightarrow$ Xuất bản lên giao diện ReportsPage.
+
+### WF14 — Kê khai bắt buộc (`WF14_MANDATORY_DECLARATIONS.json`)
+
+- Webhook Trigger (`POST /webhook/wf14-declarations-check`) / Schedule Trigger (07:30 AM mỗi ngày) $\rightarrow$ Đồng bộ & truy vấn `mandatory_declarations` $\rightarrow$ Code kiểm tra danh mục tài liệu bắt buộc & tính đếm ngược hạn nộp (UTC+7) $\rightarrow$ LLM rà soát rủi ro & khuyến nghị trước khi nộp $\rightarrow$ Cập nhật trạng thái `checklist_passed` vào `mandatory_declarations` + ghi `system_audit_logs` $\rightarrow$ IF phát hiện tờ khai quá hạn hoặc sắp hạn / thiếu hồ sơ $\rightarrow$ Đẩy cảnh báo (`source: 'declaration'`) sang WF12 (`wf12-alert-ingestion`).
 
 ## Import
 
