@@ -19,8 +19,9 @@ export const workflows = [
   ['Kiểm tra checklist tuân thủ', 'Kiểm tra 10 nhóm nội dung hợp đồng theo tiêu chí và trần phạt luật định.', 4, 'compliance'],
   ['Theo dõi thời hạn & nghĩa vụ', 'Quản lý hạn hợp đồng, tiến độ bàn giao và lịch thanh toán định kỳ.', 4, 'deadlines'],
   ['Tổng hợp cảnh báo & báo cáo', 'Tập hợp kết quả rà soát thành báo cáo tuân thủ tổng thể và xuất PDF/Excel.', 4, 'reports'],
-].map(([name, description, member, page], i) => ({
-  id: `WF${String(i + 1).padStart(2, '0')}`,
+  ['Kê khai bắt buộc định kỳ', 'Theo dõi tờ khai định kỳ, kiểm tra hồ sơ trước khi nộp và lưu kho theo kỳ/năm.', 4, 'declarations', 'WF14'],
+].map(([name, description, member, page, explicitId], i) => ({
+  id: explicitId || `WF${String(i + 1).padStart(2, '0')}`,
   name,
   description,
   member,

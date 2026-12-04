@@ -81,7 +81,8 @@ const lifecyclePhases = [
     workflows: [
       { id: 'WF10', name: 'Kiểm tra checklist tuân thủ', role: 'Rà soát trần phạt 8% LTM, tiền tệ VNĐ -> Lưu contract_compliance_checks', path: 'wf10-compliance-check', page: 'compliance' },
       { id: 'WF11', name: 'Theo dõi thời hạn & nghĩa vụ', role: 'Bóc tách mốc hạn, tính đếm ngược UTC+7 -> Lưu contract_obligations', path: 'wf11-deadlines-extract', page: 'deadlines' },
-      { id: 'WF12', name: 'Tổng hợp cảnh báo & báo cáo', role: 'Hub cảnh báo trung tâm & Health Score -> Lưu contract_alerts', path: 'wf12-alert-ingestion', page: 'reports' }
+      { id: 'WF12', name: 'Tổng hợp cảnh báo & báo cáo', role: 'Hub cảnh báo trung tâm & Health Score -> Lưu contract_alerts', path: 'wf12-alert-ingestion', page: 'reports' },
+      { id: 'WF14', name: 'Kê khai bắt buộc định kỳ', role: 'Nhắc hạn nộp, kiểm tra đủ hồ sơ trước khi nộp -> Đẩy cảnh báo sang WF12', path: 'wf14-declarations-check', page: 'declarations' }
     ]
   }
 ];
@@ -154,6 +155,10 @@ const samplePayloads = {
   WF12: {
     source: 'test_runner',
     severity: 'critical'
+  },
+  WF14: {
+    today: '2026-12-04',
+    declarationId: null
   }
 };
 
