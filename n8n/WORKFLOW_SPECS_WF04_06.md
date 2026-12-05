@@ -16,3 +16,8 @@
 ## 4. Ghi chú cấu hình môi trường & vận hành
 - Cấu hình `GROQ_API_KEY` và `GROQ_MODEL` trong biến môi trường của service n8n trước khi chạy WF05/WF06.
 - Sau khi import hoặc cập nhật workflow trên n8n, cần bật trạng thái hoạt động (Published/Active) để webhook nhận yêu cầu từ giao diện.
+
+## 5. Xử lý sự cố thường gặp (Troubleshooting)
+- **HTTP 404 khi gọi Webhook:** Kiểm tra workflow tương ứng trên n8n đã được bật trạng thái **Published / Active** và khớp đường dẫn webhook.
+- **HTTP 401 / Invalid API Key ở WF05–WF06:** Kiểm tra biến `GROQ_API_KEY` trong cấu hình môi trường n8n hoặc Credential `Header Auth` gắn vào node gọi Groq API.
+- **HTTP 422 ở WF04:** Dữ liệu đầu vào thiếu các trường bắt buộc (`contractType`, `partyA`, `partyB`, `startDate`).
