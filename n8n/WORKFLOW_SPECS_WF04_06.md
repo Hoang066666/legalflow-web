@@ -21,3 +21,8 @@
 - **HTTP 404 khi gọi Webhook:** Kiểm tra workflow tương ứng trên n8n đã được bật trạng thái **Published / Active** và khớp đường dẫn webhook.
 - **HTTP 401 / Invalid API Key ở WF05–WF06:** Kiểm tra biến `GROQ_API_KEY` trong cấu hình môi trường n8n hoặc Credential `Header Auth` gắn vào node gọi Groq API.
 - **HTTP 422 ở WF04:** Dữ liệu đầu vào thiếu các trường bắt buộc (`contractType`, `partyA`, `partyB`, `startDate`).
+
+## 6. Checklist kiểm tra trước khi demo
+- [ ] Các workflow `WF04`, `WF05`, `WF06` đang ở trạng thái **Published / Active** trên n8n.
+- [ ] Kết nối PostgreSQL và khóa gọi Groq AI hoạt động ổn định, không báo lỗi xác thực.
+- [ ] Kiểm thử luồng tạo bản nháp (`WF04`), chuyển sang tóm tắt (`WF05`) và đối chiếu phiên bản (`WF06`) trên giao diện.
