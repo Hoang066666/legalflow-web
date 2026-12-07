@@ -73,6 +73,19 @@
             }
           },
           "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
+            }
+          ]
         }
       },
       "id": "wf08-node-04-fetch-law",
@@ -278,6 +291,14 @@
             {
               "name": "Content-Type",
               "value": "application/json"
+            },
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
             }
           ]
         },
@@ -306,9 +327,9 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ $json.error ? { status: 'ERROR', code: $json.error.code || 'WF08_PROCESSING_FAILED', message: $json.error.message || 'WF08 không thể hoàn tất. Kiểm tra execution trong n8n.' } : ($json.inputValid === false ? { status: 'ERROR', code: $json.errorCode, message: $json.errorMessage } : (!$env.GROQ_API_KEY ? { status: 'ERROR', code: 'GROQ_API_NOT_CONFIGURED', message: 'Chưa cấu hình GROQ_API_KEY cho n8n. Thêm khóa vào .env rồi khởi động lại n8n.' } : ($json.data?.content !== undefined && String($json.data.content || '').trim().length < 300 ? { status: 'ERROR', code: 'INSUFFICIENT_SOURCE_CONTENT', message: 'Văn bản chưa có đủ nội dung nguồn (tối thiểu 300 ký tự) để phân tích. WF08 không gọi AI và không lưu tóm tắt.' } : ($json.id ? { status: 'SUCCESS', lawId: $json.id, lawCode: $json.code, summary: $json.summary, summaryStatus: $json.summaryStatus, summaryUpdatedAt: $json.summaryUpdatedAt } : { status: 'ERROR', code: 'WF08_PROCESSING_FAILED', message: 'WF08 không thể hoàn tất. Kiểm tra execution trong n8n.' })))) }}",
+        "responseBody": "={{ $json.error ? { status: 'ERROR', code: $json.error.code || 'WF08_PROCESSING_FAILED', message: $json.error.message || 'WF08 không thể hoàn tất.' } : ($json.inputValid === false ? { status: 'ERROR', code: $json.errorCode, message: $json.errorMessage } : (!$env.GROQ_API_KEY ? { status: 'ERROR', code: 'GROQ_API_NOT_CONFIGURED', message: 'Chưa cấu hình GROQ_API_KEY cho n8n.' } : ($json.data && (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data.contentStatus) || String($json.data.researchContent || '').trim().length < 300) ? { status: 'ERROR', code: 'INSUFFICIENT_SOURCE_CONTENT', message: 'Văn bản chưa có đủ nội dung nguồn Tavily (tối thiểu 300 ký tự) để phân tích.' } : ($json.id ? { status: 'SUCCESS', lawId: $json.id, lawCode: $json.code, summary: $json.summary, summaryStatus: $json.summaryStatus, summaryUpdatedAt: $json.summaryUpdatedAt } : { status: 'ERROR', code: 'WF08_PROCESSING_FAILED', message: 'WF08 không thể hoàn tất.' })))) }}",
         "options": {
-          "responseCode": "={{ $json.inputValid === false ? 400 : (!$env.GROQ_API_KEY ? 503 : ($json.data?.content !== undefined && String($json.data.content || '').trim().length < 300 ? 422 : ($json.error ? 502 : 200))) }}"
+          "responseCode": "={{ $json.inputValid === false ? 400 : (!$env.GROQ_API_KEY ? 503 : ($json.data && (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data.contentStatus) || String($json.data.researchContent || '').trim().length < 300) ? 422 : ($json.error ? 502 : 200))) }}"
         }
       },
       "id": "wf08-node-12-respond",

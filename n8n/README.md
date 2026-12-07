@@ -46,9 +46,21 @@ WF08 references environment variables in n8n expressions, so `N8N_BLOCK_ENV_ACCE
 
 ### WF09 — Contract impact analysis
 
-The web page posts `{ "lawId": "<saved-law-id>" }` to `/n8n-webhook/wf09-impact-analysis`. WF09 reads the law, active contracts, and clauses from PostgreSQL through `GET http://backend:3001/api/wf09/scan-context`; it persists per-contract risks and audit results through `POST http://backend:3001/api/wf09/impact-results`. Results can be read from `GET /api/laws/:id/wf09-impacts`. Screening and generated addendum text are preliminary heuristics/templates, not legal conclusions. WF08 does not currently invoke WF09 automatically. WF12 is not connected yet; the workflow returns `wf12Dispatched: false`.
+The backend/UI invokes WF09 with `{ "lawId": "<saved-law-id>" }`. WF09 reads the law, active contracts, and clauses from PostgreSQL through `GET http://backend:3001/api/wf09/scan-context` (authenticated with `$env.INTERNAL_API_SECRET`), persists per-contract risks and audit results through `POST http://backend:3001/api/wf09/impact-results`, and dispatches high/medium findings to WF12 (`http://n8n:5678/webhook/wf12-alert-ingestion`). Screening and generated addendum text are preliminary heuristics/templates, not legal conclusions. WF08 does not invoke WF09 automatically.
 
-Import `WF09_IMPACT_ANALYSIS.json` into n8n, review it, and activate it to enable the UI scan. In development the Vite proxy forwards `/n8n-webhook/*` to n8n.
+Import `WF09_IMPACT_ANALYSIS.json` into n8n, verify credentials and `$env.INTERNAL_API_SECRET` / `$env.N8N_WEBHOOK_SECRET`, and activate it after testing in the target n8n environment.
+
+## Workflow Inventory & Activation Status
+
+- Existing workflows: **WF01–WF12** and **WF14** (`13` JSON files total; `WF13` is unassigned).
+- **Important fixes applied**:
+  - `WF01`: Added `.txt`/`.docx`/`.pdf` text validation & PostgreSQL persistence; removed insecure hardcoded fallback assumptions.
+  - `WF04`: Fixed SQL target tables from invalid schema `legalflow.*` to `public.*`.
+  - `WF05`: Removed hardcoded fake `legalflow-hybrid-ai` success fallback; returns real HTTP/AI errors cleanly.
+  - `WF06`: Fixed node/connection key mismatch (`Format & Prepare DB Row`, `Save Version Comparison to Postgres`, `Respond Compare Result`) and uses PostgreSQL credentials cleanly.
+  - `WF09`: Connected downstream alert dispatch to `WF12` (`wf12-alert-ingestion`) cleanly using internal webhook auth header when configured.
+  - `WF12`: Queries real PostgreSQL dates (removed hardcoded `2026-11-05`), inserts `contract_alerts.description`, and reports truthful `aiUsed` status.
+  - **Activation flags**: Workflows that require verified live provider/Postgres credentials (`WF01`, `WF02`, `WF03`, `WF04`, `WF09`) remain `"active": false` in JSON until an administrator verifies credentials and runs an end-to-end test inside the running n8n instance. `WF05`–`WF08`, `WF10`–`WF12`, and `WF14` are marked `"active": true`. All 13 workflow JSON files call Backend APIs via `$env.INTERNAL_API_SECRET` (`x-internal-secret`) and Groq via `$env.GROQ_API_KEY`.
 
 ## Member 4 workflows
 

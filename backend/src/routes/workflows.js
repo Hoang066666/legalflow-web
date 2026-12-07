@@ -1,0 +1,450 @@
+const express = require('express');
+const { randomUUID } = require('node:crypto');
+const { pool, HttpError, asyncRoute, parseJson, writeAuditLog } = require('../db');
+const { requireAuth, requireRole } = require('../auth');
+
+const WORKFLOW_CATALOG = [
+  {
+    code: 'WF01',
+    name: 'Tiếp nhận & xử lý tài liệu',
+    phase: 1,
+    phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
+    owner: 'Đạt · Nhóm trưởng',
+    page: 'upload',
+    webhookPath: 'legalflow-wf01-v3',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Nhận nội dung tài liệu (TXT/DOCX/PDF đã tách chữ), chuẩn hóa đánh số dòng và lưu tài liệu nguồn.',
+    steps: [
+      'Nhận tệp/văn bản qua Webhook',
+      'Kiểm tra nội dung rỗng và làm sạch dòng',
+      'Đánh số từng dòng làm tọa độ dẫn chứng',
+      'Lưu tài liệu và lịch sử vào PostgreSQL',
+    ],
+  },
+  {
+    code: 'WF02',
+    name: 'Trích xuất điều khoản hợp đồng',
+    phase: 1,
+    phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
+    owner: 'Đạt · Nhóm trưởng',
+    page: 'upload',
+    webhookPath: 'legalflow-wf02-v3',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Bóc tách văn bản hợp đồng thành cấu trúc Điều 1..N kèm số dòng bắt đầu/kết thúc và lưu vào bảng contract_clauses.',
+    steps: [
+      'Nhận danh sách dòng đã chuẩn hóa từ WF01',
+      'Phân tích cấu trúc Chương / Điều / Mục',
+      'Xác định tọa độ startLine - endLine',
+      'Lưu điều khoản vào contract_clauses',
+    ],
+  },
+  {
+    code: 'WF03',
+    name: 'Phân tích điều khoản & rủi ro hợp đồng',
+    phase: 1,
+    phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
+    owner: 'Đạt · Nhóm trưởng',
+    page: 'contracts',
+    webhookPath: 'legalflow-wf03-groq-v1',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Sử dụng AI Groq rà soát các điều khoản bất lợi, trần phạt vượt luật định hoặc thiếu điều khoản trọng yếu và lưu vào contract_risk_reviews.',
+    steps: [
+      'Nhận danh sách điều khoản hợp đồng',
+      'Gọi AI Groq phân tích rủi ro pháp lý',
+      'Kiểm chứng trích dẫn từ văn bản gốc',
+      'Lưu kết quả rà soát vào contract_risk_reviews',
+    ],
+  },
+  {
+    code: 'WF04',
+    name: 'Soạn thảo hợp đồng từ mẫu chuẩn',
+    phase: 2,
+    phaseTitle: 'Soạn thảo & Quản trị phiên bản',
+    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    page: 'studio',
+    webhookPath: 'wf04-contract-draft-v2',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Nạp mẫu hợp đồng từ contract_templates, ánh xạ biến thông tin các bên và tạo bản nháp lưu vào contract_drafts.',
+    steps: [
+      'Đọc template từ public.contract_templates',
+      'Thay thế placeholder và kiểm tra trường bắt buộc',
+      'Lưu bản nháp vào public.contract_drafts',
+      'Trả nội dung xem trước về Studio',
+    ],
+  },
+  {
+    code: 'WF05',
+    name: 'Tóm tắt, phân loại & gắn nhãn hợp đồng',
+    phase: 2,
+    phaseTitle: 'Soạn thảo & Quản trị phiên bản',
+    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    page: 'studio',
+    webhookPath: 'legalflow-wf05-summary-v2',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Tóm tắt nội dung cốt lõi, trích xuất quyền/nghĩa vụ, đánh giá mức rủi ro sơ bộ và lưu vào contract_summaries.',
+    steps: [
+      'Nạp nội dung từ contractId/draftId hoặc văn bản nhập tay',
+      'Gọi Groq AI phân tích và gắn nhãn',
+      'Validate cấu trúc JSON trả về',
+      'Lưu kết quả vào public.contract_summaries',
+    ],
+  },
+  {
+    code: 'WF06',
+    name: 'So sánh phiên bản hợp đồng',
+    phase: 2,
+    phaseTitle: 'Soạn thảo & Quản trị phiên bản',
+    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    page: 'studio',
+    webhookPath: 'legalflow-wf06-compare',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Đối chiếu 2 phiên bản hợp đồng/bản nháp, liệt kê điều khoản thêm/xóa/sửa, đánh giá tác động rủi ro và lưu vào contract_comparisons.',
+    steps: [
+      'Tải nội dung V1 và V2 từ DB hoặc văn bản trực tiếp',
+      'Tính thống kê diff & gửi Groq AI phân tích thay đổi',
+      'Tổng hợp danh sách thêm / xóa / sửa điều khoản',
+      'Lưu kết quả đối chiếu vào contract_comparisons',
+    ],
+  },
+  {
+    code: 'WF07',
+    name: 'Thu thập văn bản pháp luật chính thống',
+    phase: 3,
+    phaseTitle: 'Giám sát pháp lý & Tác động',
+    owner: 'Sang · Theo dõi pháp luật',
+    page: 'laws',
+    webhookPath: 'wf07-legal-collection',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Đồng bộ chi tiết văn bản từ dulieuphapluat.vn, trích xuất nguồn chính thống qua Tavily và lưu vào bảng laws.',
+    steps: [
+      'Lấy chi tiết văn bản qua Backend API /api/legal-documents',
+      'Truy vấn trích xuất nguồn chính thống qua Tavily',
+      'Chuẩn hóa metadata và nội dung trích xuất',
+      'Lưu hoặc cập nhật vào PostgreSQL bảng laws',
+    ],
+  },
+  {
+    code: 'WF08',
+    name: 'Tóm tắt văn bản pháp luật bằng AI',
+    phase: 3,
+    phaseTitle: 'Giám sát pháp lý & Tác động',
+    owner: 'Sang · Theo dõi pháp luật',
+    page: 'laws',
+    webhookPath: 'wf08-law-summary',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Tóm tắt văn bản đã trích xuất bằng GroqCloud, đối chiếu trích dẫn nguyên văn từ nguồn Tavily và lưu vào bảng laws.',
+    steps: [
+      'Tải nội dung đã xác minh từ PostgreSQL',
+      'Gọi GroqCloud tạo tóm tắt & điểm mới kèm trích dẫn',
+      'Backend xác minh trích dẫn tồn tại trong văn bản nguồn',
+      'Cập nhật summary_status = SUMMARIZED',
+    ],
+  },
+  {
+    code: 'WF09',
+    name: 'Phân tích tác động văn bản pháp luật lên hợp đồng',
+    phase: 3,
+    phaseTitle: 'Giám sát pháp lý & Tác động',
+    owner: 'Sang · Theo dõi pháp luật',
+    page: 'laws',
+    webhookPath: 'wf09-impact-analysis',
+    allowedRoles: ['admin', 'legal'],
+    purpose: 'Quét danh mục hợp đồng đang hiệu lực đối chiếu văn bản luật mới, phân loại HIGH/MEDIUM/LOW và gửi cảnh báo rủi ro cao sang WF12.',
+    steps: [
+      'Lấy ngữ cảnh luật & danh sách hợp đồng đang hiệu lực',
+      'AI/Rule sàng lọc mức độ ảnh hưởng từng hợp đồng',
+      'Lưu kết quả vào contract_law_impacts',
+      'Đẩy cảnh báo HIGH risk sang hub WF12',
+    ],
+  },
+  {
+    code: 'WF10',
+    name: 'Kiểm tra checklist tuân thủ hợp đồng',
+    phase: 4,
+    phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
+    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    page: 'compliance',
+    webhookPath: 'wf10-compliance-check',
+    allowedRoles: ['admin', 'legal', 'finance'],
+    purpose: 'Kiểm tra hợp đồng theo bộ tiêu chí pháp lý (trần phạt 8%, VNĐ, thẩm quyền ký, NDA...) và lưu vào contract_compliance_checks.',
+    steps: [
+      'Nhận nội dung hợp đồng và bộ tiêu chí đánh giá',
+      'Kiểm tra tự động & đối chiếu keyword/AI',
+      'Ghi nhận Pass / Warning / Fail kèm bằng chứng',
+      'Lưu kết quả vào contract_compliance_checks',
+    ],
+  },
+  {
+    code: 'WF11',
+    name: 'Theo dõi thời hạn & nghĩa vụ hợp đồng',
+    phase: 4,
+    phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
+    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    page: 'deadlines',
+    webhookPath: 'wf11-deadlines-extract',
+    allowedRoles: ['admin', 'legal', 'finance'],
+    purpose: 'Trích xuất mốc thanh toán, nghiệm thu, bảo hành, gia hạn và đồng bộ danh sách nghĩa vụ vào contract_obligations.',
+    steps: [
+      'Nhận nội dung hợp đồng hoặc yêu cầu đồng bộ',
+      'Trích xuất nghĩa vụ & hạn hoàn thành',
+      'Tính mức độ khẩn cấp theo ngày hiện tại',
+      'Lưu hoặc cập nhật vào contract_obligations',
+    ],
+  },
+  {
+    code: 'WF12',
+    name: 'Tổng hợp cảnh báo & báo cáo điều hành',
+    phase: 4,
+    phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
+    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    page: 'reports',
+    webhookPath: 'wf12-alert-ingestion',
+    allowedRoles: ['admin', 'legal', 'finance'],
+    purpose: 'Tổng hợp cảnh báo từ tuân thủ (WF10), thời hạn (WF11), tác động luật (WF09) và kê khai (WF14) vào contract_alerts và tạo báo cáo điều hành.',
+    steps: [
+      'Quét nghĩa vụ quá hạn/sắp hạn, vi phạm tuân thủ, tác động luật và kê khai',
+      'Sinh cảnh báo chuẩn hóa kèm khuyến nghị',
+      'Lưu vào contract_alerts (bảo toàn trạng thái đang xử lý/đã xử lý)',
+      'Trả báo cáo tổng hợp thực tế về Dashboard & Reports',
+    ],
+  },
+  {
+    code: 'WF14',
+    name: 'Kê khai bắt buộc định kỳ (Thuế, BHXH, Lao động)',
+    phase: 4,
+    phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
+    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    page: 'declarations',
+    webhookPath: 'wf14-declarations-check',
+    allowedRoles: ['admin', 'legal', 'finance'],
+    purpose: 'Kiểm tra đủ tài liệu đính kèm của hồ sơ kê khai định kỳ, tính số ngày còn lại theo UTC+7 và đẩy cảnh báo quá hạn/sắp hạn.',
+    steps: [
+      'Đọc danh sách tờ khai từ mandatory_declarations',
+      'Kiểm tra checklist tài liệu bắt buộc trước khi nộp',
+      'Phân loại trễ hạn / cần gấp / sẵn sàng nộp',
+      'Đồng bộ cảnh báo & đề xuất hành động',
+    ],
+  },
+];
+
+const WORKFLOW_MAP = new Map(WORKFLOW_CATALOG.map((w) => [w.code, w]));
+
+function getN8nBaseUrl() {
+  return (process.env.N8N_URL || process.env.N8N_INTERNAL_URL || 'http://n8n:5678').replace(/\/+$/, '');
+}
+
+async function checkN8nHealth() {
+  const baseUrl = getN8nBaseUrl();
+  try {
+    const resp = await fetch(`${baseUrl}/healthz`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!resp.ok) return { online: false, statusCode: resp.status, url: baseUrl };
+    const body = await resp.json().catch(() => ({}));
+    return { online: body?.status === 'ok' || resp.ok, statusCode: resp.status, url: baseUrl };
+  } catch (err) {
+    return { online: false, error: err.message, url: baseUrl };
+  }
+}
+
+function createWorkflowsRouter() {
+  const router = express.Router();
+
+  router.get('/api/audit-logs', requireAuth, asyncRoute(async (req, res) => {
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
+    const workflowCode = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
+
+    const { rows } = await pool.query(
+      `SELECT id, workflow_code AS "workflowCode", event_type AS "eventType", status,
+              message, payload,
+              TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS "time",
+              created_at AS "createdAt"
+       FROM system_audit_logs
+       ${workflowCode ? 'WHERE workflow_code = $1' : ''}
+       ORDER BY id DESC
+       LIMIT ${limit}`,
+      workflowCode ? [workflowCode] : [],
+    );
+    res.json(rows.map((r) => ({ ...r, payload: parseJson(r.payload, {}) })));
+  }));
+
+  router.get('/api/workflows/catalog', requireAuth, asyncRoute(async (_req, res) => {
+    const [n8nHealth, latestRunsRes, recentRunsRes] = await Promise.all([
+      checkN8nHealth(),
+      pool.query(`
+        SELECT DISTINCT ON (workflow_code)
+          id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
+          status, input_summary AS "inputSummary", output_summary AS "outputSummary",
+          error_message AS "errorMessage", duration_ms AS "durationMs",
+          executed_by AS "executedBy",
+          TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
+          TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
+        FROM workflow_runs
+        ORDER BY workflow_code, started_at DESC
+      `),
+      pool.query(`
+        SELECT id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
+               status, input_summary AS "inputSummary", output_summary AS "outputSummary",
+               error_message AS "errorMessage", duration_ms AS "durationMs",
+               executed_by AS "executedBy",
+               TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
+               TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
+        FROM workflow_runs
+        ORDER BY started_at DESC
+        LIMIT 30
+      `),
+    ]);
+
+    const latestByCode = new Map(latestRunsRes.rows.map((r) => [r.workflowCode, r]));
+    const workflows = WORKFLOW_CATALOG.map((wf) => ({
+      ...wf,
+      lastRun: latestByCode.get(wf.code) || null,
+    }));
+
+    res.json({
+      n8n: n8nHealth,
+      note: 'Hệ thống định nghĩa 13 luồng nghiệp vụ từ WF01–WF12 và WF14 (mã WF13 không được sử dụng trong kiến trúc).',
+      workflows,
+      recentRuns: recentRunsRes.rows,
+    });
+  }));
+
+  router.get('/api/workflows/runs', requireAuth, asyncRoute(async (req, res) => {
+    const code = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 40, 1), 100);
+    const { rows } = await pool.query(
+      `SELECT id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
+              status, input_summary AS "inputSummary", output_summary AS "outputSummary",
+              error_message AS "errorMessage", duration_ms AS "durationMs",
+              executed_by AS "executedBy",
+              TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
+              TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
+       FROM workflow_runs
+       ${code ? 'WHERE workflow_code = $1' : ''}
+       ORDER BY started_at DESC
+       LIMIT ${limit}`,
+      code ? [code] : [],
+    );
+    res.json(rows);
+  }));
+
+  // Secured n8n workflow execution gateway
+  router.post('/api/workflows/:code/execute', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const wf = WORKFLOW_MAP.get(code);
+    if (!wf) {
+      throw new HttpError(404, `Không tìm thấy quy trình ${code}.`, 'WORKFLOW_NOT_FOUND');
+    }
+    if (!wf.allowedRoles.includes(req.user.role)) {
+      throw new HttpError(403, `Vai trò "${req.user.role}" không được phép kích hoạt ${code}.`, 'FORBIDDEN_ROLE');
+    }
+
+    const payload = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const timeoutMs = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
+    const runId = `run-${randomUUID().slice(0, 12)}`;
+    const startedMs = Date.now();
+
+    await pool.query(
+      `INSERT INTO workflow_runs (id, workflow_code, trigger_source, status, input_summary, executed_by)
+       VALUES ($1, $2, $3, 'RUNNING', $4::jsonb, $5)`,
+      [
+        runId,
+        code,
+        String(req.get('x-trigger-source') || 'UI').slice(0, 50),
+        JSON.stringify(payload).slice(0, 8000),
+        req.user.username,
+      ],
+    );
+
+    const n8nBaseUrl = getN8nBaseUrl();
+    const targetUrl = `${n8nBaseUrl}/webhook/${wf.webhookPath}`;
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'x-legalflow-triggered-by': req.user.username,
+    };
+    if (process.env.N8N_WEBHOOK_SECRET?.trim()) {
+      headers['x-n8n-webhook-secret'] = process.env.N8N_WEBHOOK_SECRET.trim();
+    }
+    if (process.env.INTERNAL_API_SECRET?.trim()) {
+      headers['x-legalflow-internal-key'] = process.env.INTERNAL_API_SECRET.trim();
+    }
+
+    let n8nResp;
+    let rawText = '';
+    try {
+      n8nResp = await fetch(targetUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      rawText = await n8nResp.text();
+    } catch (err) {
+      const durationMs = Date.now() - startedMs;
+      const errMsg = err.name === 'TimeoutError' || err.name === 'AbortError'
+        ? `Webhook ${code} quá thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
+        : `Không kết nối được n8n Engine tại ${n8nBaseUrl} (${err.cause?.code || err.message}).`;
+
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'FAILED', error_message = $2, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, errMsg, durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username });
+      throw new HttpError(err.name === 'TimeoutError' ? 504 : 502, errMsg, 'N8N_UNREACHABLE');
+    }
+
+    let parsedBody = {};
+    if (rawText) {
+      try {
+        parsedBody = JSON.parse(rawText);
+      } catch {
+        parsedBody = { raw: rawText.slice(0, 2000) };
+      }
+    }
+
+    const durationMs = Date.now() - startedMs;
+    const isExplicitFailure = !n8nResp.ok || parsedBody?.success === false || parsedBody?.status === 'ERROR' || parsedBody?.status === 'FAILED';
+
+    if (isExplicitFailure) {
+      const errMsg = parsedBody?.message || parsedBody?.error || `n8n trả mã HTTP ${n8nResp.status} cho ${code}.`;
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'FAILED', error_message = $2, output_summary = $3::jsonb, duration_ms = $4, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, String(errMsg), JSON.stringify(parsedBody).slice(0, 16000), durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', String(errMsg), { runId, by: req.user.username });
+      throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, String(errMsg), 'N8N_WORKFLOW_FAILED');
+    }
+
+    await pool.query(
+      `UPDATE workflow_runs
+       SET status = 'SUCCESS', output_summary = $2::jsonb, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [runId, JSON.stringify(parsedBody).slice(0, 16000), durationMs],
+    );
+    await writeAuditLog(pool, code, 'WORKFLOW_EXECUTED', 'SUCCESS', `Thực thi ${code} thành công (${durationMs}ms)`, {
+      runId,
+      by: req.user.username,
+    });
+
+    res.json({
+      ok: true,
+      runId,
+      workflowCode: code,
+      durationMs,
+      data: parsedBody,
+    });
+  }));
+
+  return router;
+}
+
+module.exports = {
+  WORKFLOW_CATALOG,
+  checkN8nHealth,
+  createWorkflowsRouter,
+};

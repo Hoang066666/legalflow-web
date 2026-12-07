@@ -7,13 +7,11 @@ import {
   AlertCircle,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   Search,
   Plus,
   Sparkles,
   Download,
-  ArrowUpRight,
-  RotateCcw,
+  RefreshCw,
   Building2,
   DollarSign,
   FileText,
@@ -22,14 +20,15 @@ import {
   Trash2,
   Mail
 } from 'lucide-vue-next';
+import ConfirmModal from '../components/ConfirmModal.vue';
 import {
   obligationTypes,
-  demoObligations,
   calculateDaysRemaining,
   evaluateObligationUrgency,
   autoExtractObligationsFromContract
 } from '../data/deadlines.js';
-import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
+import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
+import { downloadTextFile } from '../utils/n8nClient.js';
 
 const props = defineProps({
   contracts: {
@@ -44,49 +43,36 @@ const props = defineProps({
 
 const emit = defineEmits(['open-contract']);
 
-const storageKey = 'legalflow-team-obligations-v1';
+// PostgreSQL Single Source of Truth
+const obligations = ref([]);
+const isLoadingObligations = ref(false);
+const obligationsError = ref('');
+const actionError = ref('');
 
-// Nạp danh sách nghĩa vụ từ localStorage hoặc dữ liệu mẫu ban đầu
-function initialObligations() {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch (e) {
-    console.warn(e);
-  }
-  return structuredClone(demoObligations);
-}
+// Bộ lọc
+const selectedContractFilter = ref('all');
+const selectedTypeFilter = ref('all');
+const selectedStatusFilter = ref('all');
+const selectedPartyFilter = ref('all');
+const searchQuery = ref('');
 
-const obligations = ref(initialObligations());
+// Trạng thái modal & thông báo
+const addModalOpen = ref(false);
+const editModalOpen = ref(false);
+const isSavingEdit = ref(false);
+const isCreatingObligation = ref(false);
+const exportModalOpen = ref(false);
+const autoExtractNotice = ref('');
+const extractError = ref('');
+const isExtracting = ref(false);
+const isSendingReminder = ref(false);
+const emailStorageKey = 'legalflow-alert-email-v1';
+const recipientEmail = ref(localStorage.getItem(emailStorageKey) || '');
 
-// Đồng bộ từ PostgreSQL Backend
-async function syncFromBackend() {
-  try {
-    const res = await fetch('/api/obligations');
-    if (res.ok) {
-      const dbRows = await res.json();
-      if (Array.isArray(dbRows) && dbRows.length > 0) {
-        obligations.value = dbRows;
-        persistObligations();
-      }
-    }
-  } catch (err) {
-    // Backend offline: dữ liệu local vẫn hoạt động
-  }
-}
-
-// Khởi chạy đồng bộ thời gian thực mỗi 4 giây cho cả nhóm
-let deadlinePollTimer = null;
-onMounted(() => {
-  syncFromBackend();
-  deadlinePollTimer = setInterval(syncFromBackend, 4000);
-});
-
-onUnmounted(() => {
-  if (deadlinePollTimer) clearInterval(deadlinePollTimer);
+const confirmDeleteState = ref({
+  open: false,
+  target: null,
+  loading: false,
 });
 
 // Form thêm nghĩa vụ mới
@@ -102,28 +88,26 @@ const newObligation = ref({
   notes: ''
 });
 
-// Theo dõi khi contracts tải xong để cập nhật lựa chọn mặc định
+// Form chỉnh sửa nghĩa vụ
+const editingObligation = ref({
+  id: '',
+  contractId: '',
+  contractTitle: '',
+  type: 'payment',
+  title: '',
+  dueDate: '',
+  responsibleParty: 'internal',
+  responsiblePartyName: '',
+  clauseRef: '',
+  amount: '',
+  notes: ''
+});
+
 watch(() => props.contracts, (newList) => {
   if (newList && newList.length > 0 && !newObligation.value.contractId) {
     newObligation.value.contractId = newList[0].id;
   }
 }, { immediate: true });
-
-// Bộ lọc
-const selectedContractFilter = ref('all');
-const selectedTypeFilter = ref('all');
-const selectedStatusFilter = ref('all');
-const selectedPartyFilter = ref('all');
-const searchQuery = ref('');
-
-// Trạng thái modal & thông báo Email
-const addModalOpen = ref(false);
-const exportModalOpen = ref(false);
-const autoExtractNotice = ref('');
-const isExtracting = ref(false);
-const isSendingReminder = ref(false);
-const emailStorageKey = 'legalflow-alert-email-v1';
-const recipientEmail = ref(localStorage.getItem(emailStorageKey) || '');
 
 function saveRecipientEmail() {
   try {
@@ -131,133 +115,259 @@ function saveRecipientEmail() {
   } catch {}
 }
 
-// Lưu vào localStorage
-function persistObligations() {
+// Đồng bộ trực tiếp từ PostgreSQL (danh sách rỗng [] vẫn cập nhật về [])
+async function syncFromBackend(silent = false) {
+  if (!silent) {
+    isLoadingObligations.value = true;
+    obligationsError.value = '';
+  }
   try {
-    localStorage.setItem(storageKey, JSON.stringify(obligations.value));
-  } catch (e) {
-    console.warn(e);
+    const dbRows = await apiRequest('/api/obligations');
+    obligations.value = Array.isArray(dbRows) ? dbRows : [];
+    obligationsError.value = '';
+  } catch (err) {
+    if (!silent) {
+      obligationsError.value = err.message || 'Không thể tải danh sách nghĩa vụ từ PostgreSQL.';
+    }
+  } finally {
+    if (!silent) {
+      isLoadingObligations.value = false;
+    }
   }
 }
 
-// Đánh dấu hoàn thành / chưa hoàn thành
+let deadlinePollTimer = null;
+onMounted(() => {
+  syncFromBackend();
+  deadlinePollTimer = setInterval(() => syncFromBackend(true), 8000);
+});
+
+onUnmounted(() => {
+  if (deadlinePollTimer) clearInterval(deadlinePollTimer);
+});
+
+// Đánh dấu hoàn thành / chưa hoàn thành trực tiếp trên PostgreSQL
 async function toggleCompleted(obl) {
+  if (!canEditFinance.value) return;
+  actionError.value = '';
+  const prevStatus = obl.status;
+  const prevCompletedAt = obl.completedAt;
   const newStatus = obl.status === 'completed' ? 'pending' : 'completed';
   const completedDate = newStatus === 'completed' ? props.today : null;
 
   obl.status = newStatus;
   obl.completedAt = completedDate;
-  persistObligations();
 
-  // Đồng bộ lên PostgreSQL
   try {
-    const targetId = obl.id || obl.title;
-    await fetch(`/api/obligations/${encodeURIComponent(targetId)}`, {
+    await apiRequest(`/api/obligations/${encodeURIComponent(obl.id)}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         status: newStatus,
         completedAt: completedDate
-      })
+      }
     });
-    syncFromBackend();
-  } catch (e) {
-    // Không chặn UI nếu mạng ngắt quãng
+    await syncFromBackend(true);
+  } catch (err) {
+    obl.status = prevStatus;
+    obl.completedAt = prevCompletedAt;
+    actionError.value = `Không thể cập nhật trạng thái nghĩa vụ: ${err.message}`;
   }
 }
 
-// Xóa một nghĩa vụ
-async function deleteObligation(id) {
-  if (confirm('Xóa mốc nghĩa vụ này khỏi danh sách theo dõi?')) {
-    obligations.value = obligations.value.filter(o => o.id !== id);
-    persistObligations();
+// Mở modal sửa đầy đủ
+function openEditObligation(obl) {
+  if (!canEditFinance.value) return;
+  actionError.value = '';
+  editingObligation.value = {
+    id: obl.id,
+    contractId: obl.contractId || '',
+    contractTitle: obl.contractTitle || '',
+    type: obl.type || 'payment',
+    title: obl.title || '',
+    dueDate: obl.dueDate || '',
+    responsibleParty: obl.responsibleParty || 'internal',
+    responsiblePartyName: obl.responsiblePartyName || '',
+    clauseRef: obl.clauseRef || '',
+    amount: obl.amount || '',
+    notes: obl.notes || '',
+  };
+  editModalOpen.value = true;
+}
 
-    // Đồng bộ lên PostgreSQL
-    try {
-      await fetch(`/api/obligations/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
-      });
-      syncFromBackend();
-    } catch (e) {
-      // Bỏ qua nếu offline
-    }
+async function saveEditedObligation() {
+  if (!canEditFinance.value || isSavingEdit.value || !editingObligation.value.id) return;
+  isSavingEdit.value = true;
+  actionError.value = '';
+  try {
+    const nextUrgency = evaluateObligationUrgency({
+      dueDate: editingObligation.value.dueDate,
+      status: 'pending'
+    }, props.today).urgency;
+
+    await apiRequest(`/api/obligations/${encodeURIComponent(editingObligation.value.id)}`, {
+      method: 'PATCH',
+      body: {
+        type: editingObligation.value.type,
+        title: editingObligation.value.title.trim(),
+        dueDate: editingObligation.value.dueDate,
+        responsibleParty: editingObligation.value.responsibleParty,
+        responsiblePartyName: editingObligation.value.responsiblePartyName.trim(),
+        clauseRef: editingObligation.value.clauseRef.trim(),
+        amount: editingObligation.value.amount.trim() || null,
+        notes: editingObligation.value.notes.trim(),
+        urgency: nextUrgency,
+      }
+    });
+    editModalOpen.value = false;
+    await syncFromBackend(true);
+    autoExtractNotice.value = `Đã cập nhật mốc "${editingObligation.value.title}" trên PostgreSQL.`;
+  } catch (err) {
+    actionError.value = `Không thể lưu chỉnh sửa: ${err.message}`;
+  } finally {
+    isSavingEdit.value = false;
   }
 }
 
-// Khôi phục bộ dữ liệu demo
-function resetObligations() {
-  if (confirm('Khôi phục danh sách mốc thời hạn & nghĩa vụ demo ban đầu?')) {
-    obligations.value = structuredClone(demoObligations);
-    persistObligations();
-    autoExtractNotice.value = 'Đã khôi phục dữ liệu mốc hạn mẫu.';
-    setTimeout(() => autoExtractNotice.value = '', 3000);
+function promptDeleteObligation(obl) {
+  if (!canEditFinance.value) return;
+  confirmDeleteState.value = {
+    open: true,
+    target: obl,
+    loading: false,
+  };
+}
+
+async function confirmDeleteObligation() {
+  const target = confirmDeleteState.value.target;
+  if (!target || !canEditFinance.value) return;
+  confirmDeleteState.value.loading = true;
+  actionError.value = '';
+  try {
+    await apiRequest(`/api/obligations/${encodeURIComponent(target.id)}`, {
+      method: 'DELETE',
+    });
+    obligations.value = obligations.value.filter(o => o.id !== target.id);
+    confirmDeleteState.value.open = false;
+    autoExtractNotice.value = `Đã xóa mốc "${target.title}" khỏi PostgreSQL.`;
+  } catch (err) {
+    actionError.value = `Xóa mốc thất bại: ${err.message}`;
+  } finally {
+    confirmDeleteState.value.loading = false;
   }
 }
 
-// Tự động quét và trích xuất mốc hạn qua n8n (Gemini AI + PostgreSQL), có fallback cục bộ nếu n8n tắt
+// Tự động quét và trích xuất mốc hạn qua n8n WF11 (không ngụy tạo thành công khi lỗi)
 async function runAutoExtract() {
-  if (isExtracting.value) return;
+  if (isExtracting.value || !canEditFinance.value) return;
+  if (!props.contracts.length) {
+    extractError.value = 'Chưa có hợp đồng nào trong hệ thống để bóc tách thời hạn.';
+    return;
+  }
   isExtracting.value = true;
-  autoExtractNotice.value = 'Đang quét nội dung hợp đồng bằng AI để bóc tách các mốc thời hạn & gia hạn...';
-
-  let extractedAll = [];
-  let usedN8n = false;
+  extractError.value = '';
+  actionError.value = '';
+  autoExtractNotice.value = 'Đang gửi hợp đồng qua WF11 để AI bóc tách các mốc thời hạn & gia hạn...';
 
   try {
-    const res = await callN8nWebhook('wf11-deadlines-extract', {
+    const res = await executeWorkflow('WF11', {
       contracts: props.contracts,
       today: props.today,
       recipientEmail: recipientEmail.value.trim() || undefined
     });
+
     if (res && Array.isArray(res.obligations)) {
-      extractedAll = res.obligations;
-      usedN8n = true;
+      await syncFromBackend(true);
+      let addedCount = 0;
+      for (const item of res.obligations) {
+        const exists = obligations.value.some(
+          o => o.contractId === item.contractId && o.title.toLowerCase() === String(item.title || '').toLowerCase()
+        );
+        if (!exists && item.title && item.dueDate) {
+          await apiRequest('/api/obligations', {
+            method: 'POST',
+            body: {
+              contractId: item.contractId,
+              type: item.type || 'compliance',
+              title: item.title,
+              dueDate: item.dueDate,
+              responsibleParty: item.responsibleParty || 'internal',
+              responsiblePartyName: item.responsiblePartyName || 'Pháp chế / Nghiệp vụ',
+              clauseRef: item.clauseRef || 'Trích xuất tự động WF11',
+              amount: item.amount || null,
+              notes: item.notes || '',
+            }
+          });
+          addedCount++;
+        }
+      }
+      await syncFromBackend(true);
+      autoExtractNotice.value = addedCount > 0
+        ? `WF11 hoàn tất: đã lưu thêm ${addedCount} mốc thời hạn mới vào PostgreSQL.`
+        : `WF11 đã đối soát ${res.obligations.length} mốc hạn (toàn bộ đã có trên PostgreSQL).`;
     } else {
-      throw new Error('Phản hồi hệ thống bóc tách chưa hợp lệ');
+      throw new Error('Workflow WF11 không trả về mảng obligations hợp lệ.');
     }
   } catch (err) {
-    props.contracts.forEach(contract => {
-      extractedAll.push(...autoExtractObligationsFromContract(contract));
-    });
-    autoExtractNotice.value = `Chế độ đối soát cục bộ (${err.message}).`;
+    autoExtractNotice.value = '';
+    extractError.value = `WF11 bóc tách tự động chưa thực thi thành công: ${err.message}.`;
   } finally {
-    let addedCount = 0;
-    extractedAll.forEach(item => {
-      const exists = obligations.value.some(
-        o => o.contractId === item.contractId && o.title.toLowerCase() === String(item.title || '').toLowerCase()
-      );
-      if (!exists) {
-        obligations.value.unshift(item);
-        addedCount++;
-      }
-    });
-
-    persistObligations();
     isExtracting.value = false;
-    if (usedN8n) syncFromBackend();
-
-    if (usedN8n) {
-      autoExtractNotice.value = addedCount > 0
-        ? `AI đã bóc tách và lưu thêm ${addedCount} mốc thời hạn mới!`
-        : `Đã đồng bộ xong ${extractedAll.length} mốc hạn từ hợp đồng (toàn bộ đã có trên danh sách).`;
-    } else if (addedCount > 0) {
-      autoExtractNotice.value = `Đã đối soát cục bộ và bóc tách thêm ${addedCount} mốc hạn / nghĩa vụ mới!`;
-    } else {
-      autoExtractNotice.value = 'Đã đối soát xong: Toàn bộ mốc hạn trong văn bản hợp đồng đã có trong danh sách!';
-    }
-    setTimeout(() => autoExtractNotice.value = '', 7000);
   }
 }
 
-// Gửi email nhắc hạn quá hạn, sắp đến hạn & gia hạn hợp đồng qua n8n
+async function runLocalDeadlineScan() {
+  if (!canEditFinance.value || isExtracting.value) return;
+  isExtracting.value = true;
+  extractError.value = '';
+  try {
+    const extractedAll = [];
+    props.contracts.forEach(contract => {
+      extractedAll.push(...autoExtractObligationsFromContract(contract));
+    });
+    let addedCount = 0;
+    for (const item of extractedAll) {
+      const exists = obligations.value.some(
+        o => o.contractId === item.contractId && o.title.toLowerCase() === String(item.title || '').toLowerCase()
+      );
+      if (!exists && item.dueDate) {
+        await apiRequest('/api/obligations', {
+          method: 'POST',
+          body: {
+            contractId: item.contractId,
+            type: item.type || 'payment',
+            title: item.title,
+            dueDate: item.dueDate,
+            responsibleParty: item.responsibleParty || 'internal',
+            responsiblePartyName: item.responsiblePartyName || 'Bên mình',
+            clauseRef: item.clauseRef || 'Đối chiếu từ khóa cục bộ',
+            amount: item.amount || null,
+            notes: `[Đối chiếu từ khóa cục bộ] ${item.notes || ''}`.trim(),
+          }
+        });
+        addedCount++;
+      }
+    }
+    await syncFromBackend(true);
+    autoExtractNotice.value = addedCount > 0
+      ? `Đã đối chiếu cục bộ và lưu ${addedCount} mốc hạn tham khảo vào PostgreSQL (cần kiểm chứng lại).`
+      : 'Đối chiếu cục bộ không phát hiện thêm mốc hạn nào chưa có trên PostgreSQL.';
+  } catch (err) {
+    actionError.value = `Lỗi lưu kết quả đối chiếu cục bộ: ${err.message}`;
+  } finally {
+    isExtracting.value = false;
+  }
+}
+
+// Gửi email nhắc hạn qua n8n WF12
 async function sendDeadlineReminders() {
+  if (!canEditFinance.value) return;
   const email = recipientEmail.value.trim();
   if (!email) {
-    autoExtractNotice.value = 'Vui lòng nhập Email người nhận nhắc hạn trước khi gửi.';
-    setTimeout(() => autoExtractNotice.value = '', 5000);
+    actionError.value = 'Vui lòng nhập Email người nhận nhắc hạn trước khi gửi.';
     return;
   }
   saveRecipientEmail();
+  actionError.value = '';
 
   const urgentAndRenewal = obligations.value.filter(o => {
     if (o.status === 'completed') return false;
@@ -267,15 +377,14 @@ async function sendDeadlineReminders() {
 
   if (!urgentAndRenewal.length) {
     autoExtractNotice.value = 'Hiện chưa có mốc quá hạn, sắp đến hạn (≤ 7 ngày) hoặc hạn gia hạn (≤ 30 ngày) cần nhắc.';
-    setTimeout(() => autoExtractNotice.value = '', 5000);
     return;
   }
 
   isSendingReminder.value = true;
-  autoExtractNotice.value = `Đang gửi thông báo nhắc ${urgentAndRenewal.length} mốc hạn / gia hạn tới ${email}...`;
+  autoExtractNotice.value = `Đang gửi thông báo nhắc ${urgentAndRenewal.length} mốc hạn qua WF12 tới ${email}...`;
 
   try {
-    const res = await callN8nWebhook('wf12-alert-ingestion', {
+    const res = await executeWorkflow('WF12', {
       source: 'deadline_reminder',
       sendEmail: true,
       recipientEmail: email,
@@ -287,13 +396,13 @@ async function sendDeadlineReminders() {
     if (mailInfo?.sent) {
       autoExtractNotice.value = `Đã gửi Email nhắc ${urgentAndRenewal.length} mốc hạn & gia hạn tới ${email}!`;
     } else {
-      autoExtractNotice.value = `Đã ghi nhận nhắc ${urgentAndRenewal.length} mốc hạn trên hệ thống. (${mailInfo?.reason || 'Cần cấu hình SMTP trong n8n để gửi mail ra ngoài'}).`;
+      autoExtractNotice.value = `WF12 đã xử lý nhắc ${urgentAndRenewal.length} mốc hạn. (${mailInfo?.reason || 'Chưa cấu hình SMTP gửi mail trên n8n'}).`;
     }
   } catch (err) {
-    autoExtractNotice.value = `Không gửi được qua n8n (${err.message}). Hãy kiểm tra workflow nhắc hạn & cảnh báo đã Active trên n8n chưa.`;
+    autoExtractNotice.value = '';
+    actionError.value = `Không gửi được thông báo qua WF12: ${err.message}.`;
   } finally {
     isSendingReminder.value = false;
-    setTimeout(() => autoExtractNotice.value = '', 8000);
   }
 }
 
@@ -318,84 +427,60 @@ function downloadScheduleCsv() {
   );
   exportModalOpen.value = false;
   autoExtractNotice.value = 'Đã tải xuống file lịch nhắc hạn (.CSV)!';
-  setTimeout(() => autoExtractNotice.value = '', 4000);
 }
 
-// Thêm mốc nghĩa vụ mới
+// Thêm mốc nghĩa vụ mới vào PostgreSQL
 async function submitNewObligation() {
-  if (!newObligation.value.title.trim() || !newObligation.value.dueDate) return;
+  if (!canEditFinance.value || isCreatingObligation.value) return;
+  if (!newObligation.value.title.trim() || !newObligation.value.dueDate || !newObligation.value.contractId) return;
 
+  isCreatingObligation.value = true;
+  actionError.value = '';
   const contract = props.contracts.find(c => c.id === newObligation.value.contractId);
-  const nextId = `OBL-${String(obligations.value.length + 1).padStart(3, '0')}`;
 
-  const item = {
-    id: nextId,
-    contractId: newObligation.value.contractId,
-    contractTitle: contract ? contract.title : 'Hợp đồng ngoài danh mục',
-    partner: contract ? contract.partner : 'Đối tác',
-    type: newObligation.value.type,
-    title: newObligation.value.title.trim(),
-    dueDate: newObligation.value.dueDate,
-    responsibleParty: newObligation.value.responsibleParty,
-    responsiblePartyName: newObligation.value.responsibleParty === 'internal'
-      ? (newObligation.value.responsiblePartyName.trim() || 'Bên mình')
-      : (contract ? contract.partner : 'Đối tác'),
-    clauseRef: newObligation.value.clauseRef.trim() || 'Theo thỏa thuận hợp đồng',
-    amount: newObligation.value.amount.trim() || null,
-    status: 'pending',
-    completedAt: null,
-    notes: newObligation.value.notes.trim()
-  };
-
-  obligations.value.unshift(item);
-  persistObligations();
-  addModalOpen.value = false;
-
-  // Lưu lên PostgreSQL
   try {
-    const res = await fetch('/api/obligations', {
+    const saved = await apiRequest('/api/obligations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contractId: item.contractId,
-        type: item.type,
-        title: item.title,
-        dueDate: item.dueDate,
-        responsibleParty: item.responsibleParty,
-        responsiblePartyName: item.responsiblePartyName,
-        clauseRef: item.clauseRef,
-        amount: item.amount,
-        notes: item.notes
-      })
+      body: {
+        contractId: newObligation.value.contractId,
+        type: newObligation.value.type,
+        title: newObligation.value.title.trim(),
+        dueDate: newObligation.value.dueDate,
+        responsibleParty: newObligation.value.responsibleParty,
+        responsiblePartyName: newObligation.value.responsibleParty === 'internal'
+          ? (newObligation.value.responsiblePartyName.trim() || 'Bên mình')
+          : (contract ? contract.partner : 'Đối tác'),
+        clauseRef: newObligation.value.clauseRef.trim() || 'Theo thỏa thuận hợp đồng',
+        amount: newObligation.value.amount.trim() || null,
+        notes: newObligation.value.notes.trim()
+      }
     });
-    if (res.ok) {
-      const saved = await res.json();
-      if (saved && saved.id) item.id = saved.id;
-      persistObligations();
-      syncFromBackend();
-    }
-  } catch (e) {
-    // Offline fallback
+
+    await syncFromBackend(true);
+    addModalOpen.value = false;
+    newObligation.value = {
+      contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
+      type: 'payment',
+      title: '',
+      dueDate: '',
+      responsibleParty: 'internal',
+      responsiblePartyName: 'Bên mình (Bộ phận chuyên môn)',
+      clauseRef: '',
+      amount: '',
+      notes: ''
+    };
+    autoExtractNotice.value = `Đã lưu mốc nghĩa vụ "${saved?.title || ''}" vào PostgreSQL!`;
+  } catch (err) {
+    actionError.value = `Không thể tạo mốc nghĩa vụ mới: ${err.message}`;
+  } finally {
+    isCreatingObligation.value = false;
   }
-
-  newObligation.value = {
-    contractId: props.contracts.length > 0 ? props.contracts[0].id : '',
-    type: 'payment',
-    title: '',
-    dueDate: '',
-    responsibleParty: 'internal',
-    responsiblePartyName: 'Bên mình (Bộ phận chuyên môn)',
-    clauseRef: '',
-    amount: '',
-    notes: ''
-  };
-
-  autoExtractNotice.value = `Đã bổ sung mốc nghĩa vụ "${item.title}"!`;
-  setTimeout(() => autoExtractNotice.value = '', 4000);
 }
 
-// Gia hạn thêm ngày (Reschedule quick action + lưu PostgreSQL)
+// Gia hạn thêm ngày trực tiếp trên PostgreSQL
 async function extendDueDate(obl, daysToAdd = 7) {
+  if (!canEditFinance.value) return;
+  actionError.value = '';
   const parts = String(obl.dueDate || props.today).split('-').map(Number);
   const baseDate = parts.length === 3 && parts.every(n => !Number.isNaN(n))
     ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + daysToAdd))
@@ -405,31 +490,19 @@ async function extendDueDate(obl, daysToAdd = 7) {
   const nextNotes = (obl.notes ? obl.notes + ' ' : '') + `[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;
   const nextUrgency = evaluateObligationUrgency({ ...obl, dueDate: nextDueDate }, props.today).urgency;
 
-  obl.dueDate = nextDueDate;
-  obl.notes = nextNotes;
-  obl.urgency = nextUrgency;
-  persistObligations();
-
   try {
-    const targetId = obl.id || obl.title;
-    const res = await fetch(`/api/obligations/${encodeURIComponent(targetId)}`, {
+    await apiRequest(`/api/obligations/${encodeURIComponent(obl.id)}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         dueDate: nextDueDate,
         notes: nextNotes,
         urgency: nextUrgency
-      })
+      }
     });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    await syncFromBackend();
-    autoExtractNotice.value = `Đã gia hạn "${obl.title}" sang ngày ${nextDueDate} và lưu vào cơ sở dữ liệu.`;
-  } catch (e) {
-    autoExtractNotice.value = `Đã gia hạn cục bộ sang ${nextDueDate}, nhưng chưa đồng bộ được máy chủ (${e.message}).`;
-  } finally {
-    setTimeout(() => autoExtractNotice.value = '', 5000);
+    await syncFromBackend(true);
+    autoExtractNotice.value = `Đã gia hạn "${obl.title}" sang ngày ${nextDueDate} và lưu vào PostgreSQL.`;
+  } catch (err) {
+    actionError.value = `Không thể gia hạn mốc trên PostgreSQL: ${err.message}`;
   }
 }
 
@@ -437,7 +510,7 @@ async function extendDueDate(obl, daysToAdd = 7) {
 const stats = computed(() => {
   let overdue = 0;
   let dueToday = 0;
-  let dueSoon = 0; // trong 7 ngày
+  let dueSoon = 0;
   let inProgress = 0;
   let completed = 0;
 
@@ -468,23 +541,15 @@ const stats = computed(() => {
 const filteredObligations = computed(() => {
   return obligations.value
     .filter(o => {
-      // Lọc theo hợp đồng
-      if (selectedContractFilter.value !== 'all') {
-        const matchC = o.contractId === selectedContractFilter.value ||
-          (selectedContractFilter.value === 'demo-1' && o.contractId === 'HD-2026-001') ||
-          (selectedContractFilter.value === 'demo-2' && o.contractId === 'HD-2026-002') ||
-          (selectedContractFilter.value === 'demo-3' && o.contractId === 'HD-2026-003');
-        if (!matchC) return false;
+      if (selectedContractFilter.value !== 'all' && o.contractId !== selectedContractFilter.value) {
+        return false;
       }
-      // Lọc theo loại nghĩa vụ
       if (selectedTypeFilter.value !== 'all' && o.type !== selectedTypeFilter.value) {
         return false;
       }
-      // Lọc theo bên thực hiện
       if (selectedPartyFilter.value !== 'all' && o.responsibleParty !== selectedPartyFilter.value) {
         return false;
       }
-      // Lọc theo trạng thái
       if (selectedStatusFilter.value !== 'all') {
         const days = calculateDaysRemaining(o.dueDate, props.today);
         if (selectedStatusFilter.value === 'completed' && o.status !== 'completed') return false;
@@ -492,10 +557,9 @@ const filteredObligations = computed(() => {
         if (selectedStatusFilter.value === 'due_soon' && (o.status === 'completed' || days < 0 || days > 7)) return false;
         if (selectedStatusFilter.value === 'pending' && o.status === 'completed') return false;
       }
-      // Lọc theo từ khóa tìm kiếm
       if (searchQuery.value.trim()) {
         const q = searchQuery.value.toLowerCase();
-        const matchTitle = o.title.toLowerCase().includes(q);
+        const matchTitle = (o.title || '').toLowerCase().includes(q);
         const matchContract = (o.contractTitle || '').toLowerCase().includes(q);
         const matchPartner = (o.partner || '').toLowerCase().includes(q);
         const matchRef = (o.clauseRef || '').toLowerCase().includes(q);
@@ -507,21 +571,17 @@ const filteredObligations = computed(() => {
       return true;
     })
     .sort((a, b) => {
-      // Đưa nghĩa vụ chưa hoàn thành lên trước
       if (a.status !== b.status) {
         return a.status === 'pending' ? -1 : 1;
       }
-      // Sắp xếp ngày đến hạn tăng dần
       return new Date(a.dueDate) - new Date(b.dueDate);
     });
 });
 
-// Lấy tên hợp đồng theo id
 function getContract(id) {
   return props.contracts.find(c => c.id === id);
 }
 
-// Danh sách nghĩa vụ khẩn trong 30 ngày cho modal báo cáo
 const upcomingThirtyDays = computed(() => {
   return obligations.value
     .filter(o => o.status === 'pending')
@@ -545,17 +605,22 @@ const upcomingThirtyDays = computed(() => {
           </p>
         </div>
         <div class="wf-actions">
-          <button class="button secondary" @click="runAutoExtract" :disabled="isExtracting">
-            <Sparkles :size="16" /> {{ isExtracting ? 'Đang bóc tách AI...' : 'Bóc tách mốc hạn tự động' }}
+          <button
+            v-if="canEditFinance"
+            class="button secondary"
+            @click="runAutoExtract"
+            :disabled="isExtracting || !contracts.length"
+          >
+            <Sparkles :size="16" /> {{ isExtracting ? 'Đang bóc tách AI...' : 'Bóc tách mốc hạn AI (WF11)' }}
           </button>
-          <button class="button primary" @click="exportModalOpen = true">
+          <button class="button primary" @click="exportModalOpen = true" :disabled="!obligations.length">
             <Download :size="16" /> Xuất lịch nhắc hạn
           </button>
         </div>
       </div>
 
       <!-- Thanh gửi Email nhắc hạn & gia hạn -->
-      <div class="email-reminder-bar">
+      <div v-if="canEditFinance" class="email-reminder-bar">
         <div class="email-input-group">
           <Mail :size="15" />
           <input
@@ -570,14 +635,38 @@ const upcomingThirtyDays = computed(() => {
           :disabled="isSendingReminder"
           @click="sendDeadlineReminders"
         >
-          <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email' }}
+          <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email (WF12)' }}
         </button>
       </div>
+      <p v-else class="muted" style="font-size: 11px; margin: 0 0 12px;">
+        Chế độ chỉ xem: chỉ vai trò Pháp chế, Kế toán hoặc Quản trị viên mới có thể thêm, sửa hoặc xóa nghĩa vụ.
+      </p>
 
-      <!-- Thông báo Auto-Extract -->
+      <!-- Thông báo Auto-Extract & Lỗi -->
       <div v-if="autoExtractNotice" class="auto-scan-banner">
         <Sparkles :size="16" />
         <span>{{ autoExtractNotice }}</span>
+      </div>
+      <div v-if="extractError" class="api-error-banner" role="alert">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;">
+          <AlertTriangle :size="16" />
+          <span>{{ extractError }}</span>
+        </div>
+        <button
+          v-if="canEditFinance && contracts.length"
+          type="button"
+          class="button secondary small-btn"
+          :disabled="isExtracting"
+          @click="runLocalDeadlineScan"
+        >
+          Quét từ khóa cục bộ (tham khảo)
+        </button>
+      </div>
+      <div v-if="actionError || obligationsError" class="api-error-banner" role="alert">
+        <span>{{ actionError || obligationsError }}</span>
+        <button type="button" class="text-button" @click="syncFromBackend()">
+          <RefreshCw :size="13" /> Thử lại
+        </button>
       </div>
 
       <!-- Thẻ KPI thời hạn -->
@@ -646,12 +735,17 @@ const upcomingThirtyDays = computed(() => {
           <option value="completed">Đã hoàn thành ({{ stats.completed }})</option>
         </select>
 
-        <button class="button secondary small-btn" @click="addModalOpen = true">
+        <button
+          v-if="canEditFinance"
+          class="button secondary small-btn"
+          :disabled="!contracts.length"
+          @click="addModalOpen = true"
+        >
           <Plus :size="15" /> Thêm mốc nghĩa vụ
         </button>
 
-        <button class="icon-button" title="Khôi phục mốc demo ban đầu" @click="resetObligations">
-          <RotateCcw :size="17" />
+        <button class="icon-button" title="Làm mới dữ liệu từ PostgreSQL" @click="syncFromBackend()">
+          <RefreshCw :size="17" :class="{ 'spin-icon': isLoadingObligations }" />
         </button>
       </div>
 
@@ -679,10 +773,20 @@ const upcomingThirtyDays = computed(() => {
 
     <!-- Danh sách mốc hạn & nghĩa vụ (Obligation Cards) -->
     <div class="obligations-list">
-      <div v-if="!filteredObligations.length" class="panel empty-state">
+      <div v-if="isLoadingObligations && !obligations.length" class="panel empty-state">
+        <RefreshCw :size="26" class="spin-icon" />
+        <p class="muted">Đang tải danh sách nghĩa vụ từ PostgreSQL...</p>
+      </div>
+      <div v-else-if="!filteredObligations.length" class="panel empty-state">
         <CalendarClock :size="34" class="text-warning" />
-        <h3>Không tìm thấy mốc nghĩa vụ phù hợp</h3>
-        <p class="muted">Hãy thay đổi bộ lọc hoặc bấm "Bóc tách mốc hạn tự động" để nạp từ hợp đồng.</p>
+        <h3>{{ obligations.length ? 'Không tìm thấy mốc nghĩa vụ phù hợp' : 'Chưa có mốc nghĩa vụ nào trong PostgreSQL' }}</h3>
+        <p class="muted">
+          {{
+            obligations.length
+              ? 'Hãy thay đổi từ khóa hoặc bộ lọc hiện tại.'
+              : 'Nhấn "Thêm mốc nghĩa vụ" hoặc chạy WF11 để bóc tách thời hạn từ hợp đồng.'
+          }}
+        </p>
       </div>
 
       <article
@@ -701,6 +805,7 @@ const upcomingThirtyDays = computed(() => {
             <button
               class="check-toggle"
               :class="{ checked: obl.status === 'completed' }"
+              :disabled="!canEditFinance"
               @click="toggleCompleted(obl)"
               :title="obl.status === 'completed' ? 'Bấm để đánh dấu chưa xong' : 'Bấm để đánh dấu đã hoàn thành'"
             >
@@ -793,8 +898,14 @@ const upcomingThirtyDays = computed(() => {
             </span>
           </div>
 
-          <div class="footer-actions">
-            <!-- Nút gia hạn nhanh +7 ngày -->
+          <div v-if="canEditFinance" class="footer-actions">
+            <button
+              class="action-btn"
+              title="Chỉnh sửa thông tin nghĩa vụ"
+              @click="openEditObligation(obl)"
+            >
+              <Edit2 :size="13" /> Sửa
+            </button>
             <button
               v-if="obl.status !== 'completed'"
               class="action-btn"
@@ -811,7 +922,7 @@ const upcomingThirtyDays = computed(() => {
             >
               +15 ngày
             </button>
-            <button class="action-btn text-danger" title="Xóa mốc" @click="deleteObligation(obl.id)">
+            <button class="action-btn text-danger" title="Xóa mốc" @click="promptDeleteObligation(obl)">
               <Trash2 :size="14" />
             </button>
           </div>
@@ -894,7 +1005,89 @@ const upcomingThirtyDays = computed(() => {
 
             <div class="form-actions">
               <button type="button" class="button secondary" @click="addModalOpen = false">Hủy</button>
-              <button type="submit" class="button primary">Lưu mốc nghĩa vụ</button>
+              <button type="submit" class="button primary" :disabled="isCreatingObligation">
+                {{ isCreatingObligation ? 'Đang lưu...' : 'Lưu mốc nghĩa vụ' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal chỉnh sửa nghĩa vụ -->
+    <Teleport to="body">
+      <div v-if="editModalOpen" class="modal-backdrop" @click.self="editModalOpen = false">
+        <div class="modal">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">CẬP NHẬT NGHĨA VỤ HỢP ĐỒNG</span>
+              <h2>Chỉnh sửa mốc thời hạn</h2>
+            </div>
+            <button class="icon-button" @click="editModalOpen = false">✕</button>
+          </div>
+
+          <form @submit.prevent="saveEditedObligation">
+            <label>
+              <span>Hợp đồng liên quan:</span>
+              <input :value="editingObligation.contractTitle || editingObligation.contractId" disabled />
+            </label>
+
+            <label>
+              <span>Tên nghĩa vụ / Công việc cần làm:</span>
+              <input v-model="editingObligation.title" required />
+            </label>
+
+            <div class="form-grid">
+              <label>
+                <span>Loại nghĩa vụ:</span>
+                <select v-model="editingObligation.type">
+                  <option v-for="t in obligationTypes" :key="t.id" :value="t.id">
+                    {{ t.name }}
+                  </option>
+                </select>
+              </label>
+
+              <label>
+                <span>Ngày đến hạn (Deadline):</span>
+                <input v-model="editingObligation.dueDate" type="date" required />
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                <span>Bên chịu trách nhiệm:</span>
+                <select v-model="editingObligation.responsibleParty">
+                  <option value="internal">Bên mình (Nội bộ)</option>
+                  <option value="partner">Bên đối tác</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Số tiền / Giá trị (nếu có):</span>
+                <input v-model="editingObligation.amount" />
+              </label>
+            </div>
+
+            <label>
+              <span>Đơn vị / Bộ phận cụ thể:</span>
+              <input v-model="editingObligation.responsiblePartyName" />
+            </label>
+
+            <label>
+              <span>Căn cứ điều khoản hợp đồng:</span>
+              <input v-model="editingObligation.clauseRef" />
+            </label>
+
+            <label>
+              <span>Ghi chú thực hiện:</span>
+              <textarea v-model="editingObligation.notes" rows="2"></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="editModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary" :disabled="isSavingEdit">
+                {{ isSavingEdit ? 'Đang lưu...' : 'Lưu cập nhật' }}
+              </button>
             </div>
           </form>
         </div>
@@ -964,6 +1157,17 @@ const upcomingThirtyDays = computed(() => {
         </div>
       </div>
     </Teleport>
+
+    <ConfirmModal
+      :open="confirmDeleteState.open"
+      title="Xóa mốc nghĩa vụ?"
+      :message="confirmDeleteState.target ? `Xóa mốc '${confirmDeleteState.target.title}' khỏi PostgreSQL?` : ''"
+      confirm-text="Xóa mốc"
+      danger
+      :loading="confirmDeleteState.loading"
+      @confirm="confirmDeleteObligation"
+      @cancel="confirmDeleteState.open = false"
+    />
   </div>
 </template>
 
@@ -984,8 +1188,8 @@ const upcomingThirtyDays = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 10px;
@@ -994,8 +1198,8 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .wf-code {
-  background: rgba(245, 158, 11, 0.25);
-  color: white;
+  background: #d97706;
+  color: #ffffff;
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1004,6 +1208,21 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.api-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  color: var(--color-accent-rose);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 12px;
 }
 
 .email-reminder-bar {
@@ -1040,14 +1259,13 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  color: #93c5fd;
+  background: var(--color-primary-light);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: var(--color-primary);
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 12px;
   margin-bottom: 16px;
-  animation: fadeIn 0.3s ease;
 }
 
 .deadline-kpi-grid {
@@ -1145,7 +1363,7 @@ const upcomingThirtyDays = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 6px 12px;
@@ -1240,8 +1458,8 @@ const upcomingThirtyDays = computed(() => {
 .obl-id {
   font-size: 10px;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.06);
-  color: #38bdf8;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1261,20 +1479,20 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .party-internal {
-  background: rgba(56, 189, 248, 0.18) !important;
-  color: #38bdf8 !important;
-  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--color-primary);
+  border: 1px solid rgba(59, 130, 246, 0.3);
 }
 
 .party-partner {
-  background: rgba(168, 85, 247, 0.18) !important;
-  color: #c084fc !important;
-  border: 1px solid rgba(168, 85, 247, 0.35) !important;
+  background: rgba(168, 85, 247, 0.14);
+  color: var(--color-accent-indigo);
+  border: 1px solid rgba(168, 85, 247, 0.3);
 }
 
 .obl-title {
   font-size: 15px;
-  color: #f8fafc !important;
+  color: var(--color-text-main);
   margin: 0;
   line-height: 1.4;
   font-weight: 600;
@@ -1282,7 +1500,7 @@ const upcomingThirtyDays = computed(() => {
 
 .text-crossed {
   text-decoration: line-through;
-  color: #8b98aa;
+  color: var(--color-text-muted);
 }
 
 .urgency-badge {
@@ -1297,15 +1515,15 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .urgency-badge b {
-  color: inherit !important;
-  font-weight: 700 !important;
+  color: inherit;
+  font-weight: 700;
 }
 
 .obl-details-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px 16px;
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   padding: 12px 14px;
   border-radius: 8px;
@@ -1323,25 +1541,25 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #94a3b8 !important;
+  color: var(--color-text-muted);
   font-size: 11px;
 }
 
 .detail-val {
-  color: #f8fafc !important;
+  color: var(--color-text-main);
   font-size: 12px;
 }
 
 .detail-val b {
-  color: #ffffff !important;
+  color: var(--color-text-main);
 }
 
 .deadline-date {
-  color: #f8fafc !important;
+  color: var(--color-text-main);
 }
 
 .days-hint {
-  color: #94a3b8 !important;
+  color: var(--color-text-muted);
   margin-left: 4px;
   font-size: 11px;
 }
@@ -1351,26 +1569,26 @@ const upcomingThirtyDays = computed(() => {
 }
 
 .text-primary {
-  color: #38bdf8 !important;
+  color: var(--color-primary);
 }
 
 .muted-text {
-  color: #94a3b8 !important;
+  color: var(--color-text-muted);
 }
 
 .obl-notes-box {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px dashed rgba(255, 255, 255, 0.18) !important;
+  background: var(--color-surface-elevated);
+  border: 1px dashed var(--color-border);
   padding: 10px 14px;
   border-radius: 8px;
-  color: #e2e8f0 !important;
+  color: var(--color-text-main);
   font-size: 11.5px;
   margin-bottom: 10px;
   line-height: 1.6;
 }
 
 .obl-notes-box b {
-  color: #38bdf8 !important;
+  color: var(--color-primary);
 }
 
 .obl-card-footer {
@@ -1386,7 +1604,7 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #34d399 !important;
+  color: #16a34a;
   font-weight: 600;
 }
 
@@ -1394,9 +1612,9 @@ const upcomingThirtyDays = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #fca5a5 !important;
-  background: rgba(239, 68, 68, 0.15) !important;
-  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  color: var(--color-accent-rose);
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
   padding: 6px 12px;
   border-radius: 6px;
   font-weight: 600;
@@ -1407,35 +1625,37 @@ const upcomingThirtyDays = computed(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .action-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 6px 12px;
   font-size: 11px;
-  color: #f1f5f9 !important;
+  color: var(--color-text-main);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.18) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.3) !important;
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-hover);
 }
 
 .action-btn.text-danger {
-  color: #fca5a5 !important;
-  border-color: rgba(239, 68, 68, 0.3) !important;
+  color: var(--color-accent-rose);
+  border-color: rgba(239, 68, 68, 0.3);
 }
 
 .action-btn.text-danger:hover {
-  background: rgba(239, 68, 68, 0.25) !important;
-  color: #ffffff !important;
-  border-color: #f87171 !important;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: var(--color-accent-rose);
 }
 
 .text-success { color: #16a34a; }

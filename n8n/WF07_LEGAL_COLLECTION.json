@@ -86,6 +86,19 @@
               "responseFormat": "json"
             }
           }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
+            }
+          ]
         }
       },
       "id": "wf07-node-05-detail",
@@ -191,6 +204,14 @@
             {
               "name": "Content-Type",
               "value": "application/json"
+            },
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
             }
           ]
         },
@@ -239,6 +260,14 @@
             {
               "name": "Content-Type",
               "value": "application/json"
+            },
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
             }
           ]
         },

@@ -53,6 +53,19 @@
             }
           },
           "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
+            }
+          ]
         }
       },
       "id": "wf09-node-03",
@@ -140,6 +153,14 @@
             {
               "name": "Content-Type",
               "value": "application/json"
+            },
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
             }
           ]
         },
@@ -198,7 +219,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Bước 11: Đóng gói dữ liệu cảnh báo để tích hợp WF12 khi webhook sẵn sàng\nconst item = $input.first().json;\n\nconst alertPayload = {\n  event: 'LEGAL_COMPLIANCE_HIGH_RISK_ALERT',\n  sourceWorkflow: 'WF09',\n  targetWorkflow: 'WF12',\n  dispatchedAt: new Date().toISOString(),\n  summary: `Phát hiện ${item.highRiskItems.length} hợp đồng có nguy cơ vi phạm pháp lý cao`,\n  highRiskContracts: item.highRiskItems\n};\n\nreturn [{\n  json: {\n    ...item,\n    alertPayload: alertPayload,\n    wf12Notified: false\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst alerts = (item.highRiskItems || []).map(h => ({\n  alertId: `ALT-WF09-${item.summaryRecord.lawId}-${h.contractId}`,\n  contractId: h.contractId,\n  contractTitle: h.contractTitle || h.contractId,\n  partner: h.partner || \"Đối tác\",\n  source: \"law_change\",\n  severity: \"critical\",\n  title: `Tác động cao từ ${item.summaryRecord.lawCode}: ${h.matchedClause || \"Điều khoản cần rà soát\"}`,\n  description: h.impactAssessment,\n  legalBasis: `${item.summaryRecord.lawCode} (WF09 Impact Scan)`,\n  financialRisk: \"Nguy cơ không tuân thủ quy định pháp luật mới ban hành\",\n  recommendation: h.actionRequired || \"Rà soát và dự thảo phụ lục sửa đổi hợp đồng.\"\n}));\nreturn [{ json: { ...item, wf12Payload: { source: \"law_change\", alerts } } }];"
       },
       "id": "wf09-node-11",
       "name": "Bước 11 - Chuẩn bị cảnh báo WF12",
@@ -218,8 +239,60 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2560,
+        2880,
         240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/wf12-alert-ingestion",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || '' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.wf12Payload) }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "wf09-node-11b",
+      "name": "Bước 11b - HTTP Request (Gửi cảnh báo sang WF12)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $(\"Bước 11 - Chuẩn bị cảnh báo WF12\").first().json;\nconst resp = $input.first()?.json || {};\nconst notified = Boolean(resp?.status === \"SUCCESS\" && !resp.error);\nreturn [{ json: { ...base, wf12Notified: notified, wf12Error: resp?.error?.message || null } }];"
+      },
+      "id": "wf09-node-11c",
+      "name": "Bước 11c - Xác nhận kết quả WF12",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        160
       ]
     }
   ],
@@ -367,6 +440,28 @@
       ]
     },
     "Bước 11 - Chuẩn bị cảnh báo WF12": {
+      "main": [
+        [
+          {
+            "node": "Bước 11b - HTTP Request (Gửi cảnh báo sang WF12)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 11b - HTTP Request (Gửi cảnh báo sang WF12)": {
+      "main": [
+        [
+          {
+            "node": "Bước 11c - Xác nhận kết quả WF12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 11c - Xác nhận kết quả WF12": {
       "main": [
         [
           {

@@ -1,30 +1,30 @@
-// Tiện ích dùng chung để gọi Webhook n8n qua Vite proxy (/api-n8n) và xuất tệp tải xuống
+import { executeWorkflow } from './apiClient.js';
 
-export async function callN8nWebhook(webhookPath, payload, timeoutMs = 45000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+const WEBHOOK_TO_CODE = {
+  'legalflow-wf01-v3': 'WF01',
+  'legalflow-wf02-v3': 'WF02',
+  'legalflow-wf03-groq-v1': 'WF03',
+  'wf04-contract-draft-v2': 'WF04',
+  'legalflow-wf05-summary-v2': 'WF05',
+  'legalflow-wf06-compare': 'WF06',
+  'wf07-legal-collection': 'WF07',
+  'wf08-law-summary': 'WF08',
+  'wf09-impact-analysis': 'WF09',
+  'wf10-compliance-check': 'WF10',
+  'wf11-deadlines-extract': 'WF11',
+  'wf12-alert-ingestion': 'WF12',
+  'wf14-declarations-check': 'WF14',
+};
 
-  try {
-    const resp = await fetch(`/api-n8n/webhook/${webhookPath}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal
-    });
+export async function callN8nWebhook(webhookPath, payload = {}, timeoutMs = 90000) {
+  const cleanPath = String(webhookPath || '').replace(/^\/+/, '');
+  const code = WEBHOOK_TO_CODE[cleanPath] || (/^wf\d+/i.test(cleanPath) ? cleanPath.toUpperCase() : null);
 
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}`);
-    }
-
-    const text = await resp.text();
-    if (!text) return {};
-    return JSON.parse(text);
-  } finally {
-    clearTimeout(timer);
+  if (!code) {
+    throw new Error(`Webhook "${cleanPath}" chưa được đăng ký trong cổng kiểm soát quyền.`);
   }
+
+  return executeWorkflow(code, payload, timeoutMs);
 }
 
 export function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8') {

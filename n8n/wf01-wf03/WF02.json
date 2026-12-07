@@ -28,7 +28,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\nconst d = $json;\nconst b=d.body; if(!b || typeof b!=='object' || Array.isArray(b)) throw Error('Cần body JSON'); for(const k of ['fileName','text','lines']) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k]; delete d.body; delete d.headers; delete d.query; delete d.params;\nreturn {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body; if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\");\n  const contractId = b.contractId || b.id || b.contract_id;\n  if (contractId) d.contractId = String(contractId).trim();\n  for(const k of [\"fileName\",\"text\",\"lines\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k];\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
       }
     },
     {
@@ -284,7 +284,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const {lines,clauses,preamble,warnings}=$json;return {json:{lines,clauses,preamble,warnings,clauseCount:clauses.length}};"
+        "jsCode": "const d = $json;\nconst base = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst {fileName,clauses,preamble,warnings} = d;\nreturn {json:{\n  contractId: d.contractId || base.contractId || null,\n  fileName,\n  clauseCount: clauses.length,\n  preamble,\n  clauses,\n  warnings,\n  lines: d.lines\n}};"
       }
     },
     {
@@ -293,7 +293,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3200,
+        3580,
         180
       ],
       "parameters": {
@@ -378,6 +378,97 @@
         "width": 1000,
         "height": 310,
         "color": 6
+      }
+    },
+    {
+      "id": "wf02-if-save-db",
+      "name": "Có contractId để lưu CSDL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2960,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-wf02-cid",
+              "leftValue": "={{ Boolean($json.contractId && $json.clauses && $json.clauses.length > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "wf02-save-backend",
+      "name": "13b. Lưu điều khoản vào Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3180,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://backend:3001/api/contracts/' + encodeURIComponent($json.contractId) + '/clauses' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-legalflow-internal-key",
+              "value": "={{ $env.INTERNAL_API_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-service",
+              "value": "n8n-internal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { replaceAll: true, clauses: $json.clauses } }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "wf02-merge-out",
+      "name": "13c. Chuẩn bị phản hồi WF02",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        180
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveOut = $input.first()?.json || {};\nconst persistedToDb = Array.isArray(saveOut) || (Array.isArray($input.all()) && Boolean($input.all()[0]?.json?.id));\nreturn { json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } };"
       }
     }
   ],
@@ -580,6 +671,46 @@
       ]
     },
     "13. Đóng gói điều khoản": {
+      "main": [
+        [
+          {
+            "node": "Có contractId để lưu CSDL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có contractId để lưu CSDL?": {
+      "main": [
+        [
+          {
+            "node": "13b. Lưu điều khoản vào Backend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "13c. Chuẩn bị phản hồi WF02",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13b. Lưu điều khoản vào Backend": {
+      "main": [
+        [
+          {
+            "node": "13c. Chuẩn bị phản hồi WF02",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13c. Chuẩn bị phản hồi WF02": {
       "main": [
         [
           {

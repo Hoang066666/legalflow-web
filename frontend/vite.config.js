@@ -16,28 +16,34 @@ function proxyError(code, message) {
   };
 }
 
+const proxyConfig = {
+  '/api-n8n': {
+    target: n8nTarget,
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/api-n8n/, ''),
+    configure: proxyError('N8N_UNAVAILABLE', 'Không kết nối được n8n. Hãy kiểm tra workflow đã được active.'),
+  },
+  '/n8n-webhook': {
+    target: n8nTarget,
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/n8n-webhook/, '/webhook'),
+    configure: proxyError('N8N_UNAVAILABLE', 'Không kết nối được n8n. Hãy kiểm tra workflow đã được active.'),
+  },
+  '/api': {
+    target: apiTarget,
+    changeOrigin: true,
+    configure: proxyError('API_UNAVAILABLE', 'Không kết nối được Backend API (cổng 3001).'),
+  },
+};
+
 export default defineConfig({
   plugins: [vue()],
   server: {
     allowedHosts: true,
-    proxy: {
-      '/api-n8n': {
-        target: n8nTarget,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api-n8n/, ''),
-        configure: proxyError('N8N_UNAVAILABLE', 'Không kết nối được n8n. Hãy kiểm tra workflow đã được active.'),
-      },
-      '/n8n-webhook': {
-        target: n8nTarget,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/n8n-webhook/, '/webhook'),
-        configure: proxyError('N8N_UNAVAILABLE', 'Không kết nối được n8n. Hãy kiểm tra workflow đã được active.'),
-      },
-      '/api': {
-        target: apiTarget,
-        changeOrigin: true,
-        configure: proxyError('API_UNAVAILABLE', 'Không kết nối được Backend API (cổng 3001).'),
-      },
-    },
+    proxy: proxyConfig,
+  },
+  preview: {
+    allowedHosts: true,
+    proxy: proxyConfig,
   },
 });

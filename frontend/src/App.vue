@@ -1,45 +1,14 @@
 <script setup>
-
-// UUID tương thích với HTTP và HTTPS.
-function generateUUID() {
-  const bytes = new Uint8Array(16);
-
-  if (
-    globalThis.crypto &&
-    typeof globalThis.crypto.getRandomValues === "function"
-  ) {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
-
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-  const hex = Array.from(bytes, b =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
-
-  return (
-    hex.slice(0, 8) + "-" +
-    hex.slice(8, 12) + "-" +
-    hex.slice(12, 16) + "-" +
-    hex.slice(16, 20) + "-" +
-    hex.slice(20)
-  );
-}
-
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   Scale, LayoutDashboard, Files, BookOpen, ClipboardCheck,
   CalendarClock, FileCheck2, ShieldAlert, GitBranch, Users, Settings,
-  Plus, Menu, X, ArrowUpRight, Sun, Moon, Volume2, VolumeX,
-  Database, Server, Cpu, Activity
+  Plus, Menu, X, ArrowUpRight, Sun, Moon, LogOut,
+  Database, Server, Cpu, WifiOff, UploadCloud
 } from 'lucide-vue-next';
 import DashboardPage from './pages/DashboardPage.vue';
 import ContractsPage from './pages/ContractsPage.vue';
+import ContractWorkspacePage from './pages/ContractWorkspacePage.vue';
 import ContractStudioPage from './pages/ContractStudioPage.vue';
 import DocumentUploadPage from './pages/DocumentUploadPage.vue';
 import LegalPage from './pages/LegalPage.vue';
@@ -51,59 +20,117 @@ import WorkflowsPage from './pages/WorkflowsPage.vue';
 import TeamPage from './pages/TeamPage.vue';
 import SettingsPage from './pages/SettingsPage.vue';
 import ContractForm from './components/ContractForm.vue';
-import { demoContracts } from './data/demo.js';
+import ConfirmModal from './components/ConfirmModal.vue';
+import LoginView from './components/LoginView.vue';
 import { todayVN } from './utils/contracts.js';
+import {
+  authState, isAuthenticated, canEditLegal, isAdmin,
+  apiRequest, refreshCurrentUser, clearSession
+} from './utils/apiClient.js';
 
-const storageKey = 'legalflow-team-demo-v1';
 const warning = ref('');
 const toast = ref('');
 const view = ref('overview');
+const workspaceContractId = ref('');
 const menu = ref(false);
 const editing = ref(null);
 const today = ref(todayVN());
 const isDark = ref(true);
-const soundEnabled = ref(false);
+const contractsLoading = ref(false);
+const contractsError = ref('');
+const contracts = ref([]);
 
-const health = ref({
-  db: true,
-  api: true,
-  n8n: true,
-  lastPing: 'Vừa xong'
+const confirmDialog = ref({
+  open: false,
+  title: '',
+  message: '',
+  danger: true,
+  action: null,
 });
 
-function initialContracts() {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const rows = JSON.parse(saved);
-      if (Array.isArray(rows) && rows.length > 0) {
-        return rows.map(c => ({
-          id: c.id,
-          title: c.title || 'Hợp đồng không tên',
-          partner: c.partner || 'Đối tác chưa xác định',
-          type: c.type || 'Dịch vụ',
-          stage: c.stage || 'draft',
-          start: c.start || '',
-          end: c.end || '',
-          content: c.content || ''
-        }));
-      }
-    }
-  } catch {
-    // Không chặn UI
+// Honest initial state before first /api/health probe
+const health = ref({
+  db: false,
+  api: false,
+  n8n: false,
+  checked: false,
+});
+
+const nav = [
+  { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Bảng điều hành & chỉ số thực tế PostgreSQL' },
+  { id: 'upload', name: 'Tiếp nhận tài liệu', icon: UploadCloud, description: 'WF01–WF02 · Đọc TXT/DOCX/PDF & bóc tách điều khoản' },
+  { id: 'contracts', name: 'Hợp đồng', icon: Files, description: 'Kho hợp đồng & Không gian làm việc 13 phân hệ' },
+  { id: 'studio', name: 'Soạn thảo & Phân tích', icon: Plus, description: 'WF04–WF06 · Soạn nháp, tóm tắt AI & so sánh phiên bản' },
+  { id: 'laws', name: 'Theo dõi luật', icon: BookOpen, description: 'WF07–WF09 · Văn bản pháp luật & phân tích tác động' },
+  { id: 'compliance', name: 'Kiểm tra tuân thủ', icon: ClipboardCheck, description: 'WF10 · Checklist tuân thủ & đối chiếu tiêu chí pháp lý' },
+  { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'WF11 · Theo dõi hạn hợp đồng, bàn giao & thanh toán' },
+  { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'WF14 · Tờ khai định kỳ, đếm ngược hạn nộp & lưu trữ' },
+  { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'WF12 · Tổng hợp cảnh báo rủi ro & xuất báo cáo' },
+  { id: 'workflows', name: 'Trung tâm quy trình', icon: GitBranch, description: 'Giám sát, trạng thái & thực thi 13 quy trình n8n' },
+  { id: 'team', name: 'Thành viên', icon: Users, description: 'Phân công vai trò & cơ chế phối hợp nhóm' },
+  { id: 'settings', name: 'Quản trị & Cài đặt', icon: Settings, description: 'Môi trường hệ thống, tài khoản RBAC & sao lưu DB' },
+];
+
+const current = computed(() => {
+  if (view.value === 'workspace') {
+    return {
+      id: 'workspace',
+      name: 'Không gian quản lý hợp đồng',
+      description: 'Xử lý toàn diện nội dung, điều khoản, AI, phiên bản, tuân thủ, nghĩa vụ, luật & cảnh báo',
+    };
   }
-  return [];
+  return nav.find((n) => n.id === view.value) || nav[0];
+});
+
+const roleLabel = computed(() => {
+  const map = {
+    admin: 'Quản trị viên (Admin)',
+    legal: 'Chuyên viên Pháp chế',
+    finance: 'Kế toán & Tuân thủ',
+    viewer: 'Chỉ xem (Viewer)',
+  };
+  return map[authState.user?.role] || authState.user?.role || '';
+});
+
+let toastTimer;
+let healthTimer;
+const calendarTimer = setInterval(() => {
+  today.value = todayVN();
+}, 30000);
+
+function notify(message) {
+  toast.value = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.value = '';
+  }, 4500);
 }
 
-const contracts = ref(initialContracts());
-
-async function fetchContracts() {
+async function checkSystemHealth() {
   try {
-    const res = await fetch('/api/contracts');
-    if (!res.ok) throw new Error('API fetch failed');
-    const data = await res.json();
+    const resApi = await fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    health.value.api = Boolean(resApi?.ok);
+    health.value.db = Boolean(resApi?.database === 'postgresql');
+    health.value.n8n = Boolean(resApi?.n8n);
+    health.value.checked = true;
+    authState.online = health.value.api;
+  } catch {
+    health.value.api = false;
+    health.value.db = false;
+    health.value.n8n = false;
+    health.value.checked = true;
+    authState.online = false;
+  }
+}
+
+async function fetchContracts(silent = false) {
+  if (!isAuthenticated.value) return [];
+  if (!silent) contractsLoading.value = true;
+  contractsError.value = '';
+  try {
+    const data = await apiRequest('/api/contracts');
     if (Array.isArray(data)) {
-      const mapped = data.map(c => ({
+      contracts.value = data.map((c) => ({
         id: c.id,
         title: c.title || 'Hợp đồng không tên',
         partner: c.partner || 'Đối tác chưa xác định',
@@ -111,94 +138,39 @@ async function fetchContracts() {
         stage: c.stage || 'draft',
         start: c.start || '',
         end: c.end || '',
-        content: c.content || ''
+        content: c.content || '',
+        contractValue: c.contractValue ?? null,
+        currency: c.currency || 'VND',
+        riskLevel: c.riskLevel || 'LOW',
+        clauseCount: c.clauseCount || 0,
+        openAlertCount: c.openAlertCount || 0,
+        pendingObligationCount: c.pendingObligationCount || 0,
       }));
-      contracts.value = mapped;
-      localStorage.setItem(storageKey, JSON.stringify(mapped));
-      return mapped;
+      warning.value = '';
+      return contracts.value;
     }
   } catch (err) {
-    console.warn('Could not fetch contracts from API, using cached/demo contracts:', err);
+    contractsError.value = err.message;
+    if (!silent) warning.value = err.message;
+  } finally {
+    if (!silent) contractsLoading.value = false;
   }
+  return contracts.value;
+}
+
+function openWorkspace(contractOrId) {
+  const id = typeof contractOrId === 'string' ? contractOrId : contractOrId?.id;
+  if (!id) return;
+  workspaceContractId.value = id;
+  view.value = 'workspace';
+  menu.value = false;
 }
 
 function onContractSaved(newContract) {
-  if (newContract && newContract.id) {
-    const item = {
-      id: newContract.id,
-      title: newContract.title || 'Hợp đồng mới',
-      partner: newContract.partner || '',
-      type: newContract.type || 'Dịch vụ',
-      stage: newContract.stage || 'draft',
-      start: newContract.start || '',
-      end: newContract.end || '',
-      content: newContract.content || ''
-    };
-    const list = Array.isArray(contracts.value) ? contracts.value : [];
-    const next = [item, ...list.filter(c => c.id !== newContract.id)];
-    contracts.value = next;
-    persist(next);
-    notify(`Đã lưu "${item.title}" và đồng bộ vào danh sách hợp đồng.`);
+  if (newContract?.id) {
+    notify(`Đã lưu "${newContract.title}" vào PostgreSQL.`);
   }
-  fetchContracts();
-}
-
-const nav = [
-  { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Không gian làm việc trung tâm AI' },
-  { id: 'upload', name: 'Tiếp nhận tài liệu', icon: Files, description: 'WF01 · Chọn file & trích xuất thông tin' },
-  { id: 'contracts', name: 'Hợp đồng', icon: Files, description: 'Tổ chức & xem nội dung hợp đồng' },
-  { id: 'studio', name: 'Soạn thảo & Phân tích', icon: Plus, description: 'Soạn bản nháp, tóm tắt AI & so sánh phiên bản (WF04–06)' },
-  { id: 'laws', name: 'Theo dõi luật', icon: BookOpen, description: 'Văn bản quy phạm pháp luật & phân tích tác động (WF07–09)' },
-  { id: 'compliance', name: 'Kiểm tra tuân thủ', icon: ClipboardCheck, description: 'Checklist tuân thủ & đối chiếu tiêu chí pháp lý (WF10)' },
-  { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'Theo dõi hạn hợp đồng, tiến độ bàn giao & thanh toán (WF11)' },
-  { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'Quản lý tờ khai định kỳ, đếm ngược hạn nộp & kho lưu trữ hồ sơ' },
-  { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'Tổng hợp cảnh báo rủi ro, thời hạn & xuất báo cáo (WF12)' },
-  { id: 'workflows', name: 'Chức năng & workflow', icon: GitBranch, description: 'Phạm vi phát triển & sơ đồ của 12 workflow' },
-  { id: 'team', name: 'Thành viên', icon: Users, description: 'Phân công 4 thành viên & cơ chế phối hợp' },
-  { id: 'settings', name: 'Cài đặt', icon: Settings, description: 'Thông tin môi trường bản nền & cấu hình hệ thống' }
-];
-
-const current = computed(() => nav.find(n => n.id === view.value) || nav[0]);
-
-let toastTimer;
-let healthTimer;
-const calendarTimer = setInterval(() => today.value = todayVN(), 30000);
-
-function playCyberBeep(freq = 580, duration = 0.07) {
-  if (!soundEnabled.value) return;
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return;
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    gain.gain.setValueAtTime(0.03, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + duration);
-  } catch {}
-}
-
-async function checkSystemHealth() {
-  try {
-    const resApi = await fetch('/api/health').then(r => r.json()).catch(() => null);
-    health.value.api = Boolean(resApi?.ok);
-    health.value.db = Boolean(resApi?.database === 'postgresql');
-  } catch {
-    health.value.api = false;
-    health.value.db = false;
-  }
-
-  try {
-    const resN8n = await fetch('/api-n8n/healthz').then(r => r.json()).catch(() => null);
-    health.value.n8n = Boolean(resN8n?.status === 'ok');
-  } catch {
-    health.value.n8n = false;
-  }
+  fetchContracts(true);
 }
 
 function toggleTheme() {
@@ -207,17 +179,21 @@ function toggleTheme() {
   try {
     localStorage.setItem('legalflow_theme', isDark.value ? 'dark' : 'light');
   } catch {}
-  playCyberBeep(700, 0.09);
 }
 
-function toggleSound() {
-  soundEnabled.value = !soundEnabled.value;
-  if (soundEnabled.value) {
-    playCyberBeep(880, 0.12);
+async function initAfterAuth() {
+  await Promise.all([checkSystemHealth(), fetchContracts()]);
+}
+
+watch(isAuthenticated, (authed) => {
+  if (authed) {
+    initAfterAuth();
+  } else {
+    contracts.value = [];
   }
-}
+});
 
-onMounted(() => {
+onMounted(async () => {
   const savedTheme = localStorage.getItem('legalflow_theme');
   if (savedTheme === 'light') {
     isDark.value = false;
@@ -227,13 +203,18 @@ onMounted(() => {
     document.documentElement.classList.remove('light');
   }
 
-  fetchContracts();
-  checkSystemHealth();
-  // Tự động đồng bộ Hợp đồng và Trạng thái hệ thống từ Database chung mỗi 5 giây cho cả nhóm
+  await refreshCurrentUser();
+  await checkSystemHealth();
+  if (isAuthenticated.value) {
+    await fetchContracts();
+  }
+
   healthTimer = setInterval(() => {
     checkSystemHealth();
-    fetchContracts();
-  }, 5000);
+    if (isAuthenticated.value) {
+      fetchContracts(true);
+    }
+  }, 8000);
 });
 
 onUnmounted(() => {
@@ -242,23 +223,19 @@ onUnmounted(() => {
   clearTimeout(toastTimer);
 });
 
-function notify(message) {
-  toast.value = message;
-  playCyberBeep(620, 0.1);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.value = '', 4000);
-}
-
 function navigate(id) {
   view.value = id;
   menu.value = false;
-  playCyberBeep(520, 0.05);
-  if (id === 'contracts' || id === 'overview') {
-    fetchContracts();
+  if ((id === 'contracts' || id === 'overview') && isAuthenticated.value) {
+    fetchContracts(true);
   }
 }
 
 function createContract() {
+  if (!canEditLegal.value) {
+    notify('Tài khoản của bạn không có quyền tạo hợp đồng mới.');
+    return;
+  }
   editing.value = {
     title: '',
     partner: '',
@@ -266,94 +243,122 @@ function createContract() {
     stage: 'draft',
     start: '',
     end: '',
-    content: ''
+    contractValue: '',
+    currency: 'VND',
+    content: '',
   };
   menu.value = false;
-  playCyberBeep(640, 0.08);
-}
-
-function persist(next) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    contracts.value = next;
-    warning.value = '';
-    return true;
-  } catch {
-    notify('Không lưu được trên trình duyệt. Hãy kiểm tra dung lượng hoặc quyền lưu dữ liệu.');
-    return false;
-  }
 }
 
 async function saveContract(c) {
   try {
-    await fetch('/api/contracts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: c.id,
+    const isExisting = Boolean(c.id);
+    const url = isExisting ? `/api/contracts/${encodeURIComponent(c.id)}` : '/api/contracts';
+    const method = isExisting ? 'PATCH' : 'POST';
+    await apiRequest(url, {
+      method,
+      body: {
         title: c.title,
         partner: c.partner,
         type: c.type,
         stage: c.stage,
-        start: c.start,
-        end: c.end,
-        content: c.content
-      })
+        start: c.start || null,
+        end: c.end || null,
+        contractValue: c.contractValue !== '' && c.contractValue != null ? Number(c.contractValue) : null,
+        currency: c.currency || 'VND',
+        content: c.content,
+        changeNote: isExisting ? 'Cập nhật thông tin hợp đồng' : 'Khởi tạo hợp đồng mới',
+      },
     });
-  } catch (e) {
-    console.warn('API save error, persisting locally:', e);
-  }
-
-  const next = c.id
-    ? contracts.value.map(row => row.id === c.id ? c : row)
-    : [{ ...c, id: c.id || generateUUID() }, ...contracts.value];
-  if (persist(next)) {
     editing.value = null;
-    notify('Đã lưu hợp đồng đồng bộ hệ thống.');
-    fetchContracts();
+    await fetchContracts();
+    notify('Đã lưu hợp đồng vào PostgreSQL.');
+  } catch (err) {
+    warning.value = `Lỗi lưu hợp đồng: ${err.message}`;
   }
 }
 
-async function deleteContract(id) {
-  if (!confirm('Bạn có chắc muốn xóa hợp đồng này khỏi cơ sở dữ liệu chung của nhóm?')) return;
+function requestDeleteContract(id) {
+  if (!canEditLegal.value) return;
+  const target = contracts.value.find((c) => c.id === id);
+  confirmDialog.value = {
+    open: true,
+    title: 'Xóa hợp đồng khỏi PostgreSQL?',
+    message: `Bạn có chắc muốn xóa "${target?.title || id}"? Toàn bộ điều khoản, lịch sử phiên bản, kiểm tra tuân thủ và cảnh báo liên kết cũng sẽ bị xóa.`,
+    danger: true,
+    action: async () => {
+      await apiRequest(`/api/contracts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (view.value === 'workspace' && workspaceContractId.value === id) {
+        view.value = 'contracts';
+      }
+      await fetchContracts();
+      notify('Đã xóa hợp đồng khỏi PostgreSQL.');
+    },
+  };
+}
+
+function requestResetDemo() {
+  if (!isAdmin.value) return;
+  confirmDialog.value = {
+    open: true,
+    title: 'Khôi phục dữ liệu hợp đồng mẫu?',
+    message: 'Thao tác này ghi/cập nhật 3 hợp đồng mẫu (demo-1, demo-2, demo-3) trực tiếp vào bảng contracts trên PostgreSQL.',
+    danger: false,
+    action: async () => {
+      await apiRequest('/api/contracts/reset-demo', { method: 'POST' });
+      await fetchContracts();
+      notify('Đã khôi phục hợp đồng mẫu trong PostgreSQL.');
+    },
+  };
+}
+
+const confirmBusy = ref(false);
+async function executeConfirmAction() {
+  if (!confirmDialog.value.action || confirmBusy.value) return;
+  confirmBusy.value = true;
   try {
-    const res = await fetch(`/api/contracts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('API delete failed');
-  } catch (e) {
-    console.warn('API delete error, deleting locally:', e);
+    await confirmDialog.value.action();
+    confirmDialog.value.open = false;
+  } catch (err) {
+    warning.value = err.message || 'Thao tác thất bại.';
+    confirmDialog.value.open = false;
+  } finally {
+    confirmBusy.value = false;
   }
-  const next = contracts.value.filter(c => c.id !== id);
-  contracts.value = next;
-  persist(next);
-  notify('Đã xóa hợp đồng khỏi hệ thống nhóm.');
-  fetchContracts();
 }
 
-function resetDemo() {
-  if (confirm('Khôi phục bộ demo ban đầu? Các hợp đồng demo bạn đã tạo trên trình duyệt này sẽ được thay thế.')) {
-    if (persist(structuredClone(demoContracts))) {
-      notify('Đã khôi phục dữ liệu demo.');
-    }
-  }
+async function handleLogout() {
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+  } catch {}
+  clearSession();
+  view.value = 'overview';
 }
 </script>
 
 <template>
-  <div class="app-shell">
+  <!-- Login View when Unauthenticated -->
+  <LoginView
+    v-if="!isAuthenticated"
+    @authenticated="() => {}"
+  />
+
+  <!-- Main Authenticated Application Shell -->
+  <div v-else class="app-shell">
     <button v-if="menu" class="sidebar-overlay" aria-label="Đóng menu" @click="menu = false"></button>
 
     <!-- Sidebar Navigation -->
     <aside class="sidebar" :class="{ open: menu }">
       <a class="brand" href="#" @click.prevent="navigate('overview')">
-        <span><Scale :size="24" /></span>
+        <span><Scale :size="22" /></span>
         legalflow<span class="brand-dot">.</span>
       </a>
 
       <div class="workspace">
         <span class="workspace-symbol">LF</span>
         <div>
-          <b>Không gian nhóm</b>
-          <small>LEGAL AI PLATFORM 2.0</small>
+          <b>LegalFlow Enterprise</b>
+          <small>POSTGRESQL + N8N ENGINE</small>
         </div>
         <button class="icon-button mobile-close" aria-label="Đóng menu" @click="menu = false">
           <X :size="18" />
@@ -365,11 +370,11 @@ function resetDemo() {
         <button
           v-for="item in nav"
           :key="item.id"
-          :class="{ active: view === item.id }"
+          :class="{ active: view === item.id || (view === 'workspace' && item.id === 'contracts') }"
           :aria-current="view === item.id ? 'page' : undefined"
           @click="navigate(item.id)"
         >
-          <component :is="item.icon" :size="18" />
+          <component :is="item.icon" :size="17" />
           <span>{{ item.name }}</span>
           <span v-if="item.id === 'contracts'" class="nav-count">{{ contracts.length }}</span>
         </button>
@@ -377,124 +382,145 @@ function resetDemo() {
 
       <div class="sidebar-bottom">
         <div class="build-note">
-          <GitBranch :size="20" />
-          <b>Xây dựng từ nền tảng.</b>
-          <p>4 thành viên · 12 workflow n8n.<br>Tự động hóa toàn chu trình pháp lý.</p>
-          <button class="text-button" @click="navigate('team')">
-            Xem phân công nhóm <ArrowUpRight :size="15" />
+          <GitBranch :size="18" />
+          <b>13 Quy trình tự động</b>
+          <p>WF01–WF12 & WF14 đồng bộ trực tiếp với PostgreSQL.</p>
+          <button class="text-button" @click="navigate('workflows')">
+            Mở Trung tâm quy trình <ArrowUpRight :size="14" />
           </button>
         </div>
 
-        <div class="profile">
-          <span class="avatar">Đ</span>
-          <div>
-            <b>Đạt · Nhóm trưởng</b>
-            <small>Legal Ops Lead · Đà Nẵng</small>
+        <div class="profile" style="justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+            <span class="avatar">{{ (authState.user?.fullName || authState.user?.username || 'U').slice(0, 1).toUpperCase() }}</span>
+            <div style="min-width: 0;">
+              <b style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">{{ authState.user?.fullName || authState.user?.username }}</b>
+              <small>{{ roleLabel }}</small>
+            </div>
           </div>
+          <button class="icon-button" title="Đăng xuất" aria-label="Đăng xuất" @click="handleLogout">
+            <LogOut :size="16" />
+          </button>
         </div>
       </div>
     </aside>
 
     <!-- Main Workspace Area -->
     <main>
-      <!-- Topbar with Live Telemetry & Theme Switcher -->
       <header class="topbar">
         <div class="breadcrumb">
           <button class="icon-button mobile-toggle" aria-label="Mở menu" @click="menu = true">
             <Menu :size="22" />
           </button>
-          <span>Không gian nhóm</span>
+          <span>LegalFlow</span>
           <span>/</span>
           <b>{{ current.name }}</b>
         </div>
 
-        <!-- Telemetry Chips & Topbar Actions -->
         <div class="topbar-actions">
           <div class="telemetry-group">
-            <span class="tele-chip" :class="health.db ? 'live' : 'warn'" title="Cơ sở dữ liệu lưu trữ hợp đồng & luật">
+            <span class="tele-chip" :class="health.db ? 'live' : 'warn'" title="Trạng thái PostgreSQL">
               <span class="tele-dot"></span>
-              <Database :size="13" /> PostgreSQL 16 (:5432)
+              <Database :size="13" /> PostgreSQL {{ health.checked ? (health.db ? 'OK' : 'Offline') : '...' }}
             </span>
-            <span class="tele-chip" :class="health.api ? 'live' : 'warn'" title="Backend Express API Gateway">
+            <span class="tele-chip" :class="health.api ? 'live' : 'warn'" title="Trạng thái Backend Express API">
               <span class="tele-dot"></span>
-              <Server :size="13" /> Express API (:3001)
+              <Server :size="13" /> API {{ health.checked ? (health.api ? 'OK' : 'Offline') : '...' }}
             </span>
-            <span class="tele-chip" :class="health.n8n ? 'live' : 'warn'" title="Automation Engine chạy 12 Workflows">
+            <span class="tele-chip" :class="health.n8n ? 'live' : 'warn'" title="Trạng thái n8n Engine">
               <span class="tele-dot"></span>
-              <Cpu :size="13" /> n8n Engine (:5678)
+              <Cpu :size="13" /> n8n {{ health.checked ? (health.n8n ? 'OK' : 'Offline') : '...' }}
             </span>
           </div>
 
-          <!-- Sound Effects Toggle -->
-          <button
-            class="audio-toggle-btn"
-            :class="{ active: soundEnabled }"
-            :title="soundEnabled ? 'Tắt âm thanh hiệu ứng giao diện' : 'Bật âm thanh hiệu ứng giao diện (Cyber FX)'"
-            @click="toggleSound"
-          >
-            <component :is="soundEnabled ? Volume2 : VolumeX" :size="17" />
-          </button>
-
-          <!-- Theme Switcher -->
           <button
             class="theme-toggle-btn"
-            :title="isDark ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Obsidian)'"
+            :title="isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'"
             @click="toggleTheme"
           >
-            <Sun v-if="isDark" :size="18" />
-            <Moon v-else :size="18" />
+            <Sun v-if="isDark" :size="17" />
+            <Moon v-else :size="17" />
           </button>
         </div>
       </header>
 
       <div class="main-content">
-        <!-- Page Title & Header Action -->
         <div class="page-heading">
           <div>
-            <span class="eyebrow">LEGALFLOW 2.0 / ENTERPRISE LEGAL OPS</span>
+            <span class="eyebrow">LEGALFLOW ENTERPRISE · {{ roleLabel.toUpperCase() }}</span>
             <h1>{{ current.name }}</h1>
             <p>{{ current.description }}</p>
           </div>
           <button v-if="view === 'overview'" class="button secondary" @click="navigate('workflows')">
-            <GitBranch :size="17" /> 12 workflow n8n
+            <GitBranch :size="16" /> Trung tâm quy trình n8n
           </button>
         </div>
 
-        <!-- System Online Ribbon Banner -->
-        <div class="demo-banner">
-          <span class="demo-mark">✓</span>
+        <!-- Real Connection Banner -->
+        <div v-if="health.checked && (!health.api || !health.db)" class="offline-banner" role="alert">
+          <WifiOff :size="16" />
           <span>
-            <b>Hệ thống trực tuyến:</b> Đã kích hoạt PostgreSQL 16 (5432), Backend API (3001) và n8n Automation Engine (5678). Đầy đủ 12 quy trình nghiệp vụ đã được tối ưu hóa và sẵn sàng thực thi.
+            <b>Mất kết nối máy chủ:</b> Không thể truy cập Backend API hoặc PostgreSQL. Giao diện không sử dụng dữ liệu giả; vui lòng kiểm tra dịch vụ và bấm Thử lại.
+          </span>
+          <button class="button secondary" style="margin-left: auto;" @click="initAfterAuth">Kết nối lại</button>
+        </div>
+        <div v-else-if="health.checked && !health.n8n" class="warn-banner">
+          <span>
+            <b>Lưu ý:</b> PostgreSQL & Backend API đang hoạt động bình thường, nhưng <b>n8n Automation Engine</b> chưa kết nối — các thao tác quản trị DB vẫn hoạt động, còn lệnh kích hoạt workflow AI sẽ báo lỗi cho đến khi n8n trực tuyến.
           </span>
         </div>
 
         <p v-if="warning" class="form-error" role="alert">{{ warning }}</p>
 
-        <!-- Dynamic Pages -->
-        <div class="view-content view-animate" :key="view">
-          <DocumentUploadPage v-show="view === 'upload'" @contract-saved="onContractSaved" />
+        <!-- Dynamic Views -->
+        <div class="view-content view-animate" :key="view + workspaceContractId">
+          <DocumentUploadPage
+            v-if="view === 'upload'"
+            :contracts="contracts"
+            @contract-saved="onContractSaved"
+            @open-workspace="openWorkspace"
+          />
           <DashboardPage
-            v-if="view === 'overview'"
+            v-else-if="view === 'overview'"
             :contracts="contracts"
             :today="today"
             @navigate="navigate"
             @new="createContract"
-            @open="editing = { ...$event }"
+            @open-workspace="openWorkspace"
           />
           <ContractsPage
             v-else-if="view === 'contracts'"
             :contracts="contracts"
+            :loading="contractsLoading"
+            :error-msg="contractsError"
             :today="today"
             @new="createContract"
             @open="editing = { ...$event }"
-            @delete="deleteContract"
-            @refresh="fetchContracts"
+            @open-workspace="openWorkspace"
+            @delete="requestDeleteContract"
+            @refresh="fetchContracts(false)"
           />
-          <ContractStudioPage v-else-if="view === 'studio'" @navigate="navigate" />
+          <ContractWorkspacePage
+            v-else-if="view === 'workspace'"
+            :contract-id="workspaceContractId"
+            :today="today"
+            @back="navigate('contracts')"
+            @edit-contract="editing = { ...$event }"
+            @navigate="navigate"
+            @updated="fetchContracts(true)"
+            @notify="notify"
+          />
+          <ContractStudioPage
+            v-else-if="view === 'studio'"
+            :contracts="contracts"
+            @navigate="navigate"
+            @open-workspace="openWorkspace"
+            @contract-created="fetchContracts(true)"
+          />
           <LegalPage
             v-else-if="view === 'laws'"
             :contracts="contracts"
-            @open-contract="editing = { ...$event }"
+            @open-contract="openWorkspace($event.id || $event)"
           />
           <CompliancePage
             v-else-if="view === 'compliance'"
@@ -505,7 +531,7 @@ function resetDemo() {
             v-else-if="view === 'deadlines'"
             :contracts="contracts"
             :today="today"
-            @open-contract="editing = { ...$event }"
+            @open-contract="openWorkspace($event.id || $event)"
           />
           <DeclarationsPage
             v-else-if="view === 'declarations'"
@@ -524,20 +550,19 @@ function resetDemo() {
             v-else-if="view === 'settings'"
             :health="health"
             :contract-count="contracts.length"
-            @refresh="() => { checkSystemHealth(); fetchContracts(); }"
-            @reset="resetDemo"
+            @refresh="initAfterAuth"
+            @reset="requestResetDemo"
+            @notify="notify"
           />
         </div>
 
-        <!-- Footer -->
         <footer>
-          <span>LEGALFLOW 2.0 · HỆ THỐNG QUẢN TRỊ & RÀ SOÁT HỢP ĐỒNG THÔNG MINH</span>
-          <span>Đồ án 4 thành viên: Đạt · Đan Trường · Sang · Hoàng · n8n Hybrid Engine</span>
+          <span>LEGALFLOW · HỆ THỐNG QUẢN TRỊ HỢP ĐỒNG & PHÁP CHẾ DOANH NGHIỆP</span>
+          <span>PostgreSQL · Node.js Express · Vue 3 · n8n Engine</span>
         </footer>
       </div>
     </main>
 
-    <!-- Modal Form -->
     <ContractForm
       v-if="editing"
       :contract="editing"
@@ -545,7 +570,16 @@ function resetDemo() {
       @save="saveContract"
     />
 
-    <!-- Toast Notification -->
+    <ConfirmModal
+      :open="confirmDialog.open"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :danger="confirmDialog.danger"
+      :loading="confirmBusy"
+      @cancel="confirmDialog.open = false"
+      @confirm="executeConfirmAction"
+    />
+
     <div v-if="toast" role="status" class="toast">{{ toast }}</div>
   </div>
 </template>

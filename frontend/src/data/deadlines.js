@@ -197,9 +197,9 @@ export function evaluateObligationUrgency(obligation, todayStr) {
     return {
       urgency: 'normal',
       label: `Còn ${days} ngày`,
-      color: '#94a3b8',
-      bg: 'rgba(255, 255, 255, 0.08)',
-      border: 'rgba(255, 255, 255, 0.15)',
+      color: '#64748b',
+      bg: 'rgba(148, 163, 184, 0.14)',
+      border: 'rgba(148, 163, 184, 0.35)',
       daysText: `${days} ngày nữa`,
       days
     };
