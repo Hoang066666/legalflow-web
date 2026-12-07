@@ -24,6 +24,10 @@ import {
   FileUp,
 } from "lucide-vue-next";
 import { parseDocument } from "../utils/documentParser.js";
+import ConfirmModal from "../components/ConfirmModal.vue";
+import { apiRequest, executeWorkflow, canEditLegal } from "../utils/apiClient.js";
+
+const confirmDeleteState = ref({ open: false, law: null, loading: false });
 
 const props = defineProps({
   contracts: {
@@ -135,12 +139,9 @@ async function loadImpactSummary(silent = false) {
   if (!silent) isLoadingImpactSummary.value = true;
   impactSummaryError.value = "";
   try {
-    const response = await fetch("/api/wf09/impact-summary", {
-      headers: { Accept: "application/json" },
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || !payload?.success || !payload?.data) {
-      throw new Error(payload?.message || `HTTP ${response.status}`);
+    const payload = await apiRequest("/api/wf09/impact-summary");
+    if (!payload?.success || !payload?.data) {
+      throw new Error(payload?.message || "Dữ liệu thống kê WF09 không hợp lệ.");
     }
     impactSummary.value = payload.data;
   } catch (error) {
@@ -157,12 +158,9 @@ async function loadLawImpactResults(lawId) {
   lawImpactScan.value = null;
   lawImpactResults.value = [];
   try {
-    const response = await fetch(`/api/laws/${encodeURIComponent(lawId)}/wf09-impacts`, {
-      headers: { Accept: "application/json" },
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || !payload?.success || !Array.isArray(payload?.data)) {
-      throw new Error(payload?.message || `HTTP ${response.status}`);
+    const payload = await apiRequest(`/api/laws/${encodeURIComponent(lawId)}/wf09-impacts`);
+    if (!payload?.success || !Array.isArray(payload?.data)) {
+      throw new Error(payload?.message || "Kết quả WF09 không hợp lệ.");
     }
     if (requestId === impactRequestId && selectedLaw.value?.id === lawId) {
       lawImpactResults.value = payload.data;
@@ -181,13 +179,7 @@ async function loadLaws() {
   isLoadingLaws.value = true;
   lawsError.value = "";
   try {
-    const response = await fetch("/api/laws", {
-      headers: { Accept: "application/json" },
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok) {
-      throw new Error(payload?.message || `HTTP ${response.status}`);
-    }
+    const payload = await apiRequest("/api/laws");
     if (!Array.isArray(payload)) throw new Error("Backend trả dữ liệu không hợp lệ.");
     laws.value = payload.map((law) => normalizeLawRecord(law));
     await loadImpactSummary();
@@ -200,11 +192,8 @@ async function loadLaws() {
 
 async function loadLawsSilent() {
   try {
-    const response = await fetch("/api/laws", {
-      headers: { Accept: "application/json" },
-    });
-    const payload = await response.json().catch(() => null);
-    if (response.ok && Array.isArray(payload)) {
+    const payload = await apiRequest("/api/laws");
+    if (Array.isArray(payload)) {
       laws.value = payload.map((law) => normalizeLawRecord(law));
       await loadImpactSummary(true);
     }
@@ -242,17 +231,9 @@ async function runWf08Summary(law) {
   wf08Error.value = "";
 
   try {
-    const response = await fetch("/n8n-webhook/wf08-law-summary", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ lawId: law.id }),
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || payload?.status !== "SUCCESS") {
-      throw new Error(payload?.message || `WF08 trả HTTP ${response.status}`);
+    const payload = await executeWorkflow("WF08", { lawId: law.id }, 150000);
+    if (payload?.status !== "SUCCESS") {
+      throw new Error(payload?.message || "WF08 không hoàn tất tạo tóm tắt.");
     }
 
     await loadLaws();
@@ -276,39 +257,27 @@ async function refreshWf07Research(law) {
   wf07ResearchError.value = "";
 
   try {
-    const researchResponse = await fetch("/api/legal-research", {
+    const researchPayload = await apiRequest("/api/legal-research", {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ code: law.code, title: law.title, issuer: law.issuer, sourceUrl: law.sourceUrl }),
+      timeoutMs: 90000,
+      body: { code: law.code, title: law.title, issuer: law.issuer, sourceUrl: law.sourceUrl },
     });
-    const researchPayload = await researchResponse.json().catch(() => null);
-    if (!researchResponse.ok || !researchPayload?.success || !researchPayload?.data?.researchContent) {
-      throw new Error(researchPayload?.message || `Tavily trả HTTP ${researchResponse.status}`);
+    if (!researchPayload?.success || !researchPayload?.data?.researchContent) {
+      throw new Error(researchPayload?.message || "Tavily không trích xuất được nội dung.");
     }
 
     const research = researchPayload.data;
-    const saveResponse = await fetch(`/api/laws/${encodeURIComponent(law.id)}`, {
+    const savePayload = await apiRequest(`/api/laws/${encodeURIComponent(law.id)}`, {
       method: "PUT",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+      body: {
         ...law,
         researchSummary: "",
         researchContent: research.researchContent,
         researchSources: research.sources,
         contentStatus: research.contentStatus,
         content: research.researchContent,
-      }),
+      },
     });
-    const savePayload = await saveResponse.json().catch(() => null);
-    if (!saveResponse.ok) {
-      throw new Error(savePayload?.message || `Không lưu được kết quả Tavily (HTTP ${saveResponse.status})`);
-    }
 
     await loadLaws();
     selectedLaw.value = laws.value.find((item) => item.id === law.id) || normalizeLawRecord(savePayload);
@@ -333,11 +302,7 @@ async function searchLegalApi() {
 
   try {
     const q = encodeURIComponent(apiSearchQuery.value.trim());
-    const response = await fetch(`/api/legal-documents?q=${q}&per_page=3`);
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload.message || `HTTP ${response.status}`);
-    }
+    const payload = await apiRequest(`/api/legal-documents?q=${q}&per_page=3`, { timeoutMs: 65000 });
     const docs = Array.isArray(payload.data) ? payload.data : [];
     if (docs.length) {
       apiSearchResults.value = docs.map((doc) => ({
@@ -381,19 +346,7 @@ async function handleApiIngest() {
   isApiIngesting.value = true;
   apiError.value = "";
   try {
-    const response = await fetch("/n8n-webhook/wf07-legal-collection", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ apiDocId: selected.apiId }),
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok) {
-      throw new Error(payload?.message || `WF07 n8n trả HTTP ${response.status}`);
-    }
-
+    const payload = await executeWorkflow("WF07", { apiDocId: selected.apiId }, 150000);
     const result = Array.isArray(payload)
       ? payload[0]?.json || payload[0]
       : payload?.data || payload;
@@ -504,21 +457,13 @@ function openEditLaw(law) {
 
 async function saveLawRecord(law) {
   const isEditing = Boolean(editingLawId.value);
-  const response = await fetch(
+  const payload = await apiRequest(
     isEditing ? `/api/laws/${encodeURIComponent(editingLawId.value)}` : "/api/laws",
     {
       method: isEditing ? "PUT" : "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(normalizeLawRecord(law)),
+      body: normalizeLawRecord(law),
     },
   );
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || `HTTP ${response.status}`);
-  }
   const saved = normalizeLawRecord(payload);
   const index = laws.value.findIndex((item) => item.id === saved.id);
   if (index >= 0) laws.value.splice(index, 1, saved);
@@ -527,25 +472,25 @@ async function saveLawRecord(law) {
   return saved;
 }
 
-async function deleteLaw(lawId) {
+function deleteLaw(lawId) {
   const target = laws.value.find((law) => law.id === lawId);
   if (!target) return;
+  confirmDeleteState.value = { open: true, law: target, loading: false };
+}
 
-  if (!confirm(`Xóa văn bản "${target.code} - ${target.title}" khỏi kho WF07?`)) {
-    return;
-  }
-
+async function confirmDeleteLaw() {
+  const target = confirmDeleteState.value.law;
+  if (!target) return;
+  confirmDeleteState.value.loading = true;
   try {
-    const response = await fetch(`/api/laws/${encodeURIComponent(lawId)}`, { method: "DELETE" });
-    if (!response.ok) {
-      const payload = await response.json();
-      throw new Error(payload.message || `HTTP ${response.status}`);
-    }
-    if (selectedLaw.value?.id === lawId) selectedLaw.value = null;
+    await apiRequest(`/api/laws/${encodeURIComponent(target.id)}`, { method: "DELETE" });
+    if (selectedLaw.value?.id === target.id) selectedLaw.value = null;
     await loadLaws();
     showToast(`Đã xóa văn bản ${target.code} khỏi database.`);
   } catch (error) {
     showToast(`Không thể xóa văn bản: ${error.message}`);
+  } finally {
+    confirmDeleteState.value = { open: false, law: null, loading: false };
   }
 }
 
@@ -671,20 +616,12 @@ async function runSingleLawImpactScan(law) {
   isScanning.value = true;
   lawImpactsError.value = "";
   try {
-    const response = await fetch("/n8n-webhook/wf09-impact-analysis", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ lawId: law.id, triggerMode: "MANUAL_SCAN" }),
-    });
-    const payload = await response.json().catch(() => null);
+    const payload = await executeWorkflow("WF09", { lawId: law.id, triggerMode: "MANUAL_SCAN" }, 120000);
     const result = Array.isArray(payload)
       ? payload[0]?.json || payload[0]
       : payload?.data || payload;
-    if (!response.ok || result?.status !== "SUCCESS") {
-      throw new Error(result?.message || `WF09 trả HTTP ${response.status}`);
+    if (result?.status !== "SUCCESS") {
+      throw new Error(result?.message || "WF09 không hoàn tất quét tác động.");
     }
     await Promise.all([loadLawImpactResults(law.id), loadLaws()]);
     const refreshedLaw = laws.value.find((item) => item.id === law.id);
@@ -768,18 +705,10 @@ async function runFullImpactScan() {
    if (!laws.value.length) throw new Error("Kho chưa có văn bản pháp luật để quét.");
    const reports = [];
    for (const law of laws.value) {
-     const response = await fetch("/n8n-webhook/wf09-impact-analysis", {
-       method: "POST",
-       headers: {
-         Accept: "application/json",
-         "Content-Type": "application/json",
-       },
-       body: JSON.stringify({ lawId: law.id, triggerMode: "MANUAL_SCAN_ALL" }),
-     });
-     const payload = await response.json().catch(() => null);
-     const result = Array.isArray(payload) ? payload[0] : payload;
-     if (!response.ok || result?.status !== "SUCCESS") {
-       throw new Error(result?.message || `WF09 trả HTTP ${response.status} khi quét ${law.code}.`);
+     const payload = await executeWorkflow("WF09", { lawId: law.id, triggerMode: "MANUAL_SCAN_ALL" }, 120000);
+     const result = Array.isArray(payload) ? (payload[0]?.json || payload[0]) : (payload?.data || payload);
+     if (result?.status !== "SUCCESS") {
+       throw new Error(result?.message || `WF09 thất bại khi quét ${law.code}.`);
      }
      reports.push(result);
    }
@@ -839,7 +768,7 @@ async function runFullImpactScan() {
           </p>
         </div>
       </div>
-      <div class="scope-actions">
+      <div v-if="canEditLegal" class="scope-actions">
         <button class="button secondary" :disabled="isScanning" @click="runFullImpactScan">
           <RefreshCw :size="15" :class="{ 'spin-icon': isScanning }" />
           {{ isScanning ? "Đang quét…" : "Quét tác động" }}
@@ -1048,6 +977,7 @@ async function runFullImpactScan() {
                     Chi tiết <ArrowUpRight :size="14" />
                   </button>
                   <button
+                    v-if="canEditLegal"
                     class="button secondary"
                     style="min-height: 32px; padding: 4px 8px; font-size: 10px"
                     @click="openEditLaw(law)"
@@ -1055,6 +985,7 @@ async function runFullImpactScan() {
                     Sửa
                   </button>
                   <button
+                    v-if="canEditLegal"
                     class="button secondary"
                     style="min-height: 32px; padding: 4px 8px; font-size: 10px; color: #b42318"
                     @click="deleteLaw(law.id)"
@@ -1073,7 +1004,7 @@ async function runFullImpactScan() {
         <div v-else-if="!lawsError && !filteredLaws.length" class="empty-laws-state">
           <BookOpen :size="32" style="margin: 0 auto 8px; opacity: 0.5; display: block;" />
           <p>{{ query ? "Không tìm thấy văn bản phù hợp với từ khóa." : "Chưa có văn bản quy phạm pháp luật nào trong cơ sở dữ liệu." }}</p>
-          <div v-if="!query" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
+          <div v-if="!query && canEditLegal" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
             <button class="button primary small" @click="openCreateLawModal">
               <PlusCircle :size="14" />
               Tạo văn bản mới
@@ -1166,6 +1097,7 @@ async function runFullImpactScan() {
               }}
             </span>
             <button
+              v-if="canEditLegal"
               class="button secondary research-refresh-button"
               :disabled="isWf07ResearchRunning"
               @click="refreshWf07Research(selectedLaw)"
@@ -1206,6 +1138,7 @@ async function runFullImpactScan() {
               }}
             </span>
             <button
+              v-if="canEditLegal"
               class="button primary"
               :disabled="isWf08Running"
               @click="runWf08Summary(selectedLaw)"
@@ -1287,6 +1220,7 @@ async function runFullImpactScan() {
                 Tải kết quả
               </button>
               <button
+                v-if="canEditLegal"
                 class="button primary"
                 :disabled="isScanning"
                 @click="runSingleLawImpactScan(selectedLaw)"
@@ -1668,11 +1602,11 @@ async function runFullImpactScan() {
               :style="{
                 cursor: 'pointer',
                 background:
-                  apiSelectedIndex === idx ? '#eef6ff' : '#fbfcfe',
+                  apiSelectedIndex === idx ? 'rgba(59, 130, 246, 0.14)' : 'var(--color-surface)',
                 border:
                   apiSelectedIndex === idx
                     ? '2px solid #3b82f6'
-                    : '1px solid #e8eaed',
+                    : '1px solid var(--color-border)',
                 marginBottom: '8px',
               }"
               @click="apiSelectedIndex = idx"
@@ -1684,7 +1618,7 @@ async function runFullImpactScan() {
                   style="margin: 0; accent-color: #3b82f6"
                 />
                 <div style="flex: 1">
-                  <b style="font-size: 11px; color: #1a1a2e">{{
+                  <b style="font-size: 11px; color: var(--color-text-main)">{{
                     doc.code
                   }}</b>
                   <span
@@ -1693,8 +1627,8 @@ async function runFullImpactScan() {
                       margin-left: 6px;
                       padding: 2px 6px;
                       border-radius: 999px;
-                      background: #e8f5e9;
-                      color: #15803d;
+                      background: rgba(16, 185, 129, 0.15);
+                      color: #10b981;
                       font-size: 9px;
                     "
                     >Đã có trong kho</span
@@ -1702,7 +1636,7 @@ async function runFullImpactScan() {
                   <span
                     style="
                       font-size: 10px;
-                      color: #666;
+                      color: var(--color-text-muted);
                       margin-left: 6px;
                     "
                     >{{ doc.type }}</span
@@ -1756,6 +1690,16 @@ async function runFullImpactScan() {
       </div>
     </div>
     </Teleport>
+
+    <ConfirmModal
+      :open="confirmDeleteState.open"
+      title="Xóa văn bản pháp luật?"
+      :message="confirmDeleteState.law ? `Xóa văn bản ${confirmDeleteState.law.code} — ${confirmDeleteState.law.title} khỏi PostgreSQL?` : ''"
+      confirm-text="Xóa văn bản"
+      :loading="confirmDeleteState.loading"
+      @cancel="confirmDeleteState.open = false"
+      @confirm="confirmDeleteLaw"
+    />
 
     <!-- Toast thông báo cục bộ -->
     <transition name="fade">

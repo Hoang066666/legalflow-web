@@ -4,8 +4,28 @@
 -- Hỗ trợ đầy đủ các luồng: WF07-WF09 (Pháp luật) & WF10-WF12 (Tuân thủ & Thời hạn)
 -- =====================================================================
 
--- Bật extension UUID nếu cần
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- PostgreSQL 13+ built-in gen_random_uuid() is available if needed without external extensions
+
+CREATE TABLE IF NOT EXISTS users (
+    id VARCHAR(64) PRIMARY KEY,
+    username VARCHAR(80) UNIQUE NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    role VARCHAR(30) NOT NULL DEFAULT 'legal' CHECK (role IN ('admin', 'legal', 'finance', 'viewer')),
+    department VARCHAR(150) DEFAULT 'Phòng Pháp chế',
+    password_hash TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash VARCHAR(128) PRIMARY KEY,
+    user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    user_agent TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
 
 -- 1. BẢNG CONTRACTS (Hợp đồng đang quản lý trong hệ thống)
 CREATE TABLE IF NOT EXISTS contracts (
@@ -13,12 +33,31 @@ CREATE TABLE IF NOT EXISTS contracts (
     title VARCHAR(255) NOT NULL,
     partner VARCHAR(255) NOT NULL,
     type VARCHAR(100) NOT NULL,               -- 'Dịch vụ', 'Thương mại', 'Dân sự', 'Lao động'
-    stage VARCHAR(50) NOT NULL DEFAULT 'draft',-- 'draft', 'signed', 'in_progress'
+    stage VARCHAR(50) NOT NULL DEFAULT 'draft',-- 'draft', 'in_progress', 'signed', 'archived', 'terminated'
     start_date DATE,
     end_date DATE,
     content TEXT,
+    contract_value NUMERIC,
+    currency VARCHAR(20) DEFAULT 'VND',
+    risk_level VARCHAR(20) DEFAULT 'LOW',
+    summary TEXT,
+    created_by VARCHAR(100),
+    updated_by VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contract_documents (
+    id VARCHAR(64) PRIMARY KEY,
+    contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    file_ext VARCHAR(20) NOT NULL,
+    mime_type VARCHAR(150),
+    file_size BIGINT NOT NULL DEFAULT 0,
+    line_count INTEGER NOT NULL DEFAULT 0,
+    extracted_text TEXT,
+    uploaded_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 2. BẢNG CONTRACT_CLAUSES (Điều khoản hợp đồng chi tiết - Đầu vào từ WF02)
@@ -28,7 +67,41 @@ CREATE TABLE IF NOT EXISTS contract_clauses (
     clause_number VARCHAR(50),
     clause_title VARCHAR(255) NOT NULL,
     clause_content TEXT NOT NULL,
+    start_line INTEGER,
+    end_line INTEGER,
+    risk_level VARCHAR(20) DEFAULT 'LOW',
+    notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS contract_versions (
+    id VARCHAR(64) PRIMARY KEY,
+    contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    version_number INTEGER NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    partner VARCHAR(255) NOT NULL,
+    type VARCHAR(100) NOT NULL,
+    stage VARCHAR(50) NOT NULL,
+    start_date DATE,
+    end_date DATE,
+    content TEXT,
+    change_note TEXT,
+    changed_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT unique_contract_version UNIQUE (contract_id, version_number)
+);
+
+CREATE TABLE IF NOT EXISTS contract_risk_reviews (
+    id VARCHAR(64) PRIMARY KEY,
+    contract_id VARCHAR(64) NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    issues JSONB NOT NULL DEFAULT '[]'::jsonb,
+    summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+    overall_risk VARCHAR(20) NOT NULL DEFAULT 'LOW',
+    model_name VARCHAR(100),
+    notes TEXT,
+    reviewed_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3. BẢNG LAWS (Văn bản quy phạm pháp luật - Quản trị bởi WF07 & WF08)
@@ -77,6 +150,18 @@ CREATE TABLE IF NOT EXISTS contract_law_impacts (
     CONSTRAINT unique_law_contract UNIQUE (law_id, contract_id)
 );
 
+CREATE TABLE IF NOT EXISTS compliance_criteria (
+    id VARCHAR(50) PRIMARY KEY,
+    category_id VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    law_reference VARCHAR(255),
+    importance VARCHAR(30) NOT NULL DEFAULT 'Quan trọng',
+    description TEXT,
+    keywords JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_custom BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 5. BẢNG CONTRACT_COMPLIANCE_CHECKS (Checklist tuân thủ hợp đồng - Kết quả từ WF10)
 CREATE TABLE IF NOT EXISTS contract_compliance_checks (
     id SERIAL PRIMARY KEY,
@@ -90,6 +175,13 @@ CREATE TABLE IF NOT EXISTS contract_compliance_checks (
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_contract_criteria UNIQUE (contract_id, criteria_id)
+);
+
+CREATE TABLE IF NOT EXISTS contract_compliance_meta (
+    contract_id VARCHAR(64) PRIMARY KEY REFERENCES contracts(id) ON DELETE CASCADE,
+    general_note TEXT,
+    updated_by VARCHAR(100),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 6. BẢNG CONTRACT_OBLIGATIONS (Theo dõi thời hạn và nghĩa vụ hợp đồng - Quản trị bởi WF11)
@@ -116,9 +208,10 @@ CREATE TABLE IF NOT EXISTS contract_alerts (
     id SERIAL PRIMARY KEY,
     alert_id VARCHAR(64) UNIQUE NOT NULL,
     contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
-    source VARCHAR(50) NOT NULL, -- 'compliance', 'deadline', 'law_change', 'contract_risk'
+    source VARCHAR(50) NOT NULL, -- 'compliance', 'deadline', 'law_change', 'contract_risk', 'declaration'
     severity VARCHAR(20) NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
     title VARCHAR(255) NOT NULL,
+    description TEXT,
     financial_risk TEXT,
     legal_basis TEXT,
     recommendation TEXT,
@@ -130,12 +223,26 @@ CREATE TABLE IF NOT EXISTS contract_alerts (
 -- 8. BẢNG AUDIT_LOGS (Nhật ký xử lý tự động n8n)
 CREATE TABLE IF NOT EXISTS system_audit_logs (
     id SERIAL PRIMARY KEY,
-    workflow_code VARCHAR(20) NOT NULL,       -- 'WF07', 'WF08', 'WF09', 'WF10', 'WF11', 'WF12'
+    workflow_code VARCHAR(20) NOT NULL,       -- 'WF01'..'WF14'
     event_type VARCHAR(100) NOT NULL,
     status VARCHAR(50) NOT NULL,              -- 'SUCCESS', 'FAILED', 'WARNING'
     message TEXT,
     payload JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS workflow_runs (
+    id VARCHAR(64) PRIMARY KEY,
+    workflow_code VARCHAR(20) NOT NULL,
+    trigger_source VARCHAR(50) NOT NULL DEFAULT 'UI',
+    status VARCHAR(20) NOT NULL CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED')),
+    input_summary JSONB,
+    output_summary JSONB,
+    error_message TEXT,
+    duration_ms INTEGER,
+    executed_by VARCHAR(100),
+    started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP WITH TIME ZONE
 );
 
 -- =====================================================================
@@ -199,15 +306,15 @@ ON CONFLICT (contract_id, title) DO UPDATE
 SET due_date = EXCLUDED.due_date, urgency = EXCLUDED.urgency, status = EXCLUDED.status;
 
 -- Seed danh sách cảnh báo điều hành & rủi ro (WF12)
-INSERT INTO contract_alerts (alert_id, contract_id, source, severity, title, financial_risk, legal_basis, recommendation, assigned_to, status)
+INSERT INTO contract_alerts (alert_id, contract_id, source, severity, title, description, financial_risk, legal_basis, recommendation, assigned_to, status)
 VALUES
-('ALT-001', 'demo-1', 'compliance', 'critical', 'Mức phạt vi phạm 10% vượt quá trần luật định 8%', '48.000.000 VNĐ (Nguy cơ điều khoản phạt bị vô hiệu khi khởi kiện)', 'Điều 301 Luật Thương mại 2005 & Án lệ số 42/2021/AL', 'Ký Phụ lục sửa đổi điều khoản phạt vi phạm về đúng mức 8% giá trị phần nghĩa vụ bị vi phạm.', 'Hoàng (Phòng Pháp chế)', 'new'),
-('ALT-002', 'demo-2', 'deadline', 'critical', 'Quá hạn thanh toán phí dịch vụ Tháng 11/2026', '25.000.000 VNĐ gốc + Lãi chậm trả theo lãi suất nợ quá hạn bình quân', 'Điều 3 Hợp đồng & Điều 306 Luật Thương mại (Lãi chậm trả)', 'Thúc đẩy Kế toán đối soát hóa đơn điện tử và chuyển khoản ngay trong ngày làm việc tiếp theo.', 'Phòng Kế toán & Hoàng (Pháp chế)', 'in_progress'),
-('ALT-003', 'demo-1', 'deadline', 'warning', 'Sắp đến hạn thanh toán Đợt 1 (Tạm ứng 30% sau 3 ngày)', '144.000.000 VNĐ', 'Điều 2 Hợp đồng & Nghị định 123/2020/NĐ-CP về hóa đơn chứng từ', 'Gửi email tự động nhắc nhở đối tác xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.', 'Hoàng (Pháp chế)', 'new'),
-('ALT-004', 'demo-2', 'deadline', 'warning', 'Cần gửi thông báo gia hạn/thanh lý hợp đồng trước ngày 01/12/2026', '300.000.000 VNĐ (Phí dịch vụ cả năm nếu bị tự động gia hạn)', 'Điều 4 Hợp đồng — Điều kiện gia hạn tự động', 'Lấy ý kiến bộ phận IT nội bộ về chất lượng dịch vụ trước ngày 20/11 để kịp ra quyết định.', 'Ban Mua sắm & Hoàng (Pháp chế)', 'new'),
-('ALT-005', 'demo-3', 'compliance', 'info', 'Thời hạn bảo mật dữ liệu kéo dài 2 năm sau thanh lý hợp đồng', 'Rủi ro rò rỉ dữ liệu nghiên cứu độc quyền', 'Điều 387 Bộ luật Dân sự 2015 & Luật An ninh mạng 2018', 'Lưu trữ hồ sơ chứng minh thu hồi quyền truy cập API vào kho tài liệu an toàn.', 'Đội ngũ Bảo mật & Pháp chế', 'resolved')
+('ALT-001', 'demo-1', 'compliance', 'critical', 'Mức phạt vi phạm 10% vượt quá trần luật định 8%', 'Điều 4 của Hợp đồng thiết kế website quy định phạt 10% tổng giá trị hợp đồng khi chậm bàn giao, vượt trần tối đa 8% phần nghĩa vụ bị vi phạm.', '48.000.000 VNĐ (Nguy cơ điều khoản phạt bị vô hiệu khi khởi kiện)', 'Điều 301 Luật Thương mại 2005 & Án lệ số 42/2021/AL', 'Ký Phụ lục sửa đổi điều khoản phạt vi phạm về đúng mức 8% giá trị phần nghĩa vụ bị vi phạm.', 'Hoàng (Phòng Pháp chế)', 'new'),
+('ALT-002', 'demo-2', 'deadline', 'critical', 'Quá hạn thanh toán phí dịch vụ Tháng 11/2026', 'Khoản thanh toán phí bảo trì 25.000.000 VNĐ đã vượt mốc hạn ngày 04/11/2026 nhưng chưa xác nhận chuyển khoản.', '25.000.000 VNĐ gốc + Lãi chậm trả theo lãi suất nợ quá hạn bình quân', 'Điều 3 Hợp đồng & Điều 306 Luật Thương mại (Lãi chậm trả)', 'Thúc đẩy Kế toán đối soát hóa đơn điện tử và chuyển khoản ngay trong ngày làm việc tiếp theo.', 'Phòng Kế toán & Hoàng (Pháp chế)', 'in_progress'),
+('ALT-003', 'demo-1', 'deadline', 'warning', 'Sắp đến hạn thanh toán Đợt 1 (Tạm ứng 30% sau 3 ngày)', 'Theo Điều 2 hợp đồng, Bên thuê cần thanh toán tạm ứng đợt 1 trước 08/11/2026 để kích hoạt tiến độ.', '144.000.000 VNĐ', 'Điều 2 Hợp đồng & Nghị định 123/2020/NĐ-CP về hóa đơn chứng từ', 'Gửi email tự động nhắc nhở đối tác xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.', 'Hoàng (Pháp chế)', 'new'),
+('ALT-004', 'demo-2', 'deadline', 'warning', 'Cần gửi thông báo gia hạn/thanh lý hợp đồng trước ngày 01/12/2026', 'Điều 4 yêu cầu thông báo bằng văn bản trước tối thiểu 30 ngày nếu không muốn gia hạn tự động năm 2027.', '300.000.000 VNĐ (Phí dịch vụ cả năm nếu bị tự động gia hạn)', 'Điều 4 Hợp đồng — Điều kiện gia hạn tự động', 'Lấy ý kiến bộ phận IT nội bộ về chất lượng dịch vụ trước ngày 20/11 để kịp ra quyết định.', 'Ban Mua sắm & Hoàng (Pháp chế)', 'new'),
+('ALT-005', 'demo-3', 'compliance', 'info', 'Thời hạn bảo mật dữ liệu kéo dài 2 năm sau thanh lý hợp đồng', 'Các bên cần duy trì kiểm soát truy cập dữ liệu bí mật kinh doanh trong suốt 24 tháng kể từ ngày thanh lý.', 'Rủi ro rò rỉ dữ liệu nghiên cứu độc quyền', 'Điều 387 Bộ luật Dân sự 2015 & Luật An ninh mạng 2018', 'Lưu trữ hồ sơ chứng minh thu hồi quyền truy cập API vào kho tài liệu an toàn.', 'Đội ngũ Bảo mật & Pháp chế', 'resolved')
 ON CONFLICT (alert_id) DO UPDATE
-SET severity = EXCLUDED.severity, financial_risk = EXCLUDED.financial_risk;
+SET severity = EXCLUDED.severity, description = EXCLUDED.description, financial_risk = EXCLUDED.financial_risk;
 
 -- =====================================================================
 -- BỔ SUNG BẢNG CHO CỤM WF04 - WF06 (SOẠN THẢO, TÓM TẮT & SO SÁNH HĐ)
@@ -366,6 +473,17 @@ CREATE TABLE IF NOT EXISTS mandatory_declarations (
     notes TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS declaration_attachments (
+    id VARCHAR(64) PRIMARY KEY,
+    declaration_id INTEGER NOT NULL REFERENCES mandatory_declarations(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(150),
+    file_size BIGINT NOT NULL DEFAULT 0,
+    content_text TEXT,
+    uploaded_by VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 INSERT INTO mandatory_declarations (

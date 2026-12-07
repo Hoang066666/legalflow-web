@@ -216,7 +216,7 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
  * Tính toán số liệu tổng kết Báo cáo Giám đốc (Executive Report Stats)
  */
 export function calculateExecutiveSummary(contracts = [], alerts = [], obligations = []) {
-  const totalContracts = contracts.length || 1;
+  const totalContracts = contracts.length;
   const criticalCount = alerts.filter(a => a.severity === 'critical' && a.status !== 'resolved').length;
   const warningCount = alerts.filter(a => a.severity === 'warning' && a.status !== 'resolved').length;
   const resolvedCount = alerts.filter(a => a.status === 'resolved').length;

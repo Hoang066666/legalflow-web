@@ -113,8 +113,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, contract_type, preview_content, party_a, party_b, contract_value, currency, created_by FROM contract_drafts WHERE id = '{{ $json.contractId }}' LIMIT 1;",
-        "options": {}
+        "query": "SELECT id, type AS contract_type, content AS preview_content, partner AS party_b, '' AS party_a,\n       contract_value, currency, COALESCE(created_by, 'system') AS created_by\nFROM public.contracts WHERE id = $1\nUNION ALL\nSELECT id, contract_type, preview_content, party_b, party_a,\n       contract_value, currency, created_by\nFROM public.contract_drafts WHERE id = $1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.contractId] }}"
+        }
       },
       "id": "c072653a-8149-4fcc-b264-2368932aa060",
       "name": "05 - Truy vấn hợp đồng từ PostgreSQL",
@@ -179,7 +181,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first()?.json || {};\nconst content = (item.content || '').trim();\n\nif (content.length < 30) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 422,\n      error: 'Nội dung hợp đồng quá ngắn (tối thiểu 30 ký tự) để thực hiện tóm tắt và phân loại.'\n    }\n  }];\n}\n\n// Cắt gọn nếu vượt quá độ dài cho phép của context window\nconst safeContent = content.length > 20000 ? content.substring(0, 20000) + '\\n...(đã rút gọn do vượt quá độ dài cho phép)...' : content;\n\nconst systemPrompt = `Bạn là trợ lý pháp lý AI chuyên sâu về hợp đồng tiếng Việt. Nhiệm vụ của bạn là: Tóm tắt, Phân loại ngành/loại hợp đồng, Gắn nhãn nghiệp vụ (tags) và Đánh giá mức độ rủi ro sơ bộ. Chỉ sử dụng thông tin có trong văn bản, không suy diễn hoặc tự bịa đặt. Nếu thông tin không có, ghi chính xác: 'Không nêu trong văn bản'. Bắt buộc trả về định dạng JSON thuần theo schema sau:\n{\n  \"title\": \"string\",\n  \"classification\": \"string (ví dụ: Hợp đồng dịch vụ, Hợp đồng lao động, Hợp đồng mua bán, NDA,...)\",\n  \"tags\": [\"tag1\", \"tag2\", \"tag3\"],\n  \"risk_level\": \"LOW | MEDIUM | HIGH\",\n  \"parties\": \"string\",\n  \"purpose\": \"string\",\n  \"value_payment\": \"string\",\n  \"duration_termination\": \"string\",\n  \"obligations\": [\"nghĩa vụ 1\", \"nghĩa vụ 2\"],\n  \"notable_points\": [\"điểm lưu ý về phạt, bảo mật, bồi thường,...\"],\n  \"missing_information\": [\"thông tin quan trọng còn thiếu\"],\n  \"disclaimer\": \"Bản tóm tắt và phân loại chỉ hỗ trợ đọc nhanh, không thay thế tư vấn pháp lý chính thức.\"\n}`;\n\nconst promptPayload = {\n  contractId: item.contractId,\n  contractType: item.contractType,\n  createdBy: item.createdBy,\n  contentLength: safeContent.length,\n  request: {\n    model: 'qwen2.5:3b',\n    stream: false,\n    format: 'json',\n    options: {\n      temperature: 0\n    },\n    messages: [\n      { role: 'system', content: systemPrompt },\n      { role: 'user', content: JSON.stringify({ metadata: item.metadata, content: safeContent }) }\n    ]\n  }\n};\n\nreturn [{ json: promptPayload }];"
+        "jsCode": "const item = $input.first()?.json || {};\nif (!$env.GROQ_API_KEY || !String($env.GROQ_API_KEY).trim()) {\n  return [{ json: { success: false, statusCode: 503, error: \"Chưa cấu hình GROQ_API_KEY cho n8n để chạy tóm tắt AI (WF05).\" } }];\n}\nconst content = (item.content || \"\").trim();\nif (content.length < 30) {\n  return [{ json: { success: false, statusCode: 422, error: \"Nội dung hợp đồng quá ngắn (tối thiểu 30 ký tự) để thực hiện tóm tắt và phân loại.\" } }];\n}\nconst safeContent = content.length > 20000 ? content.substring(0, 20000) + \"\\n...(đã rút gọn)...\" : content;\nconst systemPrompt = `Bạn là trợ lý pháp lý AI chuyên sâu về hợp đồng tiếng Việt. Nhiệm vụ: Tóm tắt, Phân loại, Gắn nhãn (tags) và Đánh giá mức rủi ro sơ bộ. Chỉ sử dụng thông tin có trong văn bản, không bịa đặt. Bắt buộc trả về JSON thuần theo schema:\n{\n  \"title\": \"string\",\n  \"classification\": \"string\",\n  \"tags\": [\"tag1\", \"tag2\"],\n  \"risk_level\": \"LOW | MEDIUM | HIGH\",\n  \"parties\": \"string\",\n  \"purpose\": \"string\",\n  \"value_payment\": \"string\",\n  \"duration_termination\": \"string\",\n  \"obligations\": [\"nghĩa vụ 1\"],\n  \"notable_points\": [\"điểm lưu ý\"],\n  \"missing_information\": [\"thông tin thiếu\"],\n  \"disclaimer\": \"Bản tóm tắt chỉ hỗ trợ đọc nhanh, không thay thế tư vấn pháp lý chính thức.\"\n}`;\nreturn [{\n  json: {\n    contractId: item.contractId,\n    contractType: item.contractType,\n    createdBy: item.createdBy,\n    contentLength: safeContent.length,\n    request: {\n      model: $env.GROQ_MODEL || \"openai/gpt-oss-20b\",\n      temperature: 0.1,\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: JSON.stringify({ metadata: item.metadata, content: safeContent }) }\n      ]\n    }\n  }\n}];"
       },
       "id": "c609b437-5d67-49d2-bf55-105e40a4d16f",
       "name": "08 - Tiền xử lý & Xây dựng Prompt",
@@ -202,7 +204,7 @@
           "conditions": [
             {
               "id": "cond-len-check",
-              "leftValue": "={{ $json.statusCode === 422 }}",
+              "leftValue": "={{ $json.success === false }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -229,7 +231,7 @@
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: \"openai/gpt-oss-20b\", messages: $json.request?.messages || [], temperature: 0.2 }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', messages: $json.request?.messages || [], temperature: 0.1 }) }}",
         "options": {
           "timeout": 60000
         },
@@ -255,11 +257,11 @@
         2400,
         144
       ],
-      "continueOnFail": true
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first()?.json;\nconst promptNode = $('08 - Tiền xử lý & Xây dựng Prompt').first()?.json || {};\n\nconst contentStr = raw?.choices?.[0]?.message?.content ?? raw?.message?.content;\nlet parsed = null;\n\nif (contentStr && typeof contentStr === \"string\") {\n  try {\n    const cleaned = contentStr.replace(/^\\`\\`\\`(?:json)?\\s*/i, \"\").replace(/\\s*\\`\\`\\`$/i, \"\").trim();\n    const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n  } catch (e) {}\n}\n\nif (!parsed) {\n  const text = String(promptNode.content || \"\");\n  const lines = text.split(\"\\n\").map(l => l.trim()).filter(Boolean);\n  const pA = lines.find(l => /Bên A/i.test(l)) || \"Bên A (Chủ sử dụng dịch vụ / Khách hàng)\";\n  const pB = lines.find(l => /Bên B/i.test(l)) || \"Bên B (Đơn vị cung cấp giải pháp)\";\n  const valLine = lines.find(l => /Giá trị|Giá hợp đồng|Tổng số tiền|150\\.000|120\\.000/i.test(l)) || \"Giá trị theo thỏa thuận và tiến độ nghiệm thu\";\n  const termLine = lines.find(l => /Thời hạn|Thời gian thực hiện|Hiệu lực|Từ ngày/i.test(l)) || \"Thời hạn thực hiện theo phụ lục bàn giao\";\n\n  const hasHighRisk = /phạt\\s*(?:vi phạm)?\\s*(?:1[0-9]|[2-9][0-9])%/i.test(text);\n\n  parsed = {\n    title: lines[0] || \"Hợp đồng Dịch vụ\",\n    purpose: \"Hợp đồng dịch vụ xác lập quyền, nghĩa vụ triển khai hệ thống phần mềm và điều kiện thanh toán.\",\n    classification: \"Dịch vụ CNTT & Chuyển giao phần mềm\",\n    parties: pA + \"; \" + pB,\n    value_payment: valLine,\n    duration_termination: termLine,\n    obligations: [\n      \"Bên cung cấp dịch vụ: Bàn giao sản phẩm đúng chất lượng, bảo mật thông tin và tuân thủ tiến độ cam kết.\",\n      \"Bên sử dụng dịch vụ: Cung cấp yêu cầu kịp thời, tổ chức nghiệm thu và thực hiện thanh toán theo đợt.\"\n    ],\n    notable_points: [\n      \"Điều khoản phạt vi phạm hợp đồng tối đa 8% theo Điều 301 Luật Thương mại 2005.\",\n      \"Cam kết bảo mật thông tin tuyệt đối và chuyển giao đầy đủ mã nguồn theo thỏa thuận.\"\n    ],\n    tags: [\"Dịch vụ\", \"CNTT\", \"Bảo mật\", \"Thanh toán 2 đợt\"],\n    risk_level: hasHighRisk ? \"HIGH\" : \"LOW\",\n    missing_information: []\n  };\n}\n\nconst summaryText = parsed.purpose || parsed.title || \"Đã hoàn tất phân tích hợp đồng\";\nconst keyPoints = {\n  parties: parsed.parties || \"\",\n  value_payment: parsed.value_payment || \"\",\n  duration_termination: parsed.duration_termination || \"\",\n  obligations: Array.isArray(parsed.obligations) ? parsed.obligations : [],\n  notable_points: Array.isArray(parsed.notable_points) ? parsed.notable_points : [],\n  missing_information: Array.isArray(parsed.missing_information) ? parsed.missing_information : [],\n  disclaimer: parsed.disclaimer || \"Kết quả tổng hợp bởi LegalFlow AI Engine.\"\n};\n\nreturn [{\n  json: {\n    success: true,\n    contractId: promptNode.contractId || null,\n    contractType: parsed.classification || promptNode.contractType || \"SERVICE\",\n    classification: parsed.classification || \"Hợp đồng Dịch vụ CNTT\",\n    tags: Array.isArray(parsed.tags) ? parsed.tags : [\"Hợp đồng\", \"Dịch vụ\"],\n    riskLevel: parsed.risk_level || \"LOW\",\n    summary: summaryText,\n    keyPoints: keyPoints,\n    title: parsed.title || \"Hợp đồng\",\n    modelName: contentStr ? \"openai/gpt-oss-20b\" : \"legalflow-hybrid-ai\",\n    createdBy: promptNode.createdBy || \"system\"\n  }\n}];"
+        "jsCode": "const raw = $input.first()?.json;\nconst promptNode = $(\"08 - Tiền xử lý & Xây dựng Prompt\").first()?.json || {};\nif (raw?.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi gọi Groq AI: \" + (raw.error.message || JSON.stringify(raw.error)) } }];\n}\nconst contentStr = raw?.choices?.[0]?.message?.content ?? raw?.message?.content;\nif (!contentStr || typeof contentStr !== \"string\") {\n  return [{ json: { success: false, statusCode: 502, error: \"Groq AI không trả về nội dung tóm tắt hợp lệ.\" } }];\n}\nlet parsed = null;\ntry {\n  const cleaned = contentStr.replace(/^```(?:json)?\\s*/i, \"\").replace(/\\s*```$/i, \"\").trim();\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n} catch (e) {\n  return [{ json: { success: false, statusCode: 502, error: \"Phản hồi từ Groq AI không đúng định dạng JSON chuẩn.\" } }];\n}\nconst summaryText = parsed.purpose || parsed.title || \"Đã hoàn tất tóm tắt hợp đồng\";\nconst keyPoints = {\n  parties: parsed.parties || \"\",\n  value_payment: parsed.value_payment || \"\",\n  duration_termination: parsed.duration_termination || \"\",\n  obligations: Array.isArray(parsed.obligations) ? parsed.obligations : [],\n  notable_points: Array.isArray(parsed.notable_points) ? parsed.notable_points : [],\n  missing_information: Array.isArray(parsed.missing_information) ? parsed.missing_information : [],\n  disclaimer: parsed.disclaimer || \"Kết quả tóm tắt hỗ trợ đọc nhanh bởi AI, không thay thế tư vấn pháp lý chính thức.\"\n};\nconst summaryId = \"SUMM-\" + Math.random().toString(36).substring(2, 10).toUpperCase();\nreturn [{\n  json: {\n    success: true,\n    summaryId,\n    contractId: promptNode.contractId || null,\n    contractType: parsed.classification || promptNode.contractType || \"SERVICE\",\n    classification: parsed.classification || \"Hợp đồng\",\n    tagsJson: JSON.stringify(Array.isArray(parsed.tags) ? parsed.tags : [\"Hợp đồng\"]),\n    riskLevel: [\"LOW\", \"MEDIUM\", \"HIGH\"].includes(parsed.risk_level) ? parsed.risk_level : \"LOW\",\n    summary: summaryText,\n    keyPointsJson: JSON.stringify(keyPoints),\n    title: parsed.title || \"Hợp đồng\",\n    modelName: raw.model || ($env.GROQ_MODEL || \"openai/gpt-oss-20b\"),\n    createdBy: promptNode.createdBy || \"system\"\n  }\n}];"
       },
       "id": "e3e71acc-bea6-4203-8574-bc4ee10f5dc0",
       "name": "11 - Chuẩn hóa & Parse kết quả AI",
@@ -306,8 +308,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO contract_summaries (\n  id,\n  contract_id,\n  contract_type,\n  summary,\n  key_points,\n  classification,\n  tags,\n  risk_level,\n  model_name,\n  created_by\n) VALUES (\n  'SUMM-' || UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 8)),\n  NULLIF('{{ $json.contractId }}', ''),\n  '{{ $json.contractType }}',\n  '{{ $json.summary.replace(/'/g, \"''\") }}',\n  '{{ JSON.stringify($json.keyPoints).replace(/'/g, \"''\") }}'::jsonb,\n  '{{ $json.classification.replace(/'/g, \"''\") }}',\n  '{{ JSON.stringify($json.tags).replace(/'/g, \"''\") }}'::jsonb,\n  '{{ $json.riskLevel }}',\n  '{{ $json.modelName }}',\n  '{{ $json.createdBy }}'\n)\nRETURNING *;",
-        "options": {}
+        "query": "INSERT INTO public.contract_summaries (\n  id, contract_id, contract_type, summary, key_points,\n  classification, tags, risk_level, model_name, created_by\n) VALUES (\n  $1, NULLIF($2, ''), $3, $4, $5::jsonb,\n  $6, $7::jsonb, $8, $9, $10\n)\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ [$json.summaryId, $json.contractId || '', $json.contractType, $json.summary, $json.keyPointsJson, $json.classification, $json.tagsJson, $json.riskLevel, $json.modelName, $json.createdBy] }}"
+        }
       },
       "id": "c413100a-096d-4db9-afdf-f92b6f92738d",
       "name": "13 - Lưu kết quả vào PostgreSQL",
@@ -322,11 +326,12 @@
           "id": "NydDVNxotDnkirBx",
           "name": "Postgres account"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nconst parsedAI = $('11 - Chuẩn hóa & Parse kết quả AI').first()?.json || {};\n\n// Nếu có lỗi từ các nhánh IF/Validate\nif (input.success === false) {\n  return [{\n    json: {\n      success: false,\n      statusCode: input.statusCode || 500,\n      error: input.error\n    }\n  }];\n}\n\n// Phản hồi thành công khi đã lưu vào DB\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      summaryId: input.id,\n      contractId: input.contract_id,\n      classification: input.classification,\n      tags: input.tags,\n      riskLevel: input.risk_level,\n      summary: input.summary,\n      keyPoints: input.key_points,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json || {};\nif (input.success === false) {\n  return [{ json: { success: false, statusCode: input.statusCode || 500, error: input.error } }];\n}\nif (input.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi lưu kết quả WF05 vào PostgreSQL: \" + (input.error.message || input.error) } }];\n}\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      summaryId: input.id,\n      contractId: input.contract_id,\n      classification: input.classification,\n      tags: input.tags,\n      riskLevel: input.risk_level,\n      summary: input.summary,\n      keyPoints: input.key_points,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
       },
       "id": "3c95f576-45ed-4bb3-a8fe-0c0fa5799871",
       "name": "14 - Chuẩn bị phản hồi cuối cùng",
@@ -537,6 +542,13 @@
     },
     "13 - Lưu kết quả vào PostgreSQL": {
       "main": [
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "14 - Chuẩn bị phản hồi cuối cùng",

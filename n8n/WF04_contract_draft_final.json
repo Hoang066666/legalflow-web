@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json || {};\nconst p = body.fields && typeof body.fields === \"object\" ? { ...body, ...body.fields } : body;\n\nconst required = [\"contractType\", \"partyA\", \"partyB\", \"startDate\"];\nconst missing = required.filter(k => !p[k] || (typeof p[k] === \"object\" ? !String(p[k].name || \"\").trim() : !String(p[k]).trim()));\n\nif (missing.length) {\n  return [{\n    json: {\n      ok: false,\n      statusCode: 422,\n      error: { code: \"REQUIRED_FIELDS_MISSING\", message: \"Thiếu thông tin bắt buộc: \" + missing.join(\", \"), missingFields: missing }\n    }\n  }];\n}\n\nconst partyA = typeof p.partyA === \"object\" ? p.partyA : { name: String(p.partyA), representative: \"Đại diện Bên A\", address: \"Việt Nam\" };\nconst partyB = typeof p.partyB === \"object\" ? p.partyB : { name: String(p.partyB), representative: \"Đại diện Bên B\", address: \"Việt Nam\" };\nconst contractValue = Number(String(p.contractValue || 0).replace(/[^0-9.-]/g, \"\")) || 0;\nconst cType = String(p.contractType).toUpperCase();\n\nreturn [{\n  json: {\n    ok: true,\n    draftId: \"DRAFT-\" + Math.random().toString(36).substring(2, 10).toUpperCase(),\n    contractType: cType,\n    templateId: \"TPL-\" + cType + \"-01\",\n    partyA,\n    partyB,\n    startDate: p.startDate,\n    endDate: p.endDate || \"\",\n    scope: p.scope || \"Thực hiện nội dung công việc theo thỏa thuận giữa hai bên.\",\n    contractValue,\n    currency: p.currency || \"VND\",\n    paymentTerms: p.paymentTerms || \"Thanh toán chuyển khoản theo tiến độ.\",\n    customNotes: p.customNotes || \"\",\n    createdBy: p.createdBy || \"system\"\n  }\n}];"
+        "jsCode": "const body = $input.first().json.body || $input.first().json || {};\nconst p = body.fields && typeof body.fields === \"object\" ? { ...body, ...body.fields } : body;\nconst required = [\"contractType\", \"partyA\", \"partyB\", \"startDate\"];\nconst missing = required.filter(k => !p[k] || (typeof p[k] === \"object\" ? !String(p[k].name || \"\").trim() : !String(p[k]).trim()));\nif (missing.length) {\n  return [{ json: { ok: false, statusCode: 422, error: { code: \"REQUIRED_FIELDS_MISSING\", message: \"Thiếu thông tin bắt buộc: \" + missing.join(\", \"), missingFields: missing } } }];\n}\nconst partyA = typeof p.partyA === \"object\" ? p.partyA : { name: String(p.partyA), representative: \"Đại diện Bên A\", address: \"Việt Nam\" };\nconst partyB = typeof p.partyB === \"object\" ? p.partyB : { name: String(p.partyB), representative: \"Đại diện Bên B\", address: \"Việt Nam\" };\nconst contractValue = Number(String(p.contractValue || 0).replace(/[^0-9.-]/g, \"\")) || 0;\nconst cType = String(p.contractType).toUpperCase();\nreturn [{\n  json: {\n    ok: true,\n    draftId: \"DRAFT-\" + Math.random().toString(36).substring(2, 10).toUpperCase(),\n    contractType: cType,\n    templateId: p.templateId || (\"TPL-\" + cType + \"-01\"),\n    title: p.title || \"\",\n    partyA,\n    partyB,\n    startDate: String(p.startDate).trim(),\n    endDate: p.endDate ? String(p.endDate).trim() : \"\",\n    scope: p.scope || \"Thực hiện nội dung công việc theo thỏa thuận giữa hai bên.\",\n    contractValue,\n    currency: p.currency || \"VND\",\n    paymentTerms: p.paymentTerms || \"Thanh toán chuyển khoản theo tiến độ.\",\n    customNotes: p.customNotes || \"\",\n    createdBy: p.createdBy || \"system\",\n    extraFields: p\n  }\n}];"
       },
       "id": "wf04-02",
       "name": "02 - Chuẩn hóa & Validate dữ liệu",
@@ -83,9 +83,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT template_code, title, content_template FROM legalflow.contract_templates WHERE contract_type = $1 AND is_active = true LIMIT 1;",
+        "query": "SELECT id, name, contract_type, template_content, placeholders, required_fields\nFROM public.contract_templates\nWHERE (id = $2 OR contract_type = $1) AND status = 'APPROVED'\nORDER BY CASE WHEN id = $2 THEN 0 ELSE 1 END\nLIMIT 1;",
         "options": {
-          "queryReplacement": "={{ [$json.contractType] }}"
+          "queryReplacement": "={{ [$json.contractType, $json.templateId || ''] }}"
         }
       },
       "id": "wf04-04",
@@ -103,11 +103,11 @@
         }
       },
       "alwaysOutputData": true,
-      "continueOnFail": true
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const data = $(\"02 - Chuẩn hóa & Validate dữ liệu\").first().json;\nconst tpl = $input.first()?.json || {};\n\nconst defaultTitles = {\n  SERVICE: \"HỢP ĐỒNG CUNG CẤP DỊCH VỤ\",\n  NDA: \"THỎA THUẬN BẢO MẬT THÔNG TIN (NDA)\",\n  LABOR: \"HỢP ĐỒNG LAO ĐỘNG\"\n};\nconst docTitle = (tpl.title || defaultTitles[data.contractType] || (\"HỢP ĐỒNG \" + data.contractType)).toUpperCase();\nconst formattedValue = Number(data.contractValue || 0).toLocaleString(\"vi-VN\") + \" \" + data.currency;\n\nconst previewContent = `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\n${docTitle}\nMã bản nháp: ${data.draftId}\n\nBên A (Bên sử dụng / Bên tiết lộ): ${data.partyA.name} (Đại diện: ${data.partyA.representative || \"Đại diện Bên A\"})\nBên B (Bên cung cấp / Bên nhận thông tin): ${data.partyB.name} (Đại diện: ${data.partyB.representative || \"Đại diện Bên B\"})\n\nĐiều 1: Phạm vi công việc & Nội dung thỏa thuận\n${data.scope}\n\nĐiều 2: Giá trị hợp đồng & Phương thức thanh toán\n- Tổng giá trị: ${formattedValue}\n- Phương thức thanh toán: ${data.paymentTerms}\n\nĐiều 3: Thời hạn hiệu lực\nTừ ngày ${data.startDate} đến ngày ${data.endDate || \"khi hoàn thành nghĩa vụ\"}.\n\nĐiều 4: Cam kết bảo mật & Phạt vi phạm\nHai bên cam kết thực hiện đúng các điều khoản đã thỏa thuận và bảo mật thông tin tuyệt đối. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm.${data.customNotes ? \"\\nGhi chú bổ sung: \" + data.customNotes : \"\"}`;\n\nreturn [{\n  json: {\n    ...data,\n    templateId: tpl.template_code || data.templateId,\n    status: \"DRAFT\",\n    previewContent\n  }\n}];"
+        "jsCode": "const data = $(\"02 - Chuẩn hóa & Validate dữ liệu\").first().json;\nconst tpl = $input.first()?.json || {};\nif (tpl.error) {\n  return [{ json: { ok: false, statusCode: 502, error: { code: \"DB_TEMPLATE_QUERY_FAILED\", message: \"Lỗi truy vấn mẫu hợp đồng PostgreSQL: \" + (tpl.error.message || tpl.error) } } }];\n}\nconst defaultTitles = { SERVICE: \"HỢP ĐỒNG CUNG CẤP DỊCH VỤ\", NDA: \"THỎA THUẬN BẢO MẬT THÔNG TIN (NDA)\", LABOR: \"HỢP ĐỒNG LAO ĐỘNG\" };\nconst docTitle = (data.title || tpl.name || defaultTitles[data.contractType] || (\"HỢP ĐỒNG \" + data.contractType)).trim();\nconst formattedValue = Number(data.contractValue || 0).toLocaleString(\"vi-VN\") + \" \" + data.currency;\nconst vars = {\n  partyA: data.partyA.name + (data.partyA.representative ? ` (Đại diện: ${data.partyA.representative})` : \"\"),\n  partyB: data.partyB.name + (data.partyB.representative ? ` (Đại diện: ${data.partyB.representative})` : \"\"),\n  scope: data.scope,\n  contractValue: formattedValue,\n  paymentTerms: data.paymentTerms,\n  startDate: data.startDate,\n  endDate: data.endDate || \"Khi hoàn thành nghĩa vụ\",\n  position: data.extraFields?.position || \"Nhân sự chuyên môn\",\n  workLocation: data.extraFields?.workLocation || \"Tại trụ sở công ty\",\n  contractTerm: data.extraFields?.contractTerm || \"Xác định thời hạn\",\n  salary: formattedValue,\n  allowances: data.extraFields?.allowances || \"Theo chính sách công ty\",\n  workingHours: data.extraFields?.workingHours || \"08 giờ/ngày (Thứ 2 - Thứ 6)\"\n};\nlet previewContent = \"\";\nif (tpl.template_content) {\n  previewContent = String(tpl.template_content).replace(/\\{\\{\\s*([a-zA-Z0-9_]+)\\s*\\}\\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`));\n  if (data.customNotes) previewContent += \"\\n\\nGhi chú bổ sung:\\n\" + data.customNotes;\n} else {\n  previewContent = `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\\nĐộc lập - Tự do - Hạnh phúc\\n\\n${docTitle.toUpperCase()}\\nMã bản nháp: ${data.draftId}\\n\\nBên A: ${vars.partyA}\\nBên B: ${vars.partyB}\\n\\nĐiều 1: Phạm vi công việc\\n${vars.scope}\\n\\nĐiều 2: Giá trị & Thanh toán\\n- Tổng giá trị: ${vars.contractValue}\\n- Phương thức thanh toán: ${vars.paymentTerms}\\n\\nĐiều 3: Thời hạn hiệu lực\\nTừ ngày ${vars.startDate} đến ngày ${vars.endDate}.${data.customNotes ? \"\\n\\nGhi chú: \" + data.customNotes : \"\"}`;\n}\nreturn [{\n  json: {\n    ...data,\n    templateId: tpl.id || data.templateId,\n    draftTitle: docTitle,\n    templateSource: tpl.id ? \"postgresql\" : \"default_fallback\",\n    inputDataJson: JSON.stringify({ scope: data.scope, paymentTerms: data.paymentTerms, customNotes: data.customNotes, partyA: data.partyA, partyB: data.partyB }),\n    status: \"DRAFT\",\n    previewContent\n  }\n}];"
       },
       "id": "wf04-05",
       "name": "05 - Lắp ráp nội dung bản nháp",
@@ -121,9 +121,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO legalflow.contract_drafts (draft_code, contract_type, party_a, party_b, contract_value, currency, start_date, end_date, draft_content, status, created_by) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, '')::date, NULLIF($8, '')::date, $9, 'DRAFT', $10) ON CONFLICT (draft_code) DO NOTHING RETURNING draft_code;",
+        "query": "INSERT INTO public.contract_drafts (\n  id, template_id, contract_type, title, party_a, party_b,\n  start_date, end_date, contract_value, currency, preview_content, input_data, status, created_by\n)\nVALUES (\n  $1, $2, $3, $4, $5, $6,\n  NULLIF($7, '')::date, NULLIF($8, '')::date, $9, $10, $11, $12::jsonb, 'DRAFT', $13\n)\nRETURNING *;",
         "options": {
-          "queryReplacement": "={{ [$json.draftId, $json.contractType, $json.partyA.name, $json.partyB.name, $json.contractValue, $json.currency, $json.startDate, $json.endDate, $json.previewContent, $json.createdBy] }}"
+          "queryReplacement": "={{ [$json.draftId, $json.templateId, $json.contractType, $json.draftTitle, $json.partyA.name, $json.partyB.name, $json.startDate, $json.endDate, $json.contractValue, $json.currency, $json.previewContent, $json.inputDataJson, $json.createdBy] }}"
         }
       },
       "id": "wf04-06",
@@ -140,11 +140,11 @@
           "name": "Postgres account"
         }
       },
-      "continueOnFail": true
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const draft = $(\"05 - Lắp ráp nội dung bản nháp\").first().json;\nconst { ok, ...cleanData } = draft;\nreturn [{\n  json: {\n    success: true,\n    data: cleanData\n  }\n}];"
+        "jsCode": "const saved = $input.first()?.json || {};\nif (saved.error || !saved.id) {\n  return [{ json: { success: false, statusCode: 502, error: { code: \"DB_SAVE_FAILED\", message: \"Không thể lưu bản nháp vào PostgreSQL: \" + (saved.error?.message || saved.error || \"Unknown error\") } } }];\n}\nconst draft = $(\"05 - Lắp ráp nội dung bản nháp\").first().json;\nconst { ok, extraFields, inputDataJson, ...cleanData } = draft;\nreturn [{ json: { success: true, statusCode: 200, data: { ...cleanData, id: saved.id, createdAt: saved.created_at } } }];"
       },
       "id": "wf04-07",
       "name": "07 - Đóng gói phản hồi",
@@ -160,7 +160,7 @@
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json) }}",
         "options": {
-          "responseCode": 200
+          "responseCode": "={{ $json.statusCode || 200 }}"
         }
       },
       "id": "wf04-08",
@@ -170,6 +170,19 @@
       "position": [
         1880,
         220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first()?.json || {};\nreturn [{ json: { success: false, statusCode: 502, error: { code: \"POSTGRES_ERROR\", message: err.error?.message || err.message || \"Lỗi kết nối hoặc thực thi PostgreSQL ở WF04.\" } } }];"
+      },
+      "id": "wf04-db-err",
+      "name": "04b - Lỗi truy vấn/lưu DB",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        460
       ]
     }
   ],
@@ -222,6 +235,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "04b - Lỗi truy vấn/lưu DB",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -244,6 +264,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "04b - Lỗi truy vấn/lưu DB",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -257,9 +284,21 @@
           }
         ]
       ]
+    },
+    "04b - Lỗi truy vấn/lưu DB": {
+      "main": [
+        [
+          {
+            "node": "08 - Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1"
-  }
+  },
+  "active": false
 }

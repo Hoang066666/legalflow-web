@@ -11,6 +11,20 @@ Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOY
 3. Nhập tiêu đề, đối tác và loại hợp đồng. Bấm **Lưu hợp đồng** rồi sao chép mã được trả về.
 4. Tải lại trang, vào lại **Tiếp nhận tài liệu**, dán mã và bấm **Mở theo mã**. Nội dung sẽ được đọc lại từ PostgreSQL mà không cần chọn lại file.
 
+## Bảo mật, Xác thực & Phân quyền (RBAC)
+
+- Hệ thống yêu cầu đăng nhập thực tế (lưu phiên trong bảng `users` và `user_sessions` của PostgreSQL) và bảo vệ toàn bộ API ghi/sửa/xóa cũng như cổng kích hoạt workflow n8n (`POST /api/workflows/:code/execute`).
+- Các vai trò được hỗ trợ:
+  - `admin` (Quản trị viên): Toàn quyền quản lý hợp đồng, quy trình, tài khoản người dùng (`SettingsPage`) và sao lưu/phục hồi CSDL (`/api/admin/backup`, `/api/admin/restore`).
+  - `legal` (Pháp chế): Tạo/sửa/xóa hợp đồng, điều khoản, phiên bản, văn bản pháp luật, đánh giá tuân thủ.
+  - `finance` (Kế toán / Nghiệp vụ): Quản lý thời hạn nghĩa vụ, hồ sơ kê khai bắt buộc, xử lý cảnh báo và kích hoạt kiểm tra định kỳ.
+  - `viewer` (Xem / Tra cứu): Chỉ xem dữ liệu, không có quyền ghi/sửa/xóa.
+- Tài khoản khởi tạo mặc định (tạo tự động trong `ensureSchema()` & `init.sql` khi triển khai mới — cần đổi mật khẩu ngay trên môi trường production):
+  - `admin` / `Admin@123456` (`admin`)
+  - `phapche` / `Legal@123456` (`legal`)
+  - `ketoan` / `Finance@123456` (`finance`)
+  - `viewer` / `Viewer@123456` (`viewer`)
+
 ## Chạy trên máy local
 
 **Yêu cầu:** Node.js 22, npm và Docker Compose.
@@ -21,7 +35,7 @@ Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOY
    cp -n .env.example .env
    ```
 
-   Mở `.env`, đặt `POSTGRES_PASSWORD` khớp với PostgreSQL đang sử dụng và đặt giá trị ngẫu nhiên cho `N8N_ENCRYPTION_KEY`. Nếu dùng lại dữ liệu PostgreSQL cũ, hãy dùng mật khẩu đã cấu hình cho cơ sở dữ liệu đó. Không commit `.env` hoặc đưa khóa API vào mã nguồn.
+   Mở `.env`, đặt `POSTGRES_PASSWORD`, `INTERNAL_API_SECRET`, `N8N_WEBHOOK_SECRET` và `N8N_ENCRYPTION_KEY` bảo mật. Không commit `.env` hoặc đưa khóa API lên Frontend.
 
 2. Từ thư mục gốc, khởi động PostgreSQL, API và n8n:
 
@@ -38,18 +52,20 @@ Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOY
    npm run dev
    ```
 
-Mở [LegalFlow](http://localhost:5173) và [n8n](http://localhost:5678). Khi chạy ở chế độ phát triển, Vite chuyển `/api/*` đến API ở cổng `3001` và `/n8n-webhook/*` đến webhook của n8n. Nếu giao diện báo không kết nối được API, kiểm tra trạng thái backend và PostgreSQL bằng `docker compose ps`.
+Mở [LegalFlow](http://localhost:5173) và [n8n](http://localhost:5678). Khi chạy ở chế độ phát triển, Vite chuyển `/api/*` đến Backend ở cổng `3001`. Trong môi trường Docker/Nginx, các route `/n8n-webhook/*` và `/api-n8n/*` được bảo vệ bằng `auth_request /_auth_verify` thông qua Backend và UI luôn gọi n8n gián tiếp qua Backend Gateway (`/api/workflows/:code/execute`) kèm phân quyền RBAC & ghi lịch sử vào `workflow_runs`.
 
 ## Cấu trúc dự án
 
 | Đường dẫn | Nội dung |
 | --- | --- |
-| `frontend/src/App.vue` | Khung giao diện và điều hướng |
-| `frontend/src/pages/` | Các màn hình nghiệp vụ, gồm `DocumentUploadPage.vue` cho WF01 và `LegalPage.vue` cho WF07–WF09 |
-| `frontend/src/data/` | Dữ liệu minh họa cho một số màn hình và danh mục phân công workflow |
-| `backend/server.js` | Express API, kết nối nhà cung cấp dữ liệu pháp luật và PostgreSQL |
-| `backend/database/init.sql` | Cấu trúc cơ sở dữ liệu và dữ liệu hợp đồng mẫu |
-| `n8n/` | Các file JSON định nghĩa workflow để import vào n8n |
+| `frontend/src/App.vue` | Khung điều hướng chính, xác thực phiên, đồng bộ trực tuyến/ngoại tuyến |
+| `frontend/src/pages/DashboardPage.vue` | Dashboard KPI truy vấn trực tiếp từ `/api/dashboard/summary` |
+| `frontend/src/pages/WorkflowsPage.vue` | Trung tâm quy trình nghiệp vụ (WF01–WF12 & WF14) kèm trạng thái & lịch sử `workflow_runs` |
+| `frontend/src/pages/ContractWorkspacePage.vue` | Không gian quản lý hợp đồng thống nhất 13 phân hệ cho từng hợp đồng |
+| `frontend/src/pages/` | Các phân hệ chuyên sâu (Upload, Hợp đồng, Studio, Pháp luật, Tuân thủ, Thời hạn, Kê khai, Cảnh báo, Cài đặt) |
+| `backend/server.js` & `backend/src/routes/` | Express API theo module (`auth`, `contracts`, `studio`, `laws`, `compliance`, `workflows`), DB auto-migration & Backup/Restore |
+| `backend/database/init.sql` | Script SQL đồng bộ đủ 18 bảng và dữ liệu nền khi triển khai mới |
+| `n8n/` | Các file JSON định nghĩa workflow WF01–WF12 & WF14 (WF13 chưa gán) |
 | `docs/` | Đặc tả workflow và hướng dẫn đóng góp |
 
 ## Theo dõi pháp luật: WF07–WF09
@@ -90,10 +106,10 @@ Giữ khóa ở phía máy chủ. Chỉ cấp quyền chỉnh sửa workflow cho
 
 ## Ghi chú triển khai
 
-- Dùng ổ lưu trữ lâu dài và sao lưu PostgreSQL. Cấu hình `DATABASE_URL` hoặc `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` ở backend.
-- Cấu hình `LEGAL_API_TOKEN` và `LEGAL_API_BASE_URL` ở phía máy chủ.
-- Dùng HTTPS và định tuyến `/api/*` đến backend, `/n8n-webhook/*` đến webhook n8n. Proxy Vite chỉ dùng khi phát triển.
-- Dự án hiện chưa có xác thực và phân quyền người dùng. Chỉ dùng dữ liệu mẫu khi demo và giới hạn truy cập API, webhook và trình chỉnh sửa n8n.
-- Sau khi import workflow JSON, cấu hình thông tin kết nối, webhook và khóa API theo môi trường triển khai rồi kiểm thử.
+- Dùng ổ lưu trữ lâu dài và sử dụng tính năng Sao lưu / Phục hồi JSON tại trang **Cài đặt** (hoặc `GET /api/admin/backup`) cho PostgreSQL. Cấu hình `DATABASE_URL` hoặc `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `INTERNAL_API_SECRET` ở backend.
+- Cấu hình `LEGAL_API_TOKEN`, `LEGAL_API_BASE_URL`, `TAVILY_API_KEY`, `GROQ_API_KEY` ở phía máy chủ — không đưa bất kỳ khóa bí mật nào lên Frontend.
+- Dùng HTTPS và định tuyến Nginx theo `infrastructure/nginx/default.conf` (có `auth_request` kiểm tra quyền trên các route `/n8n-webhook/` và `/api-n8n/`).
+- Hệ thống đã trang bị xác thực người dùng, phân quyền RBAC trên cả API lẫn UI và đồng bộ PostgreSQL làm nguồn dữ liệu chuẩn (không để `localStorage` ghi đè dữ liệu máy chủ).
+- Sau khi import các workflow JSON (`WF01`–`WF12` & `WF14`; lưu ý `WF13` chưa sử dụng), kiểm tra credential PostgreSQL/Groq/SMTP và biến môi trường trước khi chuyển các workflow từ trạng thái inactive sang active trong n8n.
 
 Xem [hướng dẫn đóng góp](docs/CONTRIBUTING.md) trước khi thay đổi phần dùng chung của nhóm.

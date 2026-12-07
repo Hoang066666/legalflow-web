@@ -11,7 +11,7 @@ import {
   Plus,
   Sparkles,
   Download,
-  RotateCcw,
+  RefreshCw,
   Building2,
   FolderArchive,
   ClipboardCheck,
@@ -21,18 +21,22 @@ import {
   Mail,
   ShieldAlert,
   Archive,
-  FileText
+  FileText,
+  Paperclip,
+  Upload
 } from 'lucide-vue-next';
+import ConfirmModal from '../components/ConfirmModal.vue';
 import {
   declarationCategories,
   declarationFrequencies,
   declarationStatusMeta,
-  demoDeclarations,
   calculateDaysRemaining,
   evaluateDeclarationCountdown,
   evaluateDeclarationPreCheck
 } from '../data/declarations.js';
-import { callN8nWebhook, downloadTextFile } from '../utils/n8nClient.js';
+import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
+import { parseDocument } from '../utils/documentParser.js';
+import { downloadTextFile } from '../utils/n8nClient.js';
 
 const props = defineProps({
   today: {
@@ -43,23 +47,14 @@ const props = defineProps({
 
 const emit = defineEmits(['navigate']);
 
-const storageKey = 'legalflow-team-declarations-v1';
 const emailStorageKey = 'legalflow-alert-email-v1';
 
-function initialDeclarations() {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch (e) {
-    console.warn(e);
-  }
-  return structuredClone(demoDeclarations);
-}
-
-const declarations = ref(initialDeclarations());
+// PostgreSQL Single Source of Truth
+const declarations = ref([]);
+const isLoadingDeclarations = ref(false);
+const declarationsError = ref('');
+const actionError = ref('');
+const wf14Error = ref('');
 const activeTab = ref('active'); // 'active' | 'archive'
 const autoCheckNotice = ref('');
 const isCheckingWf14 = ref(false);
@@ -73,12 +68,43 @@ const filterFrequency = ref('all');
 const filterStatus = ref('all');
 const filterArchiveYear = ref('all');
 
-// Modals
+// Modals chính
 const formModalOpen = ref(false);
 const isEditing = ref(false);
 const editingId = ref(null);
+const isSavingForm = ref(false);
+const formError = ref('');
+
 const submitModalOpen = ref(false);
 const submittingItem = ref(null);
+const isSubmittingDecl = ref(false);
+
+const checklistDocModalOpen = ref(false);
+const checklistTarget = ref(null);
+const newChecklistDocName = ref('');
+const newChecklistDocNote = ref('');
+
+const archiveModalOpen = ref(false);
+const archivingItem = ref(null);
+const archiveFolderInput = ref('');
+const isArchivingDecl = ref(false);
+
+// Modal tài liệu đính kèm (PostgreSQL declaration_attachments)
+const attachmentsModalOpen = ref(false);
+const attachmentTarget = ref(null);
+const attachmentsList = ref([]);
+const isLoadingAttachments = ref(false);
+const isUploadingAttachment = ref(false);
+const attachmentError = ref('');
+const expandedAttachmentId = ref(null);
+
+// Confirm modal
+const confirmState = ref({
+  open: false,
+  mode: '', // 'delete-declaration' | 'delete-attachment'
+  target: null,
+  loading: false,
+});
 
 const submitForm = ref({
   submissionReceipt: '',
@@ -111,14 +137,6 @@ function defaultDeclarationForm() {
 
 const formData = ref(defaultDeclarationForm());
 
-function persistDeclarations() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(declarations.value));
-  } catch (e) {
-    console.warn(e);
-  }
-}
-
 function saveRecipientEmail() {
   try {
     localStorage.setItem(emailStorageKey, recipientEmail.value.trim());
@@ -132,32 +150,38 @@ function showNotice(msg, ms = 6000) {
   }, ms);
 }
 
-async function syncFromBackend() {
+// Đồng bộ trực tiếp từ PostgreSQL (mảng [] cũng cập nhật giao diện về [])
+async function syncFromBackend(silent = false) {
+  if (!silent) {
+    isLoadingDeclarations.value = true;
+    declarationsError.value = '';
+  }
   try {
-    const res = await fetch('/api/declarations');
-    if (res.ok) {
-      const dbRows = await res.json();
-      if (Array.isArray(dbRows) && dbRows.length > 0) {
-        declarations.value = dbRows;
-        persistDeclarations();
-      }
+    const dbRows = await apiRequest('/api/declarations');
+    declarations.value = Array.isArray(dbRows) ? dbRows : [];
+    declarationsError.value = '';
+  } catch (err) {
+    if (!silent) {
+      declarationsError.value = err.message || 'Không thể tải danh sách tờ khai từ PostgreSQL.';
     }
-  } catch {
-    // Backend offline: dùng dữ liệu local
+  } finally {
+    if (!silent) {
+      isLoadingDeclarations.value = false;
+    }
   }
 }
 
 let pollTimer = null;
 onMounted(() => {
   syncFromBackend();
-  pollTimer = setInterval(syncFromBackend, 4000);
+  pollTimer = setInterval(() => syncFromBackend(true), 8000);
 });
 
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
 });
 
-// Thống kê KPI
+// Thống kê KPI từ PostgreSQL
 const stats = computed(() => {
   const list = declarations.value || [];
   let overdue = 0;
@@ -194,7 +218,6 @@ const stats = computed(() => {
   };
 });
 
-// Danh sách tờ khai ở tab Theo dõi định kỳ (ưu tiên chưa lưu trữ, hoặc tất cả nếu user chọn)
 const activeDeclarations = computed(() => {
   const list = declarations.value || [];
   const q = searchQuery.value.trim().toLowerCase();
@@ -217,7 +240,6 @@ const activeDeclarations = computed(() => {
     .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
 });
 
-// Kho lưu trữ theo kỳ / năm (bao gồm 'archived' và 'submitted' chờ lưu)
 const archiveYears = computed(() => {
   const years = new Set();
   for (const dec of declarations.value || []) {
@@ -256,8 +278,19 @@ const archivedGroups = computed(() => {
     .sort((a, b) => b.year - a.year);
 });
 
-// Toggle trạng thái sẵn sàng của từng tài liệu trong checklist trước khi nộp
+const submitPreCheckInfo = computed(() => {
+  if (!submittingItem.value) return { checklistPassed: true, readyCount: 0, totalCount: 0, missingDocs: [] };
+  return evaluateDeclarationPreCheck(submittingItem.value, props.today);
+});
+
+// Toggle trạng thái sẵn sàng của từng tài liệu trong checklist -> lưu ngay lên PostgreSQL
 async function toggleDocumentReady(dec, docIndex) {
+  if (!canEditFinance.value) return;
+  actionError.value = '';
+  const prevDocs = dec.requiredDocuments;
+  const prevPassed = dec.checklistPassed;
+  const prevStatus = dec.status;
+
   const docs = Array.isArray(dec.requiredDocuments)
     ? dec.requiredDocuments.map((d, idx) => idx === docIndex ? { ...d, ready: !d.ready } : { ...d })
     : [];
@@ -269,60 +302,72 @@ async function toggleDocumentReady(dec, docIndex) {
   dec.requiredDocuments = docs;
   dec.checklistPassed = allReady;
   dec.status = nextStatus;
-  persistDeclarations();
 
   try {
     const targetId = dec.id || dec.declarationCode;
-    const res = await fetch(`/api/declarations/${encodeURIComponent(targetId)}`, {
+    const updated = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         requiredDocuments: docs,
         status: nextStatus
-      })
+      }
     });
-    if (res.ok) {
-      const updated = await res.json();
-      Object.assign(dec, updated);
-      persistDeclarations();
-    }
-  } catch {
-    // Offline fallback vẫn giữ local
+    if (updated) Object.assign(dec, updated);
+  } catch (err) {
+    dec.requiredDocuments = prevDocs;
+    dec.checklistPassed = prevPassed;
+    dec.status = prevStatus;
+    actionError.value = `Không thể cập nhật tài liệu chuẩn bị trên PostgreSQL: ${err.message}`;
   }
 }
 
-// Thêm nhanh một đầu mục giấy tờ bắt buộc vào tờ khai
-async function addChecklistDocPrompt(dec) {
-  const docName = window.prompt('Nhập tên hồ sơ / giấy tờ bắt buộc cần kiểm tra trước khi nộp:');
-  if (!docName || !docName.trim()) return;
-  const docs = [...(dec.requiredDocuments || []), { name: docName.trim(), ready: false, note: '' }];
-  dec.requiredDocuments = docs;
-  dec.checklistPassed = false;
-  if (dec.status === 'ready') dec.status = 'pending';
-  persistDeclarations();
+// Mở modal thêm đầu mục giấy tờ bắt buộc (thay cho window.prompt)
+function openChecklistDocModal(dec) {
+  if (!canEditFinance.value) return;
+  checklistTarget.value = dec;
+  newChecklistDocName.value = '';
+  newChecklistDocNote.value = '';
+  checklistDocModalOpen.value = true;
+}
+
+async function confirmAddChecklistDoc() {
+  const dec = checklistTarget.value;
+  if (!dec || !newChecklistDocName.value.trim() || !canEditFinance.value) return;
+  actionError.value = '';
+  const docs = [
+    ...(dec.requiredDocuments || []),
+    { name: newChecklistDocName.value.trim(), ready: false, note: newChecklistDocNote.value.trim() }
+  ];
 
   try {
     const targetId = dec.id || dec.declarationCode;
-    await fetch(`/api/declarations/${encodeURIComponent(targetId)}`, {
+    const updated = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requiredDocuments: docs })
+      body: { requiredDocuments: docs }
     });
-    syncFromBackend();
-  } catch {}
+    if (updated) Object.assign(dec, updated);
+    checklistDocModalOpen.value = false;
+    showNotice(`Đã thêm yêu cầu hồ sơ "${newChecklistDocName.value.trim()}" vào tờ khai.`);
+  } catch (err) {
+    actionError.value = `Không thể thêm hồ sơ vào PostgreSQL: ${err.message}`;
+  }
 }
 
 // Mở modal Thêm / Sửa tờ khai
 function openCreateModal() {
+  if (!canEditFinance.value) return;
   isEditing.value = false;
   editingId.value = null;
+  formError.value = '';
   formData.value = defaultDeclarationForm();
   formModalOpen.value = true;
 }
 
 function openEditModal(dec) {
+  if (!canEditFinance.value) return;
   isEditing.value = true;
   editingId.value = dec.id || dec.declarationCode;
+  formError.value = '';
   formData.value = {
     declarationCode: dec.declarationCode || '',
     title: dec.title || '',
@@ -352,6 +397,8 @@ function removeFormDocRow(idx) {
 }
 
 async function saveDeclarationForm() {
+  if (!canEditFinance.value || isSavingForm.value) return;
+  formError.value = '';
   const payload = {
     ...formData.value,
     declarationYear: Number(formData.value.declarationYear) || Number(String(formData.value.dueDate).slice(0, 4)) || 2026,
@@ -359,75 +406,31 @@ async function saveDeclarationForm() {
   };
 
   if (!payload.title.trim() || !payload.authority.trim() || !payload.dueDate) {
-    alert('Vui lòng nhập đầy đủ Tên tờ khai, Cơ quan tiếp nhận và Hạn nộp.');
+    formError.value = 'Vui lòng nhập đầy đủ Tên tờ khai, Cơ quan tiếp nhận và Hạn nộp.';
     return;
   }
 
+  isSavingForm.value = true;
   try {
     const url = isEditing.value
       ? `/api/declarations/${encodeURIComponent(editingId.value)}`
       : '/api/declarations';
     const method = isEditing.value ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || err.message || 'Lỗi lưu tờ khai');
-    }
-    const saved = await res.json();
-    if (isEditing.value) {
-      declarations.value = declarations.value.map(d =>
-        (d.id === saved.id || d.declarationCode === saved.declarationCode) ? saved : d
-      );
-    } else {
-      declarations.value = [saved, ...declarations.value];
-    }
-    persistDeclarations();
+    const saved = await apiRequest(url, { method, body: payload });
+    await syncFromBackend(true);
     formModalOpen.value = false;
-    showNotice(isEditing.value ? `Đã cập nhật tờ khai "${saved.title}".` : `Đã thêm tờ khai "${saved.title}".`);
+    showNotice(isEditing.value ? `Đã cập nhật tờ khai "${saved.title}" lên PostgreSQL.` : `Đã lưu tờ khai "${saved.title}" vào PostgreSQL.`);
   } catch (err) {
-    // Fallback lưu local nếu backend tắt
-    const docs = payload.requiredDocuments;
-    const checklistPassed = docs.length > 0 && docs.every(d => d.ready);
-    if (isEditing.value) {
-      declarations.value = declarations.value.map(d =>
-        (d.id === editingId.value || d.declarationCode === editingId.value)
-          ? { ...d, ...payload, checklistPassed }
-          : d
-      );
-    } else {
-      declarations.value = [{
-        id: Date.now(),
-        declarationCode: payload.declarationCode || `DEC-${payload.declarationYear}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-        ...payload,
-        checklistPassed,
-        status: checklistPassed ? 'ready' : 'pending',
-        submittedAt: null,
-        submissionReceipt: '',
-        archivedAt: null,
-        archiveFolder: ''
-      }, ...declarations.value];
-    }
-    persistDeclarations();
-    formModalOpen.value = false;
-    showNotice(`Đã lưu tạm trên trình duyệt (${err.message}).`);
+    formError.value = `Không thể lưu tờ khai: ${err.message}`;
+  } finally {
+    isSavingForm.value = false;
   }
 }
 
-// Mở modal Đánh dấu đã nộp & Lưu trữ
+// Mở modal Đánh dấu đã nộp & Lưu trữ (không dùng window.confirm)
 function openSubmitModal(dec) {
-  const pre = evaluateDeclarationPreCheck(dec, props.today);
-  if (!pre.checklistPassed) {
-    const proceed = window.confirm(
-      `Tờ khai này mới chuẩn bị ${pre.readyCount}/${pre.totalCount} giấy tờ bắt buộc.\n` +
-      `Còn thiếu: ${pre.missingDocs.join(', ')}.\n\n` +
-      `Bạn vẫn muốn xác nhận ĐÃ NỘP tờ khai này?`
-    );
-    if (!proceed) return;
-  }
+  if (!canEditFinance.value) return;
+  actionError.value = '';
   submittingItem.value = dec;
   submitForm.value = {
     submissionReceipt: dec.submissionReceipt || `RCPT-${dec.declarationYear}-${String(dec.id || '01').padStart(4, '0')}`,
@@ -440,105 +443,187 @@ function openSubmitModal(dec) {
 
 async function confirmSubmitDeclaration() {
   const dec = submittingItem.value;
-  if (!dec) return;
+  if (!dec || !canEditFinance.value || isSubmittingDecl.value) return;
   const targetId = dec.id || dec.declarationCode;
+  isSubmittingDecl.value = true;
+  actionError.value = '';
 
   try {
-    const res = await fetch(`/api/declarations/${encodeURIComponent(targetId)}/submit`, {
+    const updated = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}/submit`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(submitForm.value)
+      body: submitForm.value
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const updated = await res.json();
-    declarations.value = declarations.value.map(d =>
-      (d.id === updated.id || d.declarationCode === updated.declarationCode) ? updated : d
-    );
-    persistDeclarations();
+    await syncFromBackend(true);
     submitModalOpen.value = false;
     showNotice(
       submitForm.value.archiveImmediately
         ? `Đã đánh dấu ĐÃ NỘP & lưu trữ "${updated.title}" vào kho ${updated.archiveFolder}.`
         : `Đã đánh dấu ĐÃ NỘP "${updated.title}" (Biên nhận: ${updated.submissionReceipt}).`
     );
-  } catch {
-    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
-    dec.status = submitForm.value.archiveImmediately ? 'archived' : 'submitted';
-    dec.checklistPassed = true;
-    dec.requiredDocuments = (dec.requiredDocuments || []).map(d => ({ ...d, ready: true }));
-    dec.submissionReceipt = submitForm.value.submissionReceipt;
-    dec.submittedAt = nowStr;
-    if (submitForm.value.archiveImmediately) {
-      dec.archivedAt = nowStr;
-      dec.archiveFolder = submitForm.value.archiveFolder;
-    }
-    persistDeclarations();
-    submitModalOpen.value = false;
-    showNotice(`Đã đánh dấu đã nộp "${dec.title}" (đồng bộ cục bộ).`);
+  } catch (err) {
+    actionError.value = `Không thể cập nhật trạng thái nộp tờ khai: ${err.message}`;
+  } finally {
+    isSubmittingDecl.value = false;
   }
 }
 
-async function archiveSubmittedDeclaration(dec) {
+// Modal Lưu kho theo kỳ/năm (thay cho window.prompt)
+function openArchiveModal(dec) {
+  if (!canEditFinance.value) return;
+  archivingItem.value = dec;
+  archiveFolderInput.value = dec.archiveFolder || `${dec.declarationYear}/${dec.periodLabel}`;
+  archiveModalOpen.value = true;
+}
+
+async function confirmArchiveDeclaration() {
+  const dec = archivingItem.value;
+  if (!dec || !canEditFinance.value || isArchivingDecl.value) return;
   const defaultFolder = `${dec.declarationYear}/${dec.periodLabel}`;
-  const folder = window.prompt('Nhập thư mục lưu trữ theo năm / kỳ:', dec.archiveFolder || defaultFolder);
-  if (folder === null) return;
   const targetId = dec.id || dec.declarationCode;
+  isArchivingDecl.value = true;
+  actionError.value = '';
 
   try {
-    const res = await fetch(`/api/declarations/${encodeURIComponent(targetId)}/archive`, {
+    const updated = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}/archive`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ archiveFolder: folder.trim() || defaultFolder })
+      body: { archiveFolder: archiveFolderInput.value.trim() || defaultFolder }
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const updated = await res.json();
-    declarations.value = declarations.value.map(d =>
-      (d.id === updated.id || d.declarationCode === updated.declarationCode) ? updated : d
-    );
-    persistDeclarations();
+    await syncFromBackend(true);
+    archiveModalOpen.value = false;
     showNotice(`Đã lưu trữ hồ sơ "${updated.title}" vào kho ${updated.archiveFolder}.`);
-  } catch {
-    dec.status = 'archived';
-    dec.archivedAt = new Date().toISOString().replace('T', ' ').slice(0, 16);
-    dec.archiveFolder = folder.trim() || defaultFolder;
-    persistDeclarations();
-    showNotice(`Đã chuyển hồ sơ vào kho lưu trữ ${dec.archiveFolder}.`);
+  } catch (err) {
+    actionError.value = `Không thể lưu kho hồ sơ: ${err.message}`;
+  } finally {
+    isArchivingDecl.value = false;
   }
 }
 
-async function deleteDeclaration(dec) {
-  if (!window.confirm(`Xóa tờ khai "${dec.title}" khỏi danh sách?`)) return;
-  const targetId = dec.id || dec.declarationCode;
-  declarations.value = declarations.value.filter(d => d.id !== dec.id && d.declarationCode !== dec.declarationCode);
-  persistDeclarations();
-  try {
-    await fetch(`/api/declarations/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
-  } catch {}
+// Tài liệu đính kèm thật trên PostgreSQL
+async function openAttachmentsModal(dec) {
+  attachmentTarget.value = dec;
+  attachmentsList.value = [];
+  attachmentError.value = '';
+  expandedAttachmentId.value = null;
+  attachmentsModalOpen.value = true;
+  await loadAttachments(dec);
 }
 
-async function resetDemoData() {
-  if (!window.confirm('Khôi phục danh sách tờ khai định kỳ & kho lưu trữ mẫu ban đầu?')) return;
+async function loadAttachments(dec) {
+  const targetId = dec?.id || dec?.declarationCode;
+  if (!targetId) return;
+  isLoadingAttachments.value = true;
+  attachmentError.value = '';
   try {
-    const res = await fetch('/api/declarations/reset-demo', { method: 'POST' });
-    if (res.ok) {
-      declarations.value = await res.json();
-      persistDeclarations();
-      showNotice('Đã khôi phục dữ liệu tờ khai mẫu và đồng bộ PostgreSQL.');
-      return;
+    const rows = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}/attachments`);
+    attachmentsList.value = Array.isArray(rows) ? rows : [];
+  } catch (err) {
+    attachmentError.value = `Không thể tải danh sách tệp đính kèm: ${err.message}`;
+  } finally {
+    isLoadingAttachments.value = false;
+  }
+}
+
+async function handleAttachmentUpload(event) {
+  const file = event?.target?.files?.[0];
+  event.target.value = '';
+  if (!file || !attachmentTarget.value || !canEditFinance.value) return;
+
+  attachmentError.value = '';
+  if (file.size > 10 * 1024 * 1024) {
+    attachmentError.value = 'Tệp vượt quá giới hạn 10 MB.';
+    return;
+  }
+
+  isUploadingAttachment.value = true;
+  try {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    let contentText = '';
+    if (['txt', 'docx', 'pdf'].includes(ext)) {
+      contentText = await parseDocument(file);
+    } else if (['xml', 'csv', 'json', 'log', 'md'].includes(ext)) {
+      contentText = await file.text();
+    } else {
+      throw new Error(`Định dạng .${ext} chưa hỗ trợ trích xuất văn bản. Chỉ hỗ trợ TXT, DOCX, PDF, XML, CSV.`);
     }
-  } catch {}
-  declarations.value = structuredClone(demoDeclarations);
-  persistDeclarations();
-  showNotice('Đã khôi phục dữ liệu mẫu cục bộ.');
+
+    if (!contentText.trim()) {
+      throw new Error('Nội dung tài liệu trống sau khi trích xuất.');
+    }
+
+    const targetId = attachmentTarget.value.id || attachmentTarget.value.declarationCode;
+    const saved = await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}/attachments`, {
+      method: 'POST',
+      body: {
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        fileSize: file.size,
+        contentText,
+      }
+    });
+    attachmentsList.value.unshift(saved);
+    showNotice(`Đã tải lên và lưu tài liệu "${file.name}" vào PostgreSQL.`);
+  } catch (err) {
+    attachmentError.value = err.message || 'Tải lên tài liệu đính kèm thất bại.';
+  } finally {
+    isUploadingAttachment.value = false;
+  }
 }
 
-// Chạy WF14: Kiểm tra hồ sơ trước khi nộp & Nhắc hạn nộp (đẩy cảnh báo sang WF12)
+function promptDeleteDeclaration(dec) {
+  if (!canEditFinance.value) return;
+  confirmState.value = {
+    open: true,
+    mode: 'delete-declaration',
+    target: dec,
+    loading: false,
+  };
+}
+
+function promptDeleteAttachment(att) {
+  if (!canEditFinance.value) return;
+  confirmState.value = {
+    open: true,
+    mode: 'delete-attachment',
+    target: att,
+    loading: false,
+  };
+}
+
+async function handleConfirmAction() {
+  const target = confirmState.value.target;
+  if (!target || !canEditFinance.value) return;
+  confirmState.value.loading = true;
+  actionError.value = '';
+  try {
+    if (confirmState.value.mode === 'delete-declaration') {
+      const targetId = target.id || target.declarationCode;
+      await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+      declarations.value = declarations.value.filter(d => d.id !== target.id && d.declarationCode !== target.declarationCode);
+      showNotice(`Đã xóa tờ khai "${target.title}" khỏi PostgreSQL.`);
+    } else if (confirmState.value.mode === 'delete-attachment' && attachmentTarget.value) {
+      const decId = attachmentTarget.value.id || attachmentTarget.value.declarationCode;
+      await apiRequest(`/api/declarations/${encodeURIComponent(decId)}/attachments/${encodeURIComponent(target.id)}`, {
+        method: 'DELETE',
+      });
+      attachmentsList.value = attachmentsList.value.filter(a => a.id !== target.id);
+    }
+    confirmState.value.open = false;
+  } catch (err) {
+    actionError.value = `Thao tác xóa thất bại: ${err.message}`;
+  } finally {
+    confirmState.value.loading = false;
+  }
+}
+
+// Chạy WF14: Kiểm tra hồ sơ trước khi nộp & Nhắc hạn nộp qua backend gateway
 async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
-  if (isCheckingWf14.value || isSendingReminder.value) return;
+  if (isCheckingWf14.value || isSendingReminder.value || !canEditFinance.value) return;
+  wf14Error.value = '';
+  actionError.value = '';
   if (triggerEmail) {
     saveRecipientEmail();
     if (!recipientEmail.value.trim()) {
-      showNotice('Vui lòng nhập địa chỉ email nhận thông báo nhắc hạn trước khi gửi.');
+      actionError.value = 'Vui lòng nhập địa chỉ email nhận thông báo nhắc hạn trước khi gửi.';
       return;
     }
     isSendingReminder.value = true;
@@ -551,7 +636,7 @@ async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
     : declarations.value.filter(d => d.status === 'pending' || d.status === 'ready');
 
   try {
-    const result = await callN8nWebhook('wf14-declarations-check', {
+    const result = await executeWorkflow('WF14', {
       today: props.today,
       declarationId: singleDeclaration ? singleDeclaration.declarationCode : null,
       declarations: targetList,
@@ -559,7 +644,7 @@ async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
       sendEmail: triggerEmail
     }, 30000);
 
-    await syncFromBackend();
+    await syncFromBackend(true);
     const checkedCount = result?.checkedCount ?? targetList.length;
     const alertCount = result?.alertCount ?? 0;
     const wf12Note = result?.wf12Notified
@@ -568,13 +653,27 @@ async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
     const mailMsg = triggerEmail
       ? (result?.emailNotification?.sent
         ? ` Email đã gửi tới ${recipientEmail.value.trim()}.`
-        : ` Đã kích hoạt nhắc hạn tới WF12 (${result?.emailNotification?.reason || 'kiểm tra cấu hình SMTP trong n8n để gửi mail thật'}).`)
+        : ` (${result?.emailNotification?.reason || 'Cần cấu hình SMTP trên n8n để gửi mail thật'}).`)
       : '';
 
     showNotice(`WF14 đã kiểm tra ${checkedCount} tờ khai.${wf12Note}${mailMsg}`, 7500);
-  } catch {
-    // Fallback cục bộ + đồng bộ cảnh báo trực tiếp vào /api/alerts (source = 'declaration')
-    let pushedCount = 0;
+  } catch (err) {
+    wf14Error.value = `Workflow WF14 chưa thực thi thành công: ${err.message}.`;
+  } finally {
+    isCheckingWf14.value = false;
+    isSendingReminder.value = false;
+  }
+}
+
+// Kiểm tra quy tắc cục bộ & đồng bộ cảnh báo vào PostgreSQL chỉ khi người dùng bấm chọn
+async function runLocalPreCheckAndAlert() {
+  if (!canEditFinance.value || isCheckingWf14.value) return;
+  wf14Error.value = '';
+  isCheckingWf14.value = true;
+  const targetList = declarations.value.filter(d => d.status === 'pending' || d.status === 'ready');
+  let pushedCount = 0;
+
+  try {
     for (const dec of targetList) {
       const pre = evaluateDeclarationPreCheck(dec, props.today);
       if (pre.warningLevel === 'critical' || pre.warningLevel === 'warning') {
@@ -588,37 +687,32 @@ async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
         const rec = pre.missingDocs.length
           ? `Bổ sung ngay: ${pre.missingDocs.join('; ')} trước khi ký số nộp ${dec.authority}.`
           : `Thực hiện ký số và nộp tờ khai tới ${dec.authority} trước ngày ${dec.dueDate}.`;
+        const desc = `Kỳ ${dec.periodLabel} (${dec.declarationCode}) · Cơ quan: ${dec.authority} · Tiến độ hồ sơ: ${pre.readyCount}/${pre.totalCount}.`;
 
-        try {
-          await fetch('/api/alerts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              alertId,
-              contractId: null,
-              source: 'declaration',
-              severity: sev,
-              title,
-              financialRisk: dec.estimatedPenalty || 'Nguy cơ xử phạt vi phạm hành chính về thời hạn kê khai',
-              legalBasis: dec.legalBasis || 'Quy định kê khai bắt buộc định kỳ',
-              recommendation: rec,
-              assignedTo: dec.responsibleDepartment || 'Phòng Pháp chế & Kế toán',
-              status: 'new'
-            })
-          });
-          pushedCount++;
-        } catch {}
+        await apiRequest('/api/alerts', {
+          method: 'POST',
+          body: {
+            alertId,
+            contractId: null,
+            source: 'declaration',
+            severity: sev,
+            title,
+            description: desc,
+            financialRisk: dec.estimatedPenalty || 'Nguy cơ xử phạt vi phạm hành chính về thời hạn kê khai',
+            legalBasis: dec.legalBasis || 'Quy định kê khai bắt buộc định kỳ',
+            recommendation: rec,
+            assignedTo: dec.responsibleDepartment || 'Phòng Pháp chế & Kế toán',
+            status: 'new'
+          }
+        });
+        pushedCount++;
       }
     }
-
-    const emailWarn = triggerEmail ? ' (n8n chưa bật nên không thể gửi Email SMTP lúc này.)' : '';
-    showNotice(
-      `Đã kiểm tra hồ sơ trước khi nộp cho ${targetList.length} tờ khai và đồng bộ ${pushedCount} cảnh báo sang mục Cảnh báo & Báo cáo.${emailWarn}`,
-      7000
-    );
+    showNotice(`Đã kiểm tra cục bộ ${targetList.length} tờ khai và ghi ${pushedCount} cảnh báo lên PostgreSQL.`);
+  } catch (err) {
+    actionError.value = `Không thể tạo cảnh báo cục bộ: ${err.message}`;
   } finally {
     isCheckingWf14.value = false;
-    isSendingReminder.value = false;
   }
 }
 
@@ -649,7 +743,7 @@ function downloadDeclarationDossier(dec) {
     dec.notes || 'Không có ghi chú.'
   ].join('\n');
 
-  downloadTextFile(`${dec.declarationCode || 'to-khai'}-ho-so.txt`, content);
+  downloadTextFile(`${dec.declarationCode || 'to-khai'}-ho-so.txt`, '\uFEFF' + content);
 }
 
 function downloadDeclarationsCsv() {
@@ -697,23 +791,24 @@ function downloadDeclarationsCsv() {
         </div>
         <div class="wf-actions">
           <button
+            v-if="canEditFinance"
             class="button secondary"
             :disabled="isCheckingWf14"
             @click="runWf14PreCheck(null, false)"
           >
-            <Sparkles :size="16" /> {{ isCheckingWf14 ? 'Đang kiểm tra WF14...' : 'Kiểm tra hồ sơ & Nhắc hạn' }}
+            <Sparkles :size="16" /> {{ isCheckingWf14 ? 'Đang kiểm tra WF14...' : 'Kiểm tra hồ sơ (WF14)' }}
           </button>
-          <button class="button secondary" @click="downloadDeclarationsCsv">
+          <button class="button secondary" @click="downloadDeclarationsCsv" :disabled="!declarations.length">
             <Download :size="16" /> Xuất CSV
           </button>
-          <button class="button primary" @click="openCreateModal">
+          <button v-if="canEditFinance" class="button primary" @click="openCreateModal">
             <Plus :size="16" /> Thêm tờ khai
           </button>
         </div>
       </div>
 
       <!-- Thanh gửi Email nhắc hạn nộp -->
-      <div class="email-reminder-bar">
+      <div v-if="canEditFinance" class="email-reminder-bar">
         <div class="email-input-group">
           <Mail :size="15" />
           <input
@@ -731,11 +826,35 @@ function downloadDeclarationsCsv() {
           <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email' }}
         </button>
       </div>
+      <p v-else class="muted" style="font-size: 11px; margin: 10px 0 0;">
+        Chế độ chỉ xem: chỉ vai trò Kế toán, Pháp chế hoặc Quản trị viên mới có quyền thao tác hồ sơ kê khai.
+      </p>
 
-      <!-- Banner thông báo -->
+      <!-- Banner thông báo & Lỗi -->
       <div v-if="autoCheckNotice" class="auto-scan-banner">
         <Sparkles :size="16" />
         <span>{{ autoCheckNotice }}</span>
+      </div>
+      <div v-if="wf14Error" class="api-error-banner" role="alert">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;">
+          <AlertTriangle :size="16" />
+          <span>{{ wf14Error }}</span>
+        </div>
+        <button
+          v-if="canEditFinance"
+          type="button"
+          class="button secondary small-btn"
+          :disabled="isCheckingWf14"
+          @click="runLocalPreCheckAndAlert"
+        >
+          Kiểm tra & ghi cảnh báo cục bộ
+        </button>
+      </div>
+      <div v-if="actionError || declarationsError" class="api-error-banner" role="alert">
+        <span>{{ actionError || declarationsError }}</span>
+        <button type="button" class="text-button" @click="syncFromBackend()">
+          <RefreshCw :size="13" /> Thử lại
+        </button>
       </div>
 
       <!-- 4 Thẻ KPI -->
@@ -831,17 +950,21 @@ function downloadDeclarationsCsv() {
           <option v-for="yr in archiveYears" :key="yr" :value="yr">Năm {{ yr }}</option>
         </select>
 
-        <button class="icon-button" title="Khôi phục dữ liệu mẫu" @click="resetDemoData">
-          <RotateCcw :size="17" />
+        <button class="icon-button" title="Làm mới danh sách từ PostgreSQL" @click="syncFromBackend()">
+          <RefreshCw :size="17" :class="{ 'spin-icon': isLoadingDeclarations }" />
         </button>
       </div>
     </div>
 
     <!-- ==================== TAB 1: TỜ KHAI ĐỊNH KỲ & ĐẾM NGƯỢC ==================== -->
     <div v-if="activeTab === 'active'" class="declarations-list">
-      <div v-if="!activeDeclarations.length" class="panel empty-state">
+      <div v-if="isLoadingDeclarations && !declarations.length" class="panel empty-state">
+        <RefreshCw :size="26" class="spin-icon" />
+        <p class="muted">Đang tải hồ sơ kê khai từ PostgreSQL...</p>
+      </div>
+      <div v-else-if="!activeDeclarations.length" class="panel empty-state">
         <FileCheck2 :size="36" class="text-info" />
-        <h3>Không có tờ khai phù hợp bộ lọc</h3>
+        <h3>{{ declarations.length ? 'Không có tờ khai phù hợp bộ lọc' : 'Chưa có tờ khai nào trong PostgreSQL' }}</h3>
         <p class="muted">Hãy thay đổi bộ lọc hoặc bấm "Thêm tờ khai" để tạo nghĩa vụ kê khai mới.</p>
       </div>
 
@@ -936,9 +1059,9 @@ function downloadDeclarationsCsv() {
               </span>
             </div>
             <button
-              v-if="!['submitted', 'archived'].includes(dec.status)"
+              v-if="canEditFinance && !['submitted', 'archived'].includes(dec.status)"
               class="mini-link-btn"
-              @click="addChecklistDocPrompt(dec)"
+              @click="openChecklistDocModal(dec)"
             >
               + Thêm giấy tờ
             </button>
@@ -961,7 +1084,7 @@ function downloadDeclarationsCsv() {
               <input
                 type="checkbox"
                 :checked="doc.ready"
-                :disabled="['submitted', 'archived'].includes(dec.status)"
+                :disabled="!canEditFinance || ['submitted', 'archived'].includes(dec.status)"
                 @change="toggleDocumentReady(dec, idx)"
               />
               <span class="doc-name">{{ doc.name }}</span>
@@ -990,32 +1113,35 @@ function downloadDeclarationsCsv() {
           </div>
 
           <div class="footer-actions">
+            <button class="action-btn" @click="openAttachmentsModal(dec)">
+              <Paperclip :size="13" /> Tài liệu đính kèm
+            </button>
             <button
-              v-if="dec.status !== 'submitted'"
+              v-if="canEditFinance && dec.status !== 'submitted'"
               class="action-btn"
               :disabled="isCheckingWf14"
               @click="runWf14PreCheck(dec, false)"
             >
-              <Sparkles :size="13" /> Kiểm tra trước khi nộp
+              <Sparkles :size="13" /> Kiểm tra WF14
             </button>
             <button
-              v-if="dec.status !== 'submitted'"
+              v-if="canEditFinance && dec.status !== 'submitted'"
               class="action-btn primary-action"
               @click="openSubmitModal(dec)"
             >
               <Send :size="13" /> Đánh dấu đã nộp
             </button>
             <button
-              v-if="dec.status === 'submitted'"
+              v-if="canEditFinance && dec.status === 'submitted'"
               class="action-btn primary-action"
-              @click="archiveSubmittedDeclaration(dec)"
+              @click="openArchiveModal(dec)"
             >
               <Archive :size="13" /> Lưu trữ vào kho
             </button>
-            <button class="action-btn" @click="openEditModal(dec)">
+            <button v-if="canEditFinance" class="action-btn" @click="openEditModal(dec)">
               <Edit2 :size="13" /> Sửa
             </button>
-            <button class="action-btn text-danger" @click="deleteDeclaration(dec)">
+            <button v-if="canEditFinance" class="action-btn text-danger" @click="promptDeleteDeclaration(dec)">
               <Trash2 :size="13" />
             </button>
           </div>
@@ -1078,13 +1204,16 @@ function downloadDeclarationsCsv() {
             </div>
 
             <div class="archive-card-actions">
+              <button class="action-btn" @click="openAttachmentsModal(item)">
+                <Paperclip :size="13" /> Tệp đính kèm
+              </button>
               <button class="action-btn" @click="downloadDeclarationDossier(item)">
                 <Download :size="13" /> Tải phiếu hồ sơ (.TXT)
               </button>
               <button
-                v-if="item.status === 'submitted'"
+                v-if="canEditFinance && item.status === 'submitted'"
                 class="action-btn primary-action"
-                @click="archiveSubmittedDeclaration(item)"
+                @click="openArchiveModal(item)"
               >
                 <Archive :size="13" /> Đưa vào kho lưu trữ
               </button>
@@ -1189,12 +1318,13 @@ function downloadDeclarationsCsv() {
               <span>Ghi chú thực hiện</span>
               <textarea v-model="formData.notes" rows="2" placeholder="Hướng dẫn cổng nộp, token ký số..."></textarea>
             </label>
+            <p v-if="formError" class="api-error-banner" role="alert" style="margin: 0;">{{ formError }}</p>
           </div>
 
           <div class="form-actions">
             <button class="button secondary" @click="formModalOpen = false">Hủy</button>
-            <button class="button primary" @click="saveDeclarationForm">
-              {{ isEditing ? 'Cập nhật tờ khai' : 'Lưu tờ khai mới' }}
+            <button class="button primary" :disabled="isSavingForm" @click="saveDeclarationForm">
+              {{ isSavingForm ? 'Đang lưu...' : (isEditing ? 'Cập nhật tờ khai' : 'Lưu tờ khai mới') }}
             </button>
           </div>
         </div>
@@ -1215,6 +1345,13 @@ function downloadDeclarationsCsv() {
               <b>{{ submittingItem.title }}</b><br />
               <small class="muted">{{ submittingItem.authority }} · Kỳ {{ submittingItem.periodLabel }}</small>
             </p>
+
+            <div v-if="!submitPreCheckInfo.checklistPassed" class="api-error-banner" style="margin: 0;">
+              <span>
+                <b>Lưu ý hồ sơ chưa đủ ({{ submitPreCheckInfo.readyCount }}/{{ submitPreCheckInfo.totalCount }}):</b>
+                còn thiếu {{ submitPreCheckInfo.missingDocs.join(', ') }}.
+              </span>
+            </div>
 
             <label>
               <span>Số biên nhận / Mã giao dịch điện tử *</span>
@@ -1239,13 +1376,162 @@ function downloadDeclarationsCsv() {
 
           <div class="form-actions">
             <button class="button secondary" @click="submitModalOpen = false">Hủy</button>
-            <button class="button primary" @click="confirmSubmitDeclaration">
-              <CheckCircle2 :size="16" /> Xác nhận đã nộp
+            <button class="button primary" :disabled="isSubmittingDecl" @click="confirmSubmitDeclaration">
+              <CheckCircle2 :size="16" /> {{ isSubmittingDecl ? 'Đang lưu...' : 'Xác nhận đã nộp' }}
             </button>
           </div>
         </div>
       </div>
     </Teleport>
+
+    <!-- Modal Thêm giấy tờ vào Checklist -->
+    <Teleport to="body">
+      <div v-if="checklistDocModalOpen && checklistTarget" class="modal-backdrop" @click.self="checklistDocModalOpen = false">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>Thêm tài liệu cần kiểm tra trước khi nộp</h3>
+            <button class="icon-button" @click="checklistDocModalOpen = false">✕</button>
+          </div>
+          <form class="modal-form" @submit.prevent="confirmAddChecklistDoc">
+            <label>
+              <span>Tên hồ sơ / chứng từ *</span>
+              <input v-model="newChecklistDocName" required placeholder="Ví dụ: Bảng kê hóa đơn đầu vào XML..." />
+            </label>
+            <label>
+              <span>Ghi chú kiểm tra (tuỳ chọn)</span>
+              <input v-model="newChecklistDocNote" placeholder="Ví dụ: Đối chiếu số dư trước ngày 15..." />
+            </label>
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="checklistDocModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary">Thêm giấy tờ</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Niêm phong & Lưu kho -->
+    <Teleport to="body">
+      <div v-if="archiveModalOpen && archivingItem" class="modal-backdrop" @click.self="archiveModalOpen = false">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>Niêm phong & Lưu kho theo kỳ / năm</h3>
+            <button class="icon-button" @click="archiveModalOpen = false">✕</button>
+          </div>
+          <form class="modal-form" @submit.prevent="confirmArchiveDeclaration">
+            <p class="submit-target-name">
+              <b>{{ archivingItem.title }}</b><br />
+              <small class="muted">{{ archivingItem.declarationCode }} · Biên nhận: {{ archivingItem.submissionReceipt || '—' }}</small>
+            </p>
+            <label>
+              <span>Thư mục lưu trữ (Năm / Kỳ) *</span>
+              <input v-model="archiveFolderInput" required placeholder="vd: 2026/Quý 4" />
+            </label>
+            <div class="form-actions">
+              <button type="button" class="button secondary" @click="archiveModalOpen = false">Hủy</button>
+              <button type="submit" class="button primary" :disabled="isArchivingDecl">
+                <Archive :size="15" /> {{ isArchivingDecl ? 'Đang niêm phong...' : 'Lưu vào kho' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Quản lý Tài liệu Đính kèm (PostgreSQL) -->
+    <Teleport to="body">
+      <div v-if="attachmentsModalOpen && attachmentTarget" class="modal-backdrop" @click.self="attachmentsModalOpen = false">
+        <div class="modal-card dec-modal">
+          <div class="modal-head">
+            <div>
+              <h3>Tài liệu đính kèm hồ sơ kê khai</h3>
+              <small class="muted">{{ attachmentTarget.declarationCode }} — {{ attachmentTarget.title }}</small>
+            </div>
+            <button class="icon-button" @click="attachmentsModalOpen = false">✕</button>
+          </div>
+
+          <div class="modal-form">
+            <div v-if="canEditFinance" class="att-upload-bar">
+              <label class="button secondary small-btn" :class="{ disabled: isUploadingAttachment }">
+                <Upload :size="14" />
+                <span>{{ isUploadingAttachment ? 'Đang trích xuất & lưu...' : 'Tải lên tệp (TXT, DOCX, PDF, XML, CSV)' }}</span>
+                <input
+                  type="file"
+                  accept=".txt,.docx,.pdf,.xml,.csv,.json,.md"
+                  hidden
+                  :disabled="isUploadingAttachment"
+                  @change="handleAttachmentUpload"
+                />
+              </label>
+              <small class="muted">Nội dung tệp được trích xuất và lưu bền vững vào bảng declaration_attachments.</small>
+            </div>
+
+            <p v-if="attachmentError" class="api-error-banner" role="alert" style="margin: 0;">
+              {{ attachmentError }}
+            </p>
+
+            <div v-if="isLoadingAttachments" class="empty-state" style="padding: 20px;">
+              <RefreshCw :size="20" class="spin-icon" />
+              <span class="muted">Đang tải tài liệu từ PostgreSQL...</span>
+            </div>
+            <div v-else-if="!attachmentsList.length" class="empty-state" style="padding: 20px;">
+              <Paperclip :size="24" class="muted" />
+              <p class="muted">Chưa có tài liệu đính kèm nào được lưu cho tờ khai này.</p>
+            </div>
+            <div v-else class="att-list">
+              <div v-for="att in attachmentsList" :key="att.id" class="att-row">
+                <div class="att-row-head">
+                  <div>
+                    <b>{{ att.fileName }}</b>
+                    <small class="muted" style="margin-left: 8px;">
+                      {{ att.fileSize ? `${Math.max(1, Math.round(att.fileSize / 1024))} KB` : '' }}
+                      · {{ att.uploadedAt ? new Date(att.uploadedAt).toLocaleString('vi-VN') : '' }}
+                    </small>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button
+                      type="button"
+                      class="action-btn"
+                      @click="expandedAttachmentId = expandedAttachmentId === att.id ? null : att.id"
+                    >
+                      {{ expandedAttachmentId === att.id ? 'Thu gọn' : 'Xem nội dung' }}
+                    </button>
+                    <button
+                      v-if="canEditFinance"
+                      type="button"
+                      class="action-btn text-danger"
+                      @click="promptDeleteAttachment(att)"
+                    >
+                      <Trash2 :size="13" />
+                    </button>
+                  </div>
+                </div>
+                <pre v-if="expandedAttachmentId === att.id" class="att-preview">{{ att.contentText }}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="button secondary" @click="attachmentsModalOpen = false">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <ConfirmModal
+      :open="confirmState.open"
+      :title="confirmState.mode === 'delete-attachment' ? 'Xóa tài liệu đính kèm?' : 'Xóa tờ khai bắt buộc?'"
+      :message="
+        confirmState.mode === 'delete-attachment'
+          ? `Xóa tệp '${confirmState.target?.fileName}' khỏi PostgreSQL?`
+          : `Xóa tờ khai '${confirmState.target?.title}' khỏi PostgreSQL?`
+      "
+      confirm-text="Xóa dữ liệu"
+      danger
+      :loading="confirmState.loading"
+      @confirm="handleConfirmAction"
+      @cancel="confirmState.open = false"
+    />
   </div>
 </template>
 
@@ -1903,6 +2189,69 @@ function downloadDeclarationsCsv() {
 .text-warning { color: #f59e0b; }
 .text-danger { color: #ef4444; }
 .text-info { color: #38bdf8; }
+
+.api-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  color: var(--color-accent-rose);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-top: 12px;
+}
+
+.att-upload-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border-hover);
+  border-radius: 8px;
+  background: var(--color-surface-elevated);
+}
+
+.att-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.att-row {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+}
+
+.att-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.att-preview {
+  margin: 10px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-main);
+  font-size: 11px;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 @media (max-width: 900px) {
   .dec-kpi-grid {
