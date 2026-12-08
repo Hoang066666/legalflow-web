@@ -6,6 +6,7 @@ import {
   BookOpen, Bell, Play, Plus, Trash2, CheckCircle2, Clock, AlertTriangle, Save, Copy, Check
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
+import ContractPipelineTracker from '../components/ContractPipelineTracker.vue';
 import { apiRequest, executeWorkflow, canEditLegal, canEditFinance } from '../utils/apiClient.js';
 import { statusOf, dateLabel } from '../utils/contracts.js';
 
@@ -113,6 +114,14 @@ function setFeedback(success, err = '') {
       if (actionSuccess.value === success) actionSuccess.value = '';
     }, 5000);
   }
+}
+
+function handlePipelineRun(actionCode) {
+  if (actionCode === 'wf02') return runWF02Clauses();
+  if (actionCode === 'wf03') return runWF03Risks();
+  if (actionCode === 'wf05') return runWF05Summary();
+  if (actionCode === 'wf10') return runWF10Compliance();
+  if (actionCode === 'wf11') return runWF11Deadlines();
 }
 
 async function loadWorkspace() {
@@ -591,6 +600,16 @@ function setCritEvidence(c, text) {
           </button>
         </div>
       </div>
+
+      <ContractPipelineTracker
+        v-if="workspace"
+        :workspace="workspace"
+        :compliance-score="complianceScore"
+        :busy-action="busyAction"
+        :can-edit-legal="canEditLegal"
+        @select-tab="activeTab = $event"
+        @run-step="handlePipelineRun"
+      />
 
       <!-- 13 Workspace Tabs Navigation -->
       <div class="workspace-tabs" role="tablist">
