@@ -5,6 +5,7 @@ import {
   CheckCircle2, ShieldCheck, Copy, Check, Clock3, Trash2, Edit3, Save, FolderPlus
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
+import VersionDiffViewer from '../components/VersionDiffViewer.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import { apiRequest, executeWorkflow, canEditLegal } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
@@ -241,6 +242,18 @@ function useDraftForSummary(draftObj) {
   errorMsg.value = '';
 }
 
+function useDraftForCompare(draftObj) {
+  const target = draftObj || wf04Result.value;
+  const text = formatDraftText(target);
+  if (text) {
+    wf06Form.value.contractIdV1 = target.draftId || target.id || 'DRAFT-V1';
+    wf06Form.value.contentV1 = text;
+    wf06Form.value.contentV2 = text;
+  }
+  activeTab.value = 'wf06';
+  errorMsg.value = '';
+}
+
 function useSummaryForCompare() {
   wf06Form.value.contentV1 = wf05Form.value.content;
   activeTab.value = 'wf06';
@@ -334,11 +347,22 @@ async function runConfirm() {
           <FileText :size="15" /> {{ loading ? 'Đang gọi WF04...' : 'Tạo bản nháp hợp đồng (WF04)' }}
         </button>
 
-        <div v-if="wf04Result" class="sub-card" style="margin-top: 18px;">
+        <div v-if="wf04Result" class="sub-card" style="margin-top: 18px; border-color: rgba(37, 99, 235, 0.45);">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <b><CheckCircle2 :size="16" /> Bản nháp mới: {{ wf04Result.draftId || wf04Result.id }}</b>
-            <div style="display: flex; gap: 8px;">
-              <button class="button secondary" @click="useDraftForSummary()">Chuyển sang WF05 <ArrowRight :size="14" /></button>
+            <div>
+              <span class="eyebrow">CHUỖI HÀNH ĐỘNG LIỀN MẠCH · LUỒNG 2</span>
+              <b style="display: block;"><CheckCircle2 :size="16" /> 1. Đã tạo bản nháp: {{ wf04Result.draftId || wf04Result.id }}</b>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button class="button primary" @click="promoteDraft(wf04Result.draftId || wf04Result.id)">
+                <FolderPlus :size="14" /> 2. Chuyển thành Hợp đồng chính thức
+              </button>
+              <button class="button secondary" @click="useDraftForSummary()">
+                3. Chạy WF05 Tóm tắt <ArrowRight :size="14" />
+              </button>
+              <button class="button secondary" @click="useDraftForCompare()">
+                4. Đưa vào WF06 So sánh <GitCompare :size="14" />
+              </button>
               <button class="button secondary" @click="downloadTextFile('ban_nhap_hop_dong.txt', formatDraftText(wf04Result))">
                 <Download :size="14" /> Tải .TXT
               </button>
@@ -505,14 +529,11 @@ async function runConfirm() {
             </StatusBadge>
           </div>
           <p style="margin-top: 8px;">{{ wf06Result.summaryChanges }}</p>
-          <div v-if="wf06Result.modifiedClauses?.length" style="display: grid; gap: 8px; margin-top: 10px;">
-            <div v-for="(mod, i) in wf06Result.modifiedClauses" :key="i" class="issue-row">
-              <b>{{ mod.clause }}</b>
-              <div style="font-size: 12.5px;"><b>V1:</b> {{ mod.v1_content || mod.v1 }}</div>
-              <div style="font-size: 12.5px;"><b>V2:</b> {{ mod.v2_content || mod.v2 }}</div>
-              <small v-if="mod.impact">{{ mod.impact }}</small>
-            </div>
-          </div>
+          <VersionDiffViewer
+            :comparison="wf06Result"
+            :v1-text="wf06Form.contentV1"
+            :v2-text="wf06Form.contentV2"
+          />
         </div>
       </section>
 
@@ -531,6 +552,7 @@ async function runConfirm() {
               </div>
             </div>
             <p style="margin: 8px 0 0;">{{ c.summaryChanges }}</p>
+            <VersionDiffViewer :comparison="c" />
           </article>
         </div>
       </section>

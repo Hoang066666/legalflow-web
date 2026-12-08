@@ -7,6 +7,7 @@ import {
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
 import ContractPipelineTracker from '../components/ContractPipelineTracker.vue';
+import VersionDiffViewer from '../components/VersionDiffViewer.vue';
 import { apiRequest, executeWorkflow, canEditLegal, canEditFinance } from '../utils/apiClient.js';
 import { statusOf, dateLabel } from '../utils/contracts.js';
 
@@ -993,14 +994,7 @@ function setCritEvidence(c, text) {
               </StatusBadge>
             </div>
             <p style="margin-top: 8px;">{{ comp.summaryChanges }}</p>
-            <div v-if="comp.modifiedClauses?.length" style="margin-top: 8px; display: grid; gap: 6px;">
-              <div v-for="(m, i) in comp.modifiedClauses" :key="i" class="issue-row">
-                <b>{{ m.clause }}</b>
-                <div style="font-size: 12px;">V1: {{ m.v1 || m.v1_content }}</div>
-                <div style="font-size: 12px;">V2: {{ m.v2 || m.v2_content }}</div>
-                <small v-if="m.impact">{{ m.impact }}</small>
-              </div>
-            </div>
+            <VersionDiffViewer :comparison="comp" />
           </article>
         </div>
       </section>
