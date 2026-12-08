@@ -5,6 +5,7 @@ import {
   Clock3, AlertTriangle, Server, History, X, Code2
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
+import Flow2RunnerForm from '../components/Flow2RunnerForm.vue';
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
 
 const emit = defineEmits(['navigate']);
