@@ -26,6 +26,7 @@ import {
   Upload
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   declarationCategories,
   declarationFrequencies,
@@ -775,6 +776,10 @@ function downloadDeclarationsCsv() {
 
 <template>
   <div class="declarations-page">
+    <Flow4NavBar
+      active="declarations"
+      @navigate="emit('navigate', $event)"
+    />
     <!-- Header giới thiệu & Actions -->
     <section class="panel wf-intro-panel">
       <div class="section-head">

@@ -1,11 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import {
   Database, Server, Cpu, RefreshCw, ShieldCheck, KeyRound,
-  Users, Download, Upload, UserPlus, CheckCircle2, AlertTriangle
+  Download, Upload, UserPlus, AlertTriangle, X
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
-import ConfirmModal from '../components/ConfirmModal.vue';
 import { authState, isAdmin, apiRequest } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
 
@@ -35,8 +34,49 @@ const adminErr = ref('');
 const backupBusy = ref(false);
 const restoreBusy = ref(false);
 const pendingRestorePayload = ref(null);
+const pendingRestoreFileName = ref('');
 const confirmRestoreOpen = ref(false);
 const restoreInput = ref(null);
+
+const RESTORE_TABLE_LABELS = {
+  contracts: 'Hợp đồng',
+  contract_documents: 'Tài liệu đính kèm hợp đồng (WF01)',
+  contract_clauses: 'Điều khoản trích xuất (WF02)',
+  contract_risk_reviews: 'Kết quả rà soát rủi ro (WF03)',
+  contract_versions: 'Lịch sử phiên bản hợp đồng',
+  contract_templates: 'Mẫu hợp đồng chuẩn (WF04)',
+  contract_drafts: 'Bản nháp hợp đồng (WF04)',
+  contract_summaries: 'Tóm tắt hợp đồng AI (WF05)',
+  contract_comparisons: 'So sánh phiên bản (WF06)',
+  laws: 'Văn bản pháp luật (WF07–WF08)',
+  contract_law_impacts: 'Tác động pháp luật (WF09)',
+  compliance_criteria: 'Bộ tiêu chí tuân thủ (WF10)',
+  contract_compliance_checks: 'Kết quả checklist tuân thủ (WF10)',
+  contract_compliance_meta: 'Ghi chú tuân thủ hợp đồng',
+  contract_obligations: 'Nghĩa vụ & thời hạn (WF11)',
+  contract_alerts: 'Cảnh báo rủi ro (WF12)',
+  mandatory_declarations: 'Tờ khai bắt buộc (WF14)',
+  declaration_attachments: 'Tài liệu đính kèm kê khai',
+};
+
+const restorePreview = computed(() => {
+  const payload = pendingRestorePayload.value;
+  if (!payload?.tables) return null;
+  const rows = Object.entries(payload.tables).map(([key, list]) => ({
+    table: key,
+    label: RESTORE_TABLE_LABELS[key] || key,
+    count: Array.isArray(list) ? list.length : 0,
+  }));
+  const totalRows = rows.reduce((sum, r) => sum + r.count, 0);
+  return {
+    fileName: pendingRestoreFileName.value,
+    exportedAt: payload.exportedAt || payload.createdAt || 'Không rõ thời gian',
+    exportedBy: payload.exportedBy || '—',
+    totalTables: rows.length,
+    totalRows,
+    rows,
+  };
+});
 
 async function loadUsers() {
   if (!isAdmin.value) return;
@@ -125,6 +165,7 @@ async function handleSelectRestoreFile(e) {
       throw new Error('File không đúng cấu trúc bản sao lưu LegalFlow (thiếu trường tables).');
     }
     pendingRestorePayload.value = parsed;
+    pendingRestoreFileName.value = file.name;
     confirmRestoreOpen.value = true;
   } catch (err) {
     adminErr.value = err.message;
@@ -338,14 +379,62 @@ async function confirmRestoreDatabase() {
       </section>
     </template>
 
-    <ConfirmModal
-      :open="confirmRestoreOpen"
-      title="Khôi phục toàn bộ cơ sở dữ liệu?"
-      message="Dữ liệu hiện tại trên PostgreSQL sẽ được thay thế bằng bản sao lưu bạn vừa chọn trong một transaction an toàn. Tiếp tục?"
-      confirm-text="Khôi phục dữ liệu"
-      :loading="restoreBusy"
-      @cancel="confirmRestoreOpen = false; pendingRestorePayload = null"
-      @confirm="confirmRestoreDatabase"
-    />
+    <!-- Modal Xem trước & Xác nhận Khôi phục CSDL -->
+    <Teleport to="body">
+      <div v-if="confirmRestoreOpen && restorePreview" class="modal-backdrop" @click.self="!restoreBusy && (confirmRestoreOpen = false)">
+        <section class="modal" role="alertdialog" aria-modal="true" style="max-width: 680px;">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">KIỂM TRA DỮ LIỆU TRƯỚC KHI KHÔI PHỤC (TRANSACTION)</span>
+              <h2 style="margin: 2px 0;">Xem trước bản sao lưu PostgreSQL</h2>
+            </div>
+            <button class="icon-button" :disabled="restoreBusy" @click="confirmRestoreOpen = false; pendingRestorePayload = null">
+              <X :size="18" />
+            </button>
+          </div>
+
+          <div class="warn-banner" style="margin: 12px 0;">
+            <AlertTriangle :size="16" />
+            <span>
+              Dữ liệu các bảng trong danh sách dưới đây sẽ được khôi phục trong một giao dịch an toàn (Transaction) từ tệp <b>{{ restorePreview.fileName }}</b>.
+            </span>
+          </div>
+
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin-bottom:10px;" class="muted">
+            <span>Thời điểm xuất: <b>{{ restorePreview.exportedAt }}</b></span>
+            <span>Người xuất: <b>{{ restorePreview.exportedBy }}</b></span>
+            <span>Tổng bản ghi: <b>{{ restorePreview.totalRows }}</b> ({{ restorePreview.totalTables }} bảng)</span>
+          </div>
+
+          <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>BẢNG DỮ LIỆU</th>
+                  <th>MÃ BẢNG</th>
+                  <th style="text-align: right;">SỐ BẢN GHI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in restorePreview.rows" :key="r.table">
+                  <td>{{ r.label }}</td>
+                  <td><code>{{ r.table }}</code></td>
+                  <td style="text-align: right;"><b>{{ r.count }}</b></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="form-actions" style="margin-top: 16px;">
+            <button type="button" class="button secondary" :disabled="restoreBusy" @click="confirmRestoreOpen = false; pendingRestorePayload = null">
+              Hủy
+            </button>
+            <button type="button" class="button danger-btn" :disabled="restoreBusy" @click="confirmRestoreDatabase">
+              {{ restoreBusy ? 'Đang khôi phục giao dịch...' : `Xác nhận khôi phục ${restorePreview.totalRows} bản ghi` }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
