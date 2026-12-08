@@ -526,11 +526,13 @@ async function handleLogout() {
             v-else-if="view === 'compliance'"
             :contracts="contracts"
             @navigate="navigate"
+            @open-contract="openWorkspace($event.id || $event)"
           />
           <DeadlinesPage
             v-else-if="view === 'deadlines'"
             :contracts="contracts"
             :today="today"
+            @navigate="navigate"
             @open-contract="openWorkspace($event.id || $event)"
           />
           <DeclarationsPage
@@ -543,6 +545,7 @@ async function handleLogout() {
             :contracts="contracts"
             :today="today"
             @navigate="navigate"
+            @open-contract="openWorkspace($event.id || $event)"
           />
           <WorkflowsPage v-else-if="view === 'workflows'" @navigate="navigate" />
           <TeamPage v-else-if="view === 'team'" />

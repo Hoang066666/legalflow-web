@@ -18,9 +18,11 @@ import {
   UserCheck,
   Edit2,
   Trash2,
-  Mail
+  Mail,
+  FolderOpen
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   obligationTypes,
   calculateDaysRemaining,
@@ -41,7 +43,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['open-contract']);
+const emit = defineEmits(['open-contract', 'navigate']);
 
 // PostgreSQL Single Source of Truth
 const obligations = ref([]);
@@ -591,6 +593,10 @@ const upcomingThirtyDays = computed(() => {
 
 <template>
   <div class="deadlines-page">
+    <Flow4NavBar
+      active="deadlines"
+      @navigate="emit('navigate', $event)"
+    />
     <!-- Header giới thiệu Thời hạn & Nghĩa vụ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
@@ -898,33 +904,44 @@ const upcomingThirtyDays = computed(() => {
             </span>
           </div>
 
-          <div v-if="canEditFinance" class="footer-actions">
+          <div class="footer-actions">
             <button
+              v-if="obl.contractId"
+              type="button"
               class="action-btn"
-              title="Chỉnh sửa thông tin nghĩa vụ"
-              @click="openEditObligation(obl)"
+              title="Mở Không gian 13 phân hệ của hợp đồng này"
+              @click="emit('open-contract', obl.contractId)"
             >
-              <Edit2 :size="13" /> Sửa
+              <FolderOpen :size="13" /> Mở Không gian Hợp đồng
             </button>
-            <button
-              v-if="obl.status !== 'completed'"
-              class="action-btn"
-              title="Gia hạn thêm 7 ngày"
-              @click="extendDueDate(obl, 7)"
-            >
-              +7 ngày
-            </button>
-            <button
-              v-if="obl.status !== 'completed'"
-              class="action-btn"
-              title="Gia hạn thêm 15 ngày"
-              @click="extendDueDate(obl, 15)"
-            >
-              +15 ngày
-            </button>
-            <button class="action-btn text-danger" title="Xóa mốc" @click="promptDeleteObligation(obl)">
-              <Trash2 :size="14" />
-            </button>
+            <template v-if="canEditFinance">
+              <button
+                class="action-btn"
+                title="Chỉnh sửa thông tin nghĩa vụ"
+                @click="openEditObligation(obl)"
+              >
+                <Edit2 :size="13" /> Sửa
+              </button>
+              <button
+                v-if="obl.status !== 'completed'"
+                class="action-btn"
+                title="Gia hạn thêm 7 ngày"
+                @click="extendDueDate(obl, 7)"
+              >
+                +7 ngày
+              </button>
+              <button
+                v-if="obl.status !== 'completed'"
+                class="action-btn"
+                title="Gia hạn thêm 15 ngày"
+                @click="extendDueDate(obl, 15)"
+              >
+                +15 ngày
+              </button>
+              <button class="action-btn text-danger" title="Xóa mốc" @click="promptDeleteObligation(obl)">
+                <Trash2 :size="14" />
+              </button>
+            </template>
           </div>
         </div>
       </article>
