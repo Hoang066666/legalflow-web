@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue';
 import {
   GitBranch, Play, RefreshCw, ArrowUpRight, CheckCircle2, XCircle,
-  Clock3, AlertTriangle, Server, History, X
+  Clock3, AlertTriangle, Server, History, X, Code2
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
@@ -21,6 +21,24 @@ const runnerPayload = ref('{}');
 const runningCode = ref('');
 const runResult = ref(null);
 const runError = ref('');
+const showRawJson = ref(false);
+const runnerContracts = ref([]);
+const runnerDeclarations = ref([]);
+const runnerContextLoading = ref(false);
+
+const flow4Form = ref({
+  contractId: '',
+  scope: 'all',
+  source: 'manual_sync',
+  declarationId: 'all',
+  today: new Date().toISOString().slice(0, 10),
+  sendEmail: false,
+  recipientEmail: '',
+});
+
+const isFlow4Workflow = computed(() =>
+  ['WF10', 'WF11', 'WF12', 'WF14'].includes(runnerWf.value?.code || ''),
+);
 
 const SAMPLE_PAYLOADS = {
   WF01: { fileName: 'hop-dong-mau.txt', text: 'HỢP ĐỒNG DỊCH VỤ\n\nĐiều 1: Phạm vi công việc\nCung cấp phần mềm quản trị.\n\nĐiều 2: Thanh toán 100.000.000 VNĐ.' },
@@ -85,11 +103,94 @@ const filteredWorkflows = computed(() =>
   (catalog.value.workflows || []).filter((w) => !phaseFilter.value || w.phase === phaseFilter.value),
 );
 
-function openRunner(wf) {
+async function loadRunnerContext() {
+  runnerContextLoading.value = true;
+  try {
+    const [cts, decls] = await Promise.all([
+      apiRequest('/api/contracts').catch(() => []),
+      apiRequest('/api/declarations').catch(() => []),
+    ]);
+    runnerContracts.value = Array.isArray(cts) ? cts : [];
+    runnerDeclarations.value = Array.isArray(decls) ? decls : [];
+    if (!flow4Form.value.contractId && runnerContracts.value.length > 0) {
+      flow4Form.value.contractId = runnerContracts.value[0].id;
+    }
+  } finally {
+    runnerContextLoading.value = false;
+  }
+}
+
+function buildFlow4Payload() {
+  const code = runnerWf.value?.code;
+  const f = flow4Form.value;
+  if (code === 'WF10') {
+    const c = runnerContracts.value.find((x) => x.id === f.contractId);
+    return c
+      ? { contractId: c.id, title: c.title, partner: c.partner, type: c.type, stage: c.stage, start: c.start, end: c.end, content: c.content || '' }
+      : { contractId: f.contractId || 'demo-1' };
+  }
+  if (code === 'WF11') {
+    const targetContracts = f.scope === 'single' && f.contractId
+      ? runnerContracts.value.filter((x) => x.id === f.contractId)
+      : runnerContracts.value;
+    return {
+      contracts: targetContracts,
+      today: f.today,
+      recipientEmail: f.recipientEmail.trim() || undefined,
+    };
+  }
+  if (code === 'WF12') {
+    return {
+      source: f.source,
+      sendEmail: Boolean(f.sendEmail),
+      recipientEmail: f.recipientEmail.trim() || undefined,
+      contracts: runnerContracts.value,
+      today: f.today,
+    };
+  }
+  if (code === 'WF14') {
+    const targetDecs = f.declarationId !== 'all'
+      ? runnerDeclarations.value.filter((d) => String(d.declarationCode || d.id) === String(f.declarationId))
+      : runnerDeclarations.value.filter((d) => d.status === 'pending' || d.status === 'ready');
+    return {
+      today: f.today,
+      declarationId: f.declarationId !== 'all' ? f.declarationId : null,
+      declarations: targetDecs,
+      recipientEmail: f.recipientEmail.trim() || undefined,
+      sendEmail: Boolean(f.sendEmail),
+    };
+  }
+  return SAMPLE_PAYLOADS[code] || {};
+}
+
+async function openRunner(wf) {
   runnerWf.value = wf;
-  runnerPayload.value = JSON.stringify(SAMPLE_PAYLOADS[wf.code] || {}, null, 2);
   runResult.value = null;
   runError.value = '';
+  showRawJson.value = !['WF10', 'WF11', 'WF12', 'WF14'].includes(wf.code);
+  flow4Form.value = {
+    contractId: runnerContracts.value[0]?.id || '',
+    scope: 'all',
+    source: 'manual_sync',
+    declarationId: 'all',
+    today: new Date().toISOString().slice(0, 10),
+    sendEmail: false,
+    recipientEmail: (() => { try { return localStorage.getItem('legalflow-alert-email-v1') || ''; } catch { return ''; } })(),
+  };
+
+  if (['WF10', 'WF11', 'WF12', 'WF14'].includes(wf.code)) {
+    await loadRunnerContext();
+    runnerPayload.value = JSON.stringify(buildFlow4Payload(), null, 2);
+  } else {
+    runnerPayload.value = JSON.stringify(SAMPLE_PAYLOADS[wf.code] || {}, null, 2);
+  }
+}
+
+function toggleRawJsonMode() {
+  if (!showRawJson.value && isFlow4Workflow.value) {
+    runnerPayload.value = JSON.stringify(buildFlow4Payload(), null, 2);
+  }
+  showRawJson.value = !showRawJson.value;
 }
 
 async function executeSelectedWorkflow() {
@@ -98,11 +199,16 @@ async function executeSelectedWorkflow() {
   runResult.value = null;
 
   let parsed = {};
-  try {
-    parsed = JSON.parse(runnerPayload.value || '{}');
-  } catch {
-    runError.value = 'JSON đầu vào không hợp lệ. Vui lòng kiểm tra lại cú pháp.';
-    return;
+  if (isFlow4Workflow.value && !showRawJson.value) {
+    parsed = buildFlow4Payload();
+    runnerPayload.value = JSON.stringify(parsed, null, 2);
+  } else {
+    try {
+      parsed = JSON.parse(runnerPayload.value || '{}');
+    } catch {
+      runError.value = 'JSON đầu vào không hợp lệ. Vui lòng kiểm tra lại cú pháp.';
+      return;
+    }
   }
 
   runningCode.value = runnerWf.value.code;
@@ -275,7 +381,111 @@ async function executeSelectedWorkflow() {
           <button class="icon-button" :disabled="Boolean(runningCode)" @click="runnerWf = null"><X :size="18" /></button>
         </div>
 
-        <label style="display: block; margin-top: 10px;">
+        <div v-if="isFlow4Workflow" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <small class="muted">
+            {{ runnerContextLoading ? 'Đang nạp dữ liệu thật từ PostgreSQL...' : 'Chọn tham số nghiệp vụ trực quan từ PostgreSQL' }}
+          </small>
+          <button type="button" class="text-button" style="font-size:12px;" @click="toggleRawJsonMode">
+            <Code2 :size="14" /> {{ showRawJson ? 'Quay lại Biểu mẫu thân thiện' : 'Xem / sửa JSON nâng cao' }}
+          </button>
+        </div>
+
+        <!-- Guided Form cho Luồng 4 (WF10, WF11, WF12, WF14) -->
+        <div v-if="isFlow4Workflow && !showRawJson" class="sub-form" style="margin-top: 10px;">
+          <template v-if="runnerWf.code === 'WF10'">
+            <label>
+              <span>Chọn hợp đồng kiểm tra tuân thủ:</span>
+              <select v-model="flow4Form.contractId">
+                <option v-if="!runnerContracts.length" value="">Chưa có hợp đồng trong PostgreSQL</option>
+                <option v-for="c in runnerContracts" :key="c.id" :value="c.id">
+                  {{ c.title }} ({{ c.partner }})
+                </option>
+              </select>
+            </label>
+          </template>
+
+          <template v-else-if="runnerWf.code === 'WF11'">
+            <div class="form-grid">
+              <label>
+                <span>Phạm vi trích xuất mốc hạn:</span>
+                <select v-model="flow4Form.scope">
+                  <option value="all">Tất cả hợp đồng ({{ runnerContracts.length }})</option>
+                  <option value="single">Chỉ một hợp đồng cụ thể</option>
+                </select>
+              </label>
+              <label>
+                <span>Ngày mốc tham chiếu:</span>
+                <input v-model="flow4Form.today" type="date" />
+              </label>
+            </div>
+            <label v-if="flow4Form.scope === 'single'">
+              <span>Chọn hợp đồng cần bóc tách:</span>
+              <select v-model="flow4Form.contractId">
+                <option v-for="c in runnerContracts" :key="c.id" :value="c.id">
+                  {{ c.title }} ({{ c.partner }})
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>Email nhận nhắc hạn (tuỳ chọn):</span>
+              <input v-model="flow4Form.recipientEmail" type="email" placeholder="vd: phapche@congty.vn" />
+            </label>
+          </template>
+
+          <template v-else-if="runnerWf.code === 'WF12'">
+            <div class="form-grid">
+              <label>
+                <span>Nguồn tổng hợp cảnh báo:</span>
+                <select v-model="flow4Form.source">
+                  <option value="manual_sync">Tổng hợp toàn bộ Luồng (WF09/10/11/14)</option>
+                  <option value="deadline_reminder">Nhắc hạn & gia hạn (WF11)</option>
+                  <option value="compliance">Rà soát tuân thủ (WF10)</option>
+                  <option value="law_change">Biến động pháp luật (WF09)</option>
+                </select>
+              </label>
+              <label>
+                <span>Ngày tổng hợp báo cáo:</span>
+                <input v-model="flow4Form.today" type="date" />
+              </label>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" v-model="flow4Form.sendEmail" style="width:auto;" />
+              <span>Gửi Email cảnh báo khẩn qua SMTP n8n</span>
+            </label>
+            <label v-if="flow4Form.sendEmail">
+              <span>Email người nhận cảnh báo:</span>
+              <input v-model="flow4Form.recipientEmail" type="email" placeholder="vd: giamdoc@congty.vn" />
+            </label>
+          </template>
+
+          <template v-else-if="runnerWf.code === 'WF14'">
+            <div class="form-grid">
+              <label>
+                <span>Tờ khai cần kiểm tra trước khi nộp:</span>
+                <select v-model="flow4Form.declarationId">
+                  <option value="all">Tất cả tờ khai chưa nộp ({{ runnerDeclarations.filter(d => d.status === 'pending' || d.status === 'ready').length }})</option>
+                  <option v-for="d in runnerDeclarations" :key="d.declarationCode || d.id" :value="d.declarationCode || d.id">
+                    {{ d.declarationCode }} — {{ d.title }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                <span>Ngày kiểm tra:</span>
+                <input v-model="flow4Form.today" type="date" />
+              </label>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" v-model="flow4Form.sendEmail" style="width:auto;" />
+              <span>Gửi Email nhắc hạn kê khai (đẩy qua WF12)</span>
+            </label>
+            <label v-if="flow4Form.sendEmail">
+              <span>Email kế toán nhận nhắc hạn:</span>
+              <input v-model="flow4Form.recipientEmail" type="email" placeholder="vd: ketoan@congty.vn" />
+            </label>
+          </template>
+        </div>
+
+        <label v-else style="display: block; margin-top: 10px;">
           <span>Payload JSON gửi tới <code>/api/workflows/{{ runnerWf.code }}/execute</code></span>
           <textarea v-model="runnerPayload" rows="8" style="width: 100%; font-family: monospace; margin-top: 6px;"></textarea>
         </label>

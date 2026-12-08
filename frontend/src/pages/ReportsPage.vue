@@ -18,9 +18,12 @@ import {
   User,
   Edit2,
   Trash2,
-  Mail
+  Mail,
+  FolderOpen,
+  GitMerge
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   alertSeverities,
   alertSources,
@@ -41,7 +44,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['navigate']);
+const emit = defineEmits(['navigate', 'open-contract']);
 
 // PostgreSQL Single Source of Truth
 const alerts = ref([]);
@@ -471,6 +474,32 @@ const summary = computed(() => {
   return calculateExecutiveSummary(props.contracts, alerts.value);
 });
 
+const FUNNEL_BLUEPRINT = [
+  { id: 'law_change', wf: 'WF09', name: 'Biến động Pháp luật', targetPage: 'laws', color: '#10b981' },
+  { id: 'compliance', wf: 'WF10', name: 'Tuân thủ Checklist', targetPage: 'compliance', color: '#f59e0b' },
+  { id: 'deadline', wf: 'WF11', name: 'Thời hạn & Nghĩa vụ', targetPage: 'deadlines', color: '#38bdf8' },
+  { id: 'declaration', wf: 'WF14', name: 'Kê khai Bắt buộc', targetPage: 'declarations', color: '#a78bfa' },
+  { id: 'contract_risk', wf: 'WF03', name: 'Rủi ro Điều khoản', targetPage: 'contracts', color: '#f472b6' },
+];
+
+const convergenceSources = computed(() => {
+  return FUNNEL_BLUEPRINT.map(src => {
+    const items = alerts.value.filter(a => a.source === src.id);
+    const openItems = items.filter(a => a.status !== 'resolved');
+    const criticalCount = openItems.filter(a => a.severity === 'critical').length;
+    return {
+      ...src,
+      total: items.length,
+      open: openItems.length,
+      critical: criticalCount,
+    };
+  });
+});
+
+function toggleFunnelSource(sourceId) {
+  filterSource.value = filterSource.value === sourceId ? 'all' : sourceId;
+}
+
 const derivedActionPlan = computed(() => {
   if (aiActionPlan.value.length) return aiActionPlan.value;
   return alerts.value
@@ -510,6 +539,11 @@ function printReport() {
 
 <template>
   <div class="reports-page">
+    <Flow4NavBar
+      class="no-print"
+      active="reports"
+      @navigate="emit('navigate', $event)"
+    />
     <!-- Header giới thiệu Cảnh báo & Báo cáo -->
     <section class="panel wf-intro-panel no-print">
       <div class="section-head">
@@ -654,6 +688,45 @@ function printReport() {
 
     <!-- ==================== VIEW 1: TRUNG TÂM CẢNH BÁO ==================== -->
     <div v-if="activeTab === 'alerts'" class="alerts-view">
+      <!-- H2: Phễu Hội tụ Cảnh báo Hợp nhất -->
+      <section class="panel convergence-panel">
+        <div class="convergence-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <GitMerge :size="16" style="color: var(--color-accent-amber);" />
+            <b>Phễu Hội tụ Cảnh báo (WF03 · WF09 · WF10 · WF11 · WF14 → WF12)</b>
+            <small class="muted">Bấm vào từng nguồn để lọc cảnh báo phát sinh từ quy trình đó</small>
+          </div>
+          <button
+            v-if="filterSource !== 'all'"
+            type="button"
+            class="text-button"
+            @click="filterSource = 'all'"
+          >
+            Xem tất cả nguồn ({{ alerts.length }})
+          </button>
+        </div>
+
+        <div class="convergence-grid">
+          <button
+            v-for="src in convergenceSources"
+            :key="src.id"
+            type="button"
+            class="funnel-tile"
+            :class="{ selected: filterSource === src.id, 'has-critical': src.critical > 0 }"
+            @click="toggleFunnelSource(src.id)"
+          >
+            <div class="funnel-tile-top">
+              <span class="funnel-wf-code" :style="{ color: src.color, borderColor: src.color }">{{ src.wf }}</span>
+              <span v-if="src.critical > 0" class="funnel-crit-pill">{{ src.critical }} khẩn</span>
+            </div>
+            <div class="funnel-tile-name">{{ src.name }}</div>
+            <div class="funnel-tile-metrics">
+              <b>{{ src.open }}</b> <span>đang mở / {{ src.total }} tổng</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
       <!-- Toolbar lọc -->
       <div class="controls-bar panel">
         <div class="filter-row-top">
@@ -820,13 +893,24 @@ function printReport() {
               </button>
             </div>
 
-            <div v-if="canEditFinance" style="display:flex;gap:6px;align-items:center;">
-              <button class="btn-status-toggle" title="Chỉnh sửa & phân công xử lý" @click="openEditAlertModal(alt)">
-                <Edit2 :size="13" /> Sửa / Giao việc
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button
+                v-if="alt.contractId"
+                type="button"
+                class="btn-status-toggle"
+                title="Mở Không gian 13 phân hệ của hợp đồng liên quan"
+                @click="emit('open-contract', alt.contractId)"
+              >
+                <FolderOpen :size="13" /> Mở Hợp đồng
               </button>
-              <button class="icon-button text-danger" title="Xóa cảnh báo" @click="promptDeleteAlert(alt)">
-                <Trash2 :size="15" />
-              </button>
+              <template v-if="canEditFinance">
+                <button class="btn-status-toggle" title="Chỉnh sửa & phân công xử lý" @click="openEditAlertModal(alt)">
+                  <Edit2 :size="13" /> Sửa / Giao việc
+                </button>
+                <button class="icon-button text-danger" title="Xóa cảnh báo" @click="promptDeleteAlert(alt)">
+                  <Trash2 :size="15" />
+                </button>
+              </template>
             </div>
           </div>
         </article>
@@ -924,6 +1008,11 @@ function printReport() {
                 <td>
                   <b>{{ a.contractTitle }}</b><br>
                   <small>{{ a.partner }}</small>
+                  <div v-if="a.contractId" class="no-print" style="margin-top: 4px;">
+                    <button type="button" class="text-button" style="font-size: 11px; padding: 0;" @click="emit('open-contract', a.contractId)">
+                      Mở Hợp đồng →
+                    </button>
+                  </div>
                 </td>
                 <td>
                   <span :class="a.severity === 'critical' ? 'text-danger font-bold' : 'text-warning font-semibold'">
@@ -1788,6 +1877,109 @@ function printReport() {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+
+.convergence-panel {
+  margin-bottom: 14px;
+  border-left: 4px solid var(--color-accent-amber);
+}
+
+.convergence-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.convergence-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.funnel-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.funnel-tile:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-1px);
+}
+
+.funnel-tile.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
+
+.funnel-tile.has-critical:not(.selected) {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.funnel-tile-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.funnel-wf-code {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.funnel-crit-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
+.funnel-tile-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.funnel-tile-metrics {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.funnel-tile-metrics b {
+  font-size: 15px;
+  color: var(--color-text-main);
+}
+
+@media (max-width: 1100px) {
+  .convergence-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .convergence-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media print {

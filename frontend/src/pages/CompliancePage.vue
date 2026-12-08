@@ -15,8 +15,10 @@ import {
   Trash2,
   ShieldCheck,
   RefreshCw,
+  FolderOpen,
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   complianceCategories,
   defaultCriteria,
@@ -33,7 +35,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['navigate']);
+const emit = defineEmits(['navigate', 'open-contract']);
 
 // State quản lý hợp đồng đang kiểm tra
 const selectedContractId = ref(props.contracts.length > 0 ? props.contracts[0].id : '');
@@ -436,6 +438,13 @@ const filteredCriteria = computed(() => {
 
 <template>
   <div class="compliance-page">
+    <Flow4NavBar
+      active="compliance"
+      :contract-id="selectedContractId"
+      :contract-title="currentContract?.title"
+      @navigate="emit('navigate', $event)"
+      @open-contract="emit('open-contract', $event)"
+    />
     <!-- Header giới thiệu Kiểm tra tuân thủ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
@@ -556,6 +565,14 @@ const filteredCriteria = computed(() => {
         <span v-if="currentContract" class="contract-summary-pill">
           Giai đoạn: <b>{{ currentContract.stage === 'signed' ? 'Đã ký' : 'Bản nháp' }}</b>
         </span>
+        <button
+          v-if="currentContract"
+          type="button"
+          class="button secondary small-btn"
+          @click="emit('open-contract', currentContract.id)"
+        >
+          <FolderOpen :size="14" /> Mở Không gian Hợp đồng
+        </button>
       </div>
 
       <div class="filter-actions-row">
