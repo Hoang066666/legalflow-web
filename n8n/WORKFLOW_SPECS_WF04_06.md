@@ -26,3 +26,10 @@
 - [ ] Các workflow `WF04`, `WF05`, `WF06` đang ở trạng thái **Published / Active** trên n8n.
 - [ ] Kết nối PostgreSQL và khóa gọi Groq AI hoạt động ổn định, không báo lỗi xác thực.
 - [ ] Kiểm thử luồng tạo bản nháp (`WF04`), chuyển sang tóm tắt (`WF05`) và đối chiếu phiên bản (`WF06`) trên giao diện.
+
+## 7. Kế hoạch nâng cấp Luồng 2 & Không gian Hợp đồng (Tasks T1 - T5)
+- **T1 (Contract Pipeline Tracker):** Hiển thị thanh tiến độ 6 chặng trên `ContractWorkspacePage` (Nội dung WF01 → Điều khoản WF02 → Rủi ro AI WF03 → Tóm tắt WF05 → Tuân thủ WF10 → Nghĩa vụ WF11).
+- **T2 (Liên thông Studio & Diff trực quan):** Nối liền mạch `WF04 → Promote thành Hợp đồng → WF05 Tóm tắt → WF06 So sánh phiên bản` với chế độ tô màu dòng Thêm/Xóa/Sửa.
+- **T3 (Runner Form thân thiện):** Bổ sung bộ chọn dữ liệu trực quan cho `WF04–WF06` trong `WorkflowsPage` thay vì nhập JSON thủ công.
+- **T4 (Kiểm thử Docker & Groq API):** Xác thực vận hành thực tế `WF04`, `WF05`, `WF06` trên n8n Docker và đồng bộ dữ liệu PostgreSQL.
+- **T5 (Chốt kiến trúc WF13):** Thống nhất phương án triển khai hoặc chuẩn hóa tài liệu cho `WF13` (Phụ lục sửa đổi & Phê duyệt nội bộ).
