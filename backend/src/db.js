@@ -59,12 +59,14 @@ function optionalIsoDate(value, fieldLabel = 'Ngày') {
   return assertIsoDate(String(value), fieldLabel);
 }
 
-async function writeAuditLog(clientOrPool, workflowCode, eventType, status, message, payload = {}) {
+async function writeAuditLog(clientOrPool, workflowCode, eventType, status, message, payload = {}, userId = null) {
   try {
+    const resolvedUserId = userId || payload?.userId || null;
     await clientOrPool.query(
-      `INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)
-       VALUES ($1, $2, $3, $4, $5::jsonb)`,
+      `INSERT INTO system_audit_logs (user_id, workflow_code, event_type, status, message, payload)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
       [
+        resolvedUserId ? String(resolvedUserId).slice(0, 64) : null,
         String(workflowCode || 'SYSTEM').slice(0, 20),
         String(eventType || 'EVENT').slice(0, 100),
         String(status || 'SUCCESS').slice(0, 50),

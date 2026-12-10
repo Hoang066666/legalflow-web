@@ -373,10 +373,26 @@ b, strong {
   text-transform: uppercase;
 }
 
-nav {
+.sidebar > nav {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  gap: 4px;
+}
+
+.nav-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.nav-group + .nav-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 nav button {
@@ -433,6 +449,7 @@ nav button.active::before {
 
 .sidebar-bottom {
   margin-top: auto;
+  flex-shrink: 0;
   padding-top: 16px;
   display: flex;
   flex-direction: column;
@@ -2727,6 +2744,19 @@ html:not(.light) th {
   border-radius: var(--radius-sm);
   border: 1px dashed var(--color-border-hover);
   background: var(--color-surface-elevated);
+}
+
+.runner-checkbox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  cursor: pointer;
+}
+
+.runner-checkbox input {
+  width: auto;
+  margin: 0;
 }
 
 .issue-row {

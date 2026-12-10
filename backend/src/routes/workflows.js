@@ -1,7 +1,7 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, writeAuditLog } = require('../db');
-const { requireAuth, requireRole } = require('../auth');
+const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
 const WORKFLOW_CATALOG = [
   {
@@ -251,8 +251,15 @@ function createWorkflowsRouter() {
   const router = express.Router();
 
   router.get('/api/audit-logs', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
     const workflowCode = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
+    const conditions = ['($1::text IS NULL OR user_id = $1)'];
+    const params = [userId];
+    if (workflowCode) {
+      params.push(workflowCode);
+      conditions.push(`workflow_code = $${params.length}`);
+    }
 
     const { rows } = await pool.query(
       `SELECT id, workflow_code AS "workflowCode", event_type AS "eventType", status,
@@ -260,15 +267,16 @@ function createWorkflowsRouter() {
               TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS "time",
               created_at AS "createdAt"
        FROM system_audit_logs
-       ${workflowCode ? 'WHERE workflow_code = $1' : ''}
+       WHERE ${conditions.join(' AND ')}
        ORDER BY id DESC
        LIMIT ${limit}`,
-      workflowCode ? [workflowCode] : [],
+      params,
     );
     res.json(rows.map((r) => ({ ...r, payload: parseJson(r.payload, {}) })));
   }));
 
-  router.get('/api/workflows/catalog', requireAuth, asyncRoute(async (_req, res) => {
+  router.get('/api/workflows/catalog', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const [n8nHealth, latestRunsRes, recentRunsRes] = await Promise.all([
       checkN8nHealth(),
       pool.query(`
@@ -280,8 +288,9 @@ function createWorkflowsRouter() {
           TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
           TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
         FROM workflow_runs
+        WHERE ($1::text IS NULL OR user_id = $1)
         ORDER BY workflow_code, started_at DESC
-      `),
+      `, [userId]),
       pool.query(`
         SELECT id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
                status, input_summary AS "inputSummary", output_summary AS "outputSummary",
@@ -290,9 +299,10 @@ function createWorkflowsRouter() {
                TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
                TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
         FROM workflow_runs
+        WHERE ($1::text IS NULL OR user_id = $1)
         ORDER BY started_at DESC
         LIMIT 30
-      `),
+      `, [userId]),
     ]);
 
     const latestByCode = new Map(latestRunsRes.rows.map((r) => [r.workflowCode, r]));
@@ -310,8 +320,15 @@ function createWorkflowsRouter() {
   }));
 
   router.get('/api/workflows/runs', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const code = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 40, 1), 100);
+    const conditions = ['($1::text IS NULL OR user_id = $1)'];
+    const params = [userId];
+    if (code) {
+      params.push(code);
+      conditions.push(`workflow_code = $${params.length}`);
+    }
     const { rows } = await pool.query(
       `SELECT id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
               status, input_summary AS "inputSummary", output_summary AS "outputSummary",
@@ -320,10 +337,10 @@ function createWorkflowsRouter() {
               TO_CHAR(started_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "startedAt",
               TO_CHAR(finished_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') AS "finishedAt"
        FROM workflow_runs
-       ${code ? 'WHERE workflow_code = $1' : ''}
+       WHERE ${conditions.join(' AND ')}
        ORDER BY started_at DESC
        LIMIT ${limit}`,
-      code ? [code] : [],
+      params,
     );
     res.json(rows);
   }));
@@ -339,16 +356,20 @@ function createWorkflowsRouter() {
       throw new HttpError(403, `Vai trò "${req.user.role}" không được phép kích hoạt ${code}.`, 'FORBIDDEN_ROLE');
     }
 
-    const payload = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const userId = getScopeUserId(req);
+    const payload = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
+      ? { userId, ...req.body }
+      : { userId };
     const timeoutMs = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
     const runId = `run-${randomUUID().slice(0, 12)}`;
     const startedMs = Date.now();
 
     await pool.query(
-      `INSERT INTO workflow_runs (id, workflow_code, trigger_source, status, input_summary, executed_by)
-       VALUES ($1, $2, $3, 'RUNNING', $4::jsonb, $5)`,
+      `INSERT INTO workflow_runs (id, user_id, workflow_code, trigger_source, status, input_summary, executed_by)
+       VALUES ($1, $2, $3, $4, 'RUNNING', $5::jsonb, $6)`,
       [
         runId,
+        userId,
         code,
         String(req.get('x-trigger-source') || 'UI').slice(0, 50),
         JSON.stringify(payload).slice(0, 8000),
@@ -362,6 +383,7 @@ function createWorkflowsRouter() {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       'x-legalflow-triggered-by': req.user.username,
+      ...(userId ? { 'x-legalflow-user-id': userId } : {}),
     };
     if (process.env.N8N_WEBHOOK_SECRET?.trim()) {
       headers['x-n8n-webhook-secret'] = process.env.N8N_WEBHOOK_SECRET.trim();
@@ -392,7 +414,7 @@ function createWorkflowsRouter() {
          WHERE id = $1`,
         [runId, errMsg, durationMs],
       );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username });
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
       throw new HttpError(err.name === 'TimeoutError' ? 504 : 502, errMsg, 'N8N_UNREACHABLE');
     }
 
@@ -416,7 +438,7 @@ function createWorkflowsRouter() {
          WHERE id = $1`,
         [runId, String(errMsg), JSON.stringify(parsedBody).slice(0, 16000), durationMs],
       );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', String(errMsg), { runId, by: req.user.username });
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', String(errMsg), { runId, by: req.user.username }, userId);
       throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, String(errMsg), 'N8N_WORKFLOW_FAILED');
     }
 
@@ -429,7 +451,7 @@ function createWorkflowsRouter() {
     await writeAuditLog(pool, code, 'WORKFLOW_EXECUTED', 'SUCCESS', `Thực thi ${code} thành công (${durationMs}ms)`, {
       runId,
       by: req.user.username,
-    });
+    }, userId);
 
     res.json({
       ok: true,

@@ -1,7 +1,7 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, optionalIsoDate, writeAuditLog } = require('../db');
-const { requireAuth, requireRole } = require('../auth');
+const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
 const VALID_STAGES = ['draft', 'in_progress', 'signed', 'archived', 'terminated'];
 
@@ -182,6 +182,7 @@ function createContractsRouter() {
   const router = express.Router();
 
   router.get('/api/contracts', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT c.id, c.title, c.partner, c.type, c.stage,
               TO_CHAR(c.start_date, 'YYYY-MM-DD') AS start,
@@ -192,7 +193,9 @@ function createContractsRouter() {
               (SELECT COUNT(*)::int FROM contract_alerts ca WHERE ca.contract_id = c.id AND ca.status != 'resolved') AS open_alert_count,
               (SELECT COUNT(*)::int FROM contract_obligations co WHERE co.contract_id = c.id AND co.status = 'pending') AS pending_obligation_count
        FROM contracts c
+       WHERE ($1::text IS NULL OR c.user_id = $1)
        ORDER BY c.updated_at DESC, c.created_at DESC`,
+      [userId],
     );
     res.json(rows.map((r) => ({
       ...mapContract(r),
@@ -208,6 +211,7 @@ function createContractsRouter() {
     const id = reqId || randomUUID();
     const changeNote = typeof req.body?.changeNote === 'string' ? req.body.changeNote.trim() : 'Khởi tạo / lưu hợp đồng';
     const actor = req.user.username;
+    const userId = getScopeUserId(req);
 
     const client = await pool.connect();
     try {
@@ -217,6 +221,9 @@ function createContractsRouter() {
       let savedRow;
       if (existing.length) {
         const cur = existing[0];
+        if (userId && cur.user_id && cur.user_id !== userId) {
+          throw new HttpError(403, 'Bạn không có quyền chỉnh sửa hợp đồng này.', 'FORBIDDEN');
+        }
         const nextStart = parsed.start !== undefined ? parsed.start : cur.start_date;
         const nextEnd = parsed.end !== undefined ? parsed.end : cur.end_date;
         if (nextStart && nextEnd && String(nextEnd) < String(nextStart)) {
@@ -231,6 +238,7 @@ function createContractsRouter() {
                summary = COALESCE($11, summary),
                risk_level = COALESCE($12, risk_level),
                updated_by = $13,
+               user_id = COALESCE(user_id, $14),
                updated_at = CURRENT_TIMESTAMP
            WHERE id = $1
            RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start, TO_CHAR(end_date, 'YYYY-MM-DD') AS end`,
@@ -238,7 +246,7 @@ function createContractsRouter() {
             id, parsed.title, parsed.partner, parsed.type, parsed.stage,
             parsed.start, parsed.end, parsed.content,
             parsed.contractValue ?? null, parsed.currency || null,
-            parsed.summary ?? null, parsed.riskLevel || null, actor,
+            parsed.summary ?? null, parsed.riskLevel || null, actor, userId,
           ],
         );
         savedRow = rows[0];
@@ -246,13 +254,13 @@ function createContractsRouter() {
       } else {
         const { rows } = await client.query(
           `INSERT INTO contracts (
-             id, title, partner, type, stage, start_date, end_date, content,
+             id, user_id, title, partner, type, stage, start_date, end_date, content,
              contract_value, currency, summary, risk_level, created_by, updated_by
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
            RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start, TO_CHAR(end_date, 'YYYY-MM-DD') AS end`,
           [
-            id, parsed.title, parsed.partner, parsed.type, parsed.stage,
+            id, userId, parsed.title, parsed.partner, parsed.type, parsed.stage,
             parsed.start, parsed.end, parsed.content,
             parsed.contractValue ?? null, parsed.currency || 'VND',
             parsed.summary || null, parsed.riskLevel || 'LOW', actor,
@@ -263,7 +271,7 @@ function createContractsRouter() {
       }
 
       await writeAuditLog(client, 'CONTRACT', existing.length ? 'CONTRACT_UPDATED' : 'CONTRACT_CREATED', 'SUCCESS',
-        `${existing.length ? 'Cập nhật' : 'Tạo'} hợp đồng "${savedRow.title}"`, { contractId: savedRow.id, by: actor });
+        `${existing.length ? 'Cập nhật' : 'Tạo'} hợp đồng "${savedRow.title}"`, { contractId: savedRow.id, by: actor }, savedRow.user_id || userId);
       await client.query('COMMIT');
       res.status(existing.length ? 200 : 201).json(mapContract(savedRow));
     } catch (err) {
@@ -279,6 +287,7 @@ function createContractsRouter() {
     const isPatch = req.method === 'PATCH';
     const parsed = validateContractPayload(req.body, { partial: isPatch });
     const actor = req.user.username;
+    const userId = getScopeUserId(req);
     const changeNote = typeof req.body?.changeNote === 'string' && req.body.changeNote.trim()
       ? req.body.changeNote.trim()
       : 'Chỉnh sửa thông tin hợp đồng';
@@ -288,8 +297,8 @@ function createContractsRouter() {
       await client.query('BEGIN');
       const { rows: existing } = await client.query(
         `SELECT *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_str, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_str
-         FROM contracts WHERE id = $1 FOR UPDATE`,
-        [id],
+         FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) FOR UPDATE`,
+        [id, userId],
       );
       if (!existing.length) {
         throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
@@ -334,7 +343,7 @@ function createContractsRouter() {
       await writeAuditLog(client, 'CONTRACT', 'CONTRACT_UPDATED', 'SUCCESS', `Cập nhật hợp đồng "${updated.title}"`, {
         contractId: id,
         by: actor,
-      });
+      }, updated.user_id || userId);
       await client.query('COMMIT');
       res.json(mapContract(updated));
     } catch (err) {
@@ -348,24 +357,26 @@ function createContractsRouter() {
   router.put('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(handleContractUpdate));
   router.patch('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(handleContractUpdate));
 
-  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req) || req.user.id;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       for (const item of DEMO_CONTRACTS_SEED) {
+        const scopedId = `${userId}-${item.id}`;
         await client.query(
-          `INSERT INTO contracts (id, title, partner, type, stage, start_date, end_date, content, created_by, updated_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+          `INSERT INTO contracts (id, user_id, title, partner, type, stage, start_date, end_date, content, created_by, updated_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
            ON CONFLICT (id) DO UPDATE
            SET title = EXCLUDED.title, partner = EXCLUDED.partner, type = EXCLUDED.type,
                stage = EXCLUDED.stage, start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
-               content = EXCLUDED.content, updated_by = $9, updated_at = CURRENT_TIMESTAMP`,
-          [item.id, item.title, item.partner, item.type, item.stage, item.start, item.end, item.content, req.user.username],
+               content = EXCLUDED.content, updated_by = $10, updated_at = CURRENT_TIMESTAMP`,
+          [scopedId, userId, item.title, item.partner, item.type, item.stage, item.start, item.end, item.content, req.user.username],
         );
       }
       await writeAuditLog(client, 'CONTRACT', 'DEMO_RESET', 'SUCCESS', 'Khôi phục 3 hợp đồng mẫu vào PostgreSQL', {
         by: req.user.username,
-      });
+      }, userId);
       await client.query('COMMIT');
       res.json({ ok: true });
     } catch (err) {
@@ -377,10 +388,11 @@ function createContractsRouter() {
   }));
 
   router.get('/api/contracts/:id', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start, TO_CHAR(end_date, 'YYYY-MM-DD') AS end
-       FROM contracts WHERE id = $1`,
-      [req.params.id],
+       FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)`,
+      [req.params.id, userId],
     );
     if (!rows.length) {
       throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
@@ -389,25 +401,33 @@ function createContractsRouter() {
   }));
 
   router.delete('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
-    const { rows } = await pool.query('DELETE FROM contracts WHERE id = $1 RETURNING id, title', [req.params.id]);
+    const userId = getScopeUserId(req);
+    const { rows } = await pool.query(
+      'DELETE FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) RETURNING id, title, user_id',
+      [req.params.id, userId],
+    );
     if (!rows.length) {
       throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
     }
     await writeAuditLog(pool, 'CONTRACT', 'CONTRACT_DELETED', 'WARNING', `Đã xóa hợp đồng "${rows[0].title}"`, {
       contractId: rows[0].id,
       by: req.user.username,
-    });
+    }, rows[0].user_id || userId);
     res.json({ ok: true, id: rows[0].id });
   }));
 
   // Documents linked to a contract (WF01)
   router.get('/api/contracts/:id/documents', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
-      `SELECT id, contract_id AS "contractId", file_name AS "fileName", file_ext AS "fileExt",
-              mime_type AS "mimeType", file_size AS "fileSize", line_count AS "lineCount",
-              extracted_text AS "extractedText", uploaded_by AS "uploadedBy", created_at AS "createdAt"
-       FROM contract_documents WHERE contract_id = $1 ORDER BY created_at DESC`,
-      [req.params.id],
+      `SELECT d.id, d.contract_id AS "contractId", d.file_name AS "fileName", d.file_ext AS "fileExt",
+              d.mime_type AS "mimeType", d.file_size AS "fileSize", d.line_count AS "lineCount",
+              d.extracted_text AS "extractedText", d.uploaded_by AS "uploadedBy", d.created_at AS "createdAt"
+       FROM contract_documents d
+       JOIN contracts c ON c.id = d.contract_id
+       WHERE d.contract_id = $1 AND ($2::text IS NULL OR c.user_id = $2)
+       ORDER BY d.created_at DESC`,
+      [req.params.id, userId],
     );
     res.json(rows);
   }));
@@ -419,7 +439,8 @@ function createContractsRouter() {
       throw new HttpError(400, 'Thiếu tên file hoặc nội dung đã trích xuất.', 'INVALID_DOCUMENT');
     }
 
-    const exists = await pool.query('SELECT id FROM contracts WHERE id = $1', [contractId]);
+    const userId = getScopeUserId(req);
+    const exists = await pool.query('SELECT id, user_id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
     if (!exists.rowCount) {
       throw new HttpError(404, 'Không tìm thấy hợp đồng để liên kết tài liệu.', 'CONTRACT_NOT_FOUND');
     }
@@ -449,19 +470,23 @@ function createContractsRouter() {
       contractId,
       docId,
       by: req.user.username,
-    });
+    }, exists.rows[0].user_id || userId);
     res.status(201).json(rows[0]);
   }));
 
   // Clauses linked to a contract (WF02)
   router.get('/api/contracts/:id/clauses', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
-      `SELECT id, contract_id AS "contractId", clause_number AS "clauseNumber",
-              clause_title AS "clauseTitle", clause_content AS "clauseContent",
-              start_line AS "startLine", end_line AS "endLine", risk_level AS "riskLevel",
-              notes, created_at AS "createdAt"
-       FROM contract_clauses WHERE contract_id = $1 ORDER BY id ASC`,
-      [req.params.id],
+      `SELECT cc.id, cc.contract_id AS "contractId", cc.clause_number AS "clauseNumber",
+              cc.clause_title AS "clauseTitle", cc.clause_content AS "clauseContent",
+              cc.start_line AS "startLine", cc.end_line AS "endLine", cc.risk_level AS "riskLevel",
+              cc.notes, cc.created_at AS "createdAt"
+       FROM contract_clauses cc
+       JOIN contracts c ON c.id = cc.contract_id
+       WHERE cc.contract_id = $1 AND ($2::text IS NULL OR c.user_id = $2)
+       ORDER BY cc.id ASC`,
+      [req.params.id, userId],
     );
     res.json(rows);
   }));
@@ -475,10 +500,11 @@ function createContractsRouter() {
       throw new HttpError(400, 'Danh sách điều khoản không hợp lệ (thiếu tiêu đề hoặc nội dung).', 'INVALID_CLAUSES');
     }
 
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const exists = await client.query('SELECT id FROM contracts WHERE id = $1', [contractId]);
+      const exists = await client.query('SELECT id, user_id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
       if (!exists.rowCount) {
         throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
       }
@@ -516,7 +542,7 @@ function createContractsRouter() {
         contractId,
         count: saved.length,
         by: req.user.username,
-      });
+      }, exists.rows[0].user_id || userId);
       await client.query('COMMIT');
       res.status(201).json(saved);
     } catch (err) {
@@ -528,9 +554,12 @@ function createContractsRouter() {
   }));
 
   router.delete('/api/contracts/:id/clauses/:clauseId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
-      'DELETE FROM contract_clauses WHERE id = $1 AND contract_id = $2',
-      [parseInt(req.params.clauseId, 10) || 0, req.params.id],
+      `DELETE FROM contract_clauses cc
+       USING contracts c
+       WHERE cc.id = $1 AND cc.contract_id = $2 AND c.id = cc.contract_id AND ($3::text IS NULL OR c.user_id = $3)`,
+      [parseInt(req.params.clauseId, 10) || 0, req.params.id, userId],
     );
     if (!rowCount) throw new HttpError(404, 'Không tìm thấy điều khoản.', 'CLAUSE_NOT_FOUND');
     res.json({ ok: true });
@@ -538,24 +567,29 @@ function createContractsRouter() {
 
   // Versions (contract_versions)
   router.get('/api/contracts/:id/versions', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
-      `SELECT id, contract_id AS "contractId", version_number AS "versionNumber",
-              title, partner, type, stage,
-              TO_CHAR(start_date, 'YYYY-MM-DD') AS start,
-              TO_CHAR(end_date, 'YYYY-MM-DD') AS end,
-              content, change_note AS "changeNote", changed_by AS "changedBy", created_at AS "createdAt"
-       FROM contract_versions WHERE contract_id = $1 ORDER BY version_number DESC`,
-      [req.params.id],
+      `SELECT v.id, v.contract_id AS "contractId", v.version_number AS "versionNumber",
+              v.title, v.partner, v.type, v.stage,
+              TO_CHAR(v.start_date, 'YYYY-MM-DD') AS start,
+              TO_CHAR(v.end_date, 'YYYY-MM-DD') AS end,
+              v.content, v.change_note AS "changeNote", v.changed_by AS "changedBy", v.created_at AS "createdAt"
+       FROM contract_versions v
+       JOIN contracts c ON c.id = v.contract_id
+       WHERE v.contract_id = $1 AND ($2::text IS NULL OR c.user_id = $2)
+       ORDER BY v.version_number DESC`,
+      [req.params.id, userId],
     );
     res.json(rows);
   }));
 
   router.post('/api/contracts/:id/versions', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
     const { id } = req.params;
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const { rows } = await client.query('SELECT * FROM contracts WHERE id = $1', [id]);
+      const { rows } = await client.query('SELECT * FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [id, userId]);
       if (!rows.length) throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
       const cur = rows[0];
       const snapshotRow = {
@@ -581,12 +615,16 @@ function createContractsRouter() {
 
   // Risk reviews (WF03)
   router.get('/api/contracts/:id/risk-reviews', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
-      `SELECT id, contract_id AS "contractId", issues, summary, overall_risk AS "overallRisk",
-              model_name AS "modelName", notes, reviewed_by AS "reviewedBy",
-              created_at AS "createdAt", updated_at AS "updatedAt"
-       FROM contract_risk_reviews WHERE contract_id = $1 ORDER BY created_at DESC`,
-      [req.params.id],
+      `SELECT r.id, r.contract_id AS "contractId", r.issues, r.summary, r.overall_risk AS "overallRisk",
+              r.model_name AS "modelName", r.notes, r.reviewed_by AS "reviewedBy",
+              r.created_at AS "createdAt", r.updated_at AS "updatedAt"
+       FROM contract_risk_reviews r
+       JOIN contracts c ON c.id = r.contract_id
+       WHERE r.contract_id = $1 AND ($2::text IS NULL OR c.user_id = $2)
+       ORDER BY r.created_at DESC`,
+      [req.params.id, userId],
     );
     res.json(rows.map((r) => ({
       ...r,
@@ -608,10 +646,11 @@ function createContractsRouter() {
     const modelName = String(req.body?.modelName || 'openai/gpt-oss-20b').slice(0, 100);
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() : '';
 
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const exists = await client.query('SELECT id FROM contracts WHERE id = $1', [contractId]);
+      const exists = await client.query('SELECT id, user_id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
       if (!exists.rowCount) throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
 
       const { rows } = await client.query(
@@ -637,7 +676,7 @@ function createContractsRouter() {
         overallRisk,
         issueCount: issues.length,
         by: req.user.username,
-      });
+      }, exists.rows[0].user_id || userId);
 
       await client.query('COMMIT');
       const saved = rows[0];
@@ -657,10 +696,11 @@ function createContractsRouter() {
   // Unified Contract Workspace endpoint (13 domains in one view)
   router.get('/api/contracts/:id/workspace', requireAuth, asyncRoute(async (req, res) => {
     const { id } = req.params;
+    const userId = getScopeUserId(req);
     const contractRes = await pool.query(
       `SELECT *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start, TO_CHAR(end_date, 'YYYY-MM-DD') AS end
-       FROM contracts WHERE id = $1`,
-      [id],
+       FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)`,
+      [id, userId],
     );
     if (!contractRes.rows.length) {
       throw new HttpError(404, 'Không tìm thấy hợp đồng.', 'CONTRACT_NOT_FOUND');
@@ -817,7 +857,8 @@ function createContractsRouter() {
   }));
 
   // Real DB-driven Dashboard Summary (no fake numbers!)
-  router.get('/api/dashboard/summary', requireAuth, asyncRoute(async (_req, res) => {
+  router.get('/api/dashboard/summary', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const todayVnSql = `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
     const [
       contractsAgg,
@@ -827,6 +868,8 @@ function createContractsRouter() {
       alertsAgg,
       complianceAgg,
       lawsAgg,
+      contractPipelineRes,
+      lawPipelineRes,
       recentActivityRes,
       attentionContractsRes,
     ] = await Promise.all([
@@ -844,26 +887,37 @@ function createContractsRouter() {
             WHERE stage != 'draft' AND end_date IS NOT NULL AND end_date < ${todayVnSql}
           )::int AS expired
         FROM contracts
-      `),
+        WHERE ($1::text IS NULL OR user_id = $1)
+      `, [userId]),
       pool.query(`
-        SELECT COUNT(DISTINCT id)::int AS cnt FROM (
-          SELECT contract_id AS id FROM contract_alerts WHERE contract_id IS NOT NULL AND severity = 'critical' AND status != 'resolved'
+        SELECT COUNT(DISTINCT risky.id)::int AS cnt FROM (
+          SELECT ca.contract_id AS id FROM contract_alerts ca
+          JOIN contracts c ON c.id = ca.contract_id
+          WHERE ca.contract_id IS NOT NULL AND ca.severity = 'critical' AND ca.status != 'resolved' AND ($1::text IS NULL OR c.user_id = $1)
           UNION
-          SELECT contract_id AS id FROM contract_compliance_checks WHERE status IN ('fail', 'warning')
+          SELECT cc.contract_id AS id FROM contract_compliance_checks cc
+          JOIN contracts c ON c.id = cc.contract_id
+          WHERE cc.status IN ('fail', 'warning') AND ($1::text IS NULL OR c.user_id = $1)
           UNION
-          SELECT contract_id AS id FROM contract_law_impacts WHERE risk_level = 'HIGH'
+          SELECT cli.contract_id AS id FROM contract_law_impacts cli
+          JOIN contracts c ON c.id = cli.contract_id
+          WHERE cli.risk_level = 'HIGH' AND ($1::text IS NULL OR c.user_id = $1)
           UNION
-          SELECT contract_id AS id FROM contract_risk_reviews WHERE overall_risk = 'HIGH'
+          SELECT rr.contract_id AS id FROM contract_risk_reviews rr
+          JOIN contracts c ON c.id = rr.contract_id
+          WHERE rr.overall_risk = 'HIGH' AND ($1::text IS NULL OR c.user_id = $1)
         ) risky
-      `),
+      `, [userId]),
       pool.query(`
         SELECT
-          COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
-          COUNT(*) FILTER (WHERE status = 'pending' AND due_date < ${todayVnSql})::int AS overdue,
-          COUNT(*) FILTER (WHERE status = 'pending' AND due_date >= ${todayVnSql} AND due_date <= (${todayVnSql} + INTERVAL '7 days'))::int AS due_soon,
-          COUNT(*) FILTER (WHERE status = 'completed')::int AS completed
-        FROM contract_obligations
-      `),
+          COUNT(*) FILTER (WHERE o.status = 'pending')::int AS pending,
+          COUNT(*) FILTER (WHERE o.status = 'pending' AND o.due_date < ${todayVnSql})::int AS overdue,
+          COUNT(*) FILTER (WHERE o.status = 'pending' AND o.due_date >= ${todayVnSql} AND o.due_date <= (${todayVnSql} + INTERVAL '7 days'))::int AS due_soon,
+          COUNT(*) FILTER (WHERE o.status = 'completed')::int AS completed
+        FROM contract_obligations o
+        JOIN contracts c ON c.id = o.contract_id
+        WHERE ($1::text IS NULL OR c.user_id = $1)
+      `, [userId]),
       pool.query(`
         SELECT
           COUNT(*) FILTER (WHERE status IN ('pending', 'ready'))::int AS pending,
@@ -871,41 +925,99 @@ function createContractsRouter() {
           COUNT(*) FILTER (WHERE status IN ('pending', 'ready') AND due_date >= ${todayVnSql} AND due_date <= (${todayVnSql} + INTERVAL '7 days'))::int AS due_soon,
           COUNT(*) FILTER (WHERE status IN ('submitted', 'archived'))::int AS completed
         FROM mandatory_declarations
-      `),
+        WHERE ($1::text IS NULL OR user_id = $1)
+      `, [userId]),
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE status != 'resolved')::int AS active,
-          COUNT(*) FILTER (WHERE severity = 'critical' AND status != 'resolved')::int AS critical,
-          COUNT(*) FILTER (WHERE severity = 'warning' AND status != 'resolved')::int AS warning,
-          COUNT(*) FILTER (WHERE severity = 'info' AND status != 'resolved')::int AS info,
-          COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved
-        FROM contract_alerts
-      `),
+          COUNT(*) FILTER (WHERE a.status != 'resolved')::int AS active,
+          COUNT(*) FILTER (WHERE a.severity = 'critical' AND a.status != 'resolved')::int AS critical,
+          COUNT(*) FILTER (WHERE a.severity = 'warning' AND a.status != 'resolved')::int AS warning,
+          COUNT(*) FILTER (WHERE a.severity = 'info' AND a.status != 'resolved')::int AS info,
+          COUNT(*) FILTER (WHERE a.status = 'resolved')::int AS resolved
+        FROM contract_alerts a
+        LEFT JOIN contracts c ON c.id = a.contract_id
+        WHERE ($1::text IS NULL OR a.user_id = $1 OR c.user_id = $1)
+      `, [userId]),
       pool.query(`
         SELECT
-          COUNT(DISTINCT contract_id)::int AS evaluated_contracts,
+          COUNT(DISTINCT cc.contract_id)::int AS evaluated_contracts,
           COUNT(*)::int AS total_checks,
-          COUNT(*) FILTER (WHERE status = 'pass')::int AS pass_count,
-          COUNT(*) FILTER (WHERE status = 'warning')::int AS warning_count,
-          COUNT(*) FILTER (WHERE status = 'fail')::int AS fail_count
-        FROM contract_compliance_checks
-      `),
+          COUNT(*) FILTER (WHERE cc.status = 'pass')::int AS pass_count,
+          COUNT(*) FILTER (WHERE cc.status = 'warning')::int AS warning_count,
+          COUNT(*) FILTER (WHERE cc.status = 'fail')::int AS fail_count
+        FROM contract_compliance_checks cc
+        JOIN contracts c ON c.id = cc.contract_id
+        WHERE ($1::text IS NULL OR c.user_id = $1)
+      `, [userId]),
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
           COUNT(*) FILTER (WHERE summary_status = 'SUMMARIZED')::int AS summarized,
-          COUNT(DISTINCT i.law_id)::int AS scanned
+          COUNT(*) FILTER (
+            WHERE EXISTS (
+              SELECT 1
+              FROM system_audit_logs a
+              WHERE a.workflow_code = 'WF09'
+                AND a.event_type = 'IMPACT_ANALYSIS_COMPLETED'
+                AND a.status = 'SUCCESS'
+                AND a.payload->>'lawId' = l.id
+            )
+          )::int AS scanned
         FROM laws l
-        LEFT JOIN contract_law_impacts i ON i.law_id = l.id
-      `),
+        WHERE ($1::text IS NULL OR l.user_id = $1)
+      `, [userId]),
+      pool.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE COALESCE(BTRIM(c.content), '') = '')::int AS "needsContent",
+          COUNT(*) FILTER (
+            WHERE COALESCE(BTRIM(c.content), '') <> ''
+              AND NOT EXISTS (SELECT 1 FROM contract_clauses cc WHERE cc.contract_id = c.id)
+          )::int AS "needsClauses",
+          COUNT(*) FILTER (
+            WHERE COALESCE(BTRIM(c.content), '') <> ''
+              AND EXISTS (SELECT 1 FROM contract_clauses cc WHERE cc.contract_id = c.id)
+              AND NOT EXISTS (SELECT 1 FROM contract_risk_reviews rr WHERE rr.contract_id = c.id)
+          )::int AS "needsRiskReview",
+          COUNT(*) FILTER (
+            WHERE COALESCE(BTRIM(c.content), '') <> ''
+              AND NOT EXISTS (SELECT 1 FROM contract_summaries cs WHERE cs.contract_id = c.id)
+          )::int AS "needsSummary",
+          COUNT(*) FILTER (
+            WHERE NOT EXISTS (SELECT 1 FROM contract_compliance_checks cc WHERE cc.contract_id = c.id)
+          )::int AS "needsCompliance",
+          COUNT(*) FILTER (WHERE c.stage = 'draft')::int AS drafts
+        FROM contracts c
+        WHERE ($1::text IS NULL OR c.user_id = $1)
+      `, [userId]),
+      pool.query(`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (
+            WHERE COALESCE(NULLIF(BTRIM(research_content), ''), NULLIF(BTRIM(content), ''), '') = ''
+          )::int AS "needsSource",
+          COUNT(*) FILTER (WHERE summary_status <> 'SUMMARIZED')::int AS "needsSummary",
+          COUNT(*) FILTER (
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM system_audit_logs a
+              WHERE a.workflow_code = 'WF09'
+                AND a.event_type = 'IMPACT_ANALYSIS_COMPLETED'
+                AND a.status = 'SUCCESS'
+                AND a.payload->>'lawId' = laws.id
+            )
+          )::int AS "needsImpactScan"
+        FROM laws
+        WHERE ($1::text IS NULL OR user_id = $1)
+      `, [userId]),
       pool.query(`
         SELECT id, workflow_code AS "workflowCode", event_type AS "eventType",
                status, message, TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS time
         FROM system_audit_logs
+        WHERE ($1::text IS NULL OR user_id = $1)
         ORDER BY id DESC
         LIMIT 12
-      `),
+      `, [userId]),
       pool.query(`
         SELECT c.id, c.title, c.partner, c.type, c.stage,
                TO_CHAR(c.end_date, 'YYYY-MM-DD') AS end,
@@ -914,9 +1026,10 @@ function createContractsRouter() {
                (SELECT COUNT(*)::int FROM contract_law_impacts cli WHERE cli.contract_id = c.id AND cli.risk_level = 'HIGH') AS high_law_impacts,
                (SELECT COUNT(*)::int FROM contract_obligations co WHERE co.contract_id = c.id AND co.status = 'pending' AND co.due_date <= (${todayVnSql} + INTERVAL '7 days')) AS urgent_obligations
         FROM contracts c
+        WHERE ($1::text IS NULL OR c.user_id = $1)
         ORDER BY open_alerts DESC, compliance_fails DESC, urgent_obligations DESC, c.end_date ASC NULLS LAST
         LIMIT 6
-      `),
+      `, [userId]),
     ]);
 
     const cRow = contractsAgg.rows[0];
@@ -925,6 +1038,8 @@ function createContractsRouter() {
     const aRow = alertsAgg.rows[0];
     const cmpRow = complianceAgg.rows[0];
     const lRow = lawsAgg.rows[0];
+    const cpRow = contractPipelineRes.rows[0];
+    const lpRow = lawPipelineRes.rows[0];
 
     const totalChecks = cmpRow.total_checks || 0;
     const complianceRate = totalChecks > 0
@@ -963,6 +1078,29 @@ function createContractsRouter() {
         averageScore: complianceRate,
       },
       laws: lRow,
+      pipeline: {
+        intake: {
+          needsContent: cpRow.needsContent,
+          needsClauses: cpRow.needsClauses,
+          needsRiskReview: cpRow.needsRiskReview,
+        },
+        lifecycle: {
+          drafts: cpRow.drafts,
+          needsSummary: cpRow.needsSummary,
+        },
+        legalMonitoring: {
+          total: lpRow.total,
+          needsSource: lpRow.needsSource,
+          needsSummary: lpRow.needsSummary,
+          needsImpactScan: lpRow.needsImpactScan,
+        },
+        compliance: {
+          needsReview: cpRow.needsCompliance,
+          overdueObligations: oRow.overdue,
+          overdueDeclarations: dRow.overdue,
+          activeAlerts: aRow.active,
+        },
+      },
       recentActivity: recentActivityRes.rows,
       attentionContracts: attentionContractsRes.rows.map((r) => ({
         id: r.id,

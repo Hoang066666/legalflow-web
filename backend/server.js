@@ -12,9 +12,35 @@ const { checkN8nHealth, createWorkflowsRouter } = require('./src/routes/workflow
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const allowedOrigins = new Set(
+  (process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'))
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+const trustProxy = process.env.TRUST_PROXY?.trim();
+app.set(
+  'trust proxy',
+  !trustProxy ? 1 : trustProxy === 'false' ? false : (Number.isNaN(Number(trustProxy)) ? trustProxy : Number(trustProxy)),
+);
+app.use((req, res, next) => {
+  const origin = req.get('origin');
+  if (!origin) return next();
+
+  if (!allowedOrigins.has(origin)) {
+    return res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', message: 'Nguồn truy cập web chưa được cho phép.' });
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Max-Age', '600');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
 app.use(express.json({ limit: '15mb' }));
 
 // Health endpoints remain public for container healthchecks & CI smoke checks
@@ -72,6 +98,12 @@ app.use((err, _req, res, _next) => {
     return res.status(400).json({ code: 'INVALID_JSON', message: 'Payload JSON không hợp lệ.' });
   }
   if (err.code === '23505') {
+    if (String(err.constraint || '').includes('users_username') || String(err.constraint || '').includes('users_email')) {
+      return res.status(409).json({
+        code: 'ACCOUNT_ALREADY_EXISTS',
+        message: 'Tên đăng nhập hoặc email đã được sử dụng.',
+      });
+    }
     return res.status(409).json({
       code: 'DUPLICATE_RECORD',
       message: 'Bản ghi hoặc mã định danh đã tồn tại trong cơ sở dữ liệu.',

@@ -10,23 +10,23 @@ const username = ref('');
 const password = ref('');
 const email = ref('');
 const fullName = ref('');
-const department = ref('Phòng Pháp chế');
+const department = ref('Cá nhân');
 const loading = ref(false);
 const errorMsg = ref('');
 const successMsg = ref('');
-
-const quickAccounts = [
+const quickAccounts = import.meta.env.DEV ? [
   { label: 'Admin', user: 'admin', pass: 'Admin@123456', roleDesc: 'Toàn quyền hệ thống' },
   { label: 'Pháp chế', user: 'phapche', pass: 'Legal@123456', roleDesc: 'Hợp đồng, Luật, Tuân thủ' },
   { label: 'Kế toán', user: 'ketoan', pass: 'Finance@123456', roleDesc: 'Thời hạn, Kê khai, Cảnh báo' },
   { label: 'Giám đốc', user: 'viewer', pass: 'Viewer@123456', roleDesc: 'Chỉ xem báo cáo' },
-];
+] : [];
 
 function fillDemo(acc) {
   mode.value = 'login';
   username.value = acc.user;
   password.value = acc.pass;
   errorMsg.value = '';
+  successMsg.value = '';
 }
 
 async function handleSubmit() {
@@ -44,19 +44,24 @@ async function handleSubmit() {
       setSession(res.token, res.user);
       emit('authenticated', res.user);
     } else {
-      await apiRequest('/api/auth/register', {
+      const res = await apiRequest('/api/auth/register', {
         method: 'POST',
         skipAuth: true,
         body: {
           username: username.value.trim(),
           email: email.value.trim(),
           fullName: fullName.value.trim(),
-          department: department.value.trim(),
+          department: department.value.trim() || 'Cá nhân',
           password: password.value,
         },
       });
-      mode.value = 'login';
-      successMsg.value = 'Đăng ký thành công (vai trò Chỉ xem). Vui lòng đăng nhập và liên hệ Admin nếu cần nâng quyền nghiệp vụ.';
+      if (res?.token && res?.user) {
+        setSession(res.token, res.user);
+        emit('authenticated', res.user);
+      } else {
+        mode.value = 'login';
+        successMsg.value = 'Đăng ký thành công! Vui lòng đăng nhập để bắt đầu sử dụng.';
+      }
     }
   } catch (err) {
     errorMsg.value = err.message || 'Không thể xác thực tài khoản.';
@@ -74,20 +79,20 @@ async function handleSubmit() {
           <Scale :size="26" />
         </div>
         <div>
-          <span class="eyebrow">ENTERPRISE LEGAL OPS PLATFORM</span>
+          <span class="eyebrow">PERSONAL & TEAM LEGAL WORKSPACE</span>
           <h1 style="margin: 2px 0 0; font-size: 24px;">LegalFlow</h1>
         </div>
       </div>
 
       <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px;">
-        Đăng nhập để truy cập hệ thống quản trị hợp đồng, theo dõi văn bản pháp luật, tuân thủ và tự động hóa quy trình n8n trên PostgreSQL.
+        Đăng nhập hoặc tạo tài khoản mới để sử dụng không gian quản lý hợp đồng, tra cứu văn bản pháp luật và kiểm tra tuân thủ độc lập của riêng bạn.
       </p>
 
       <div class="tabs" style="margin-bottom: 18px;">
-        <button type="button" :class="{ selected: mode === 'login' }" @click="mode = 'login'; errorMsg = ''">
+        <button type="button" :class="{ selected: mode === 'login' }" @click="mode = 'login'; errorMsg = ''; successMsg = ''">
           <LogIn :size="15" /> Đăng nhập
         </button>
-        <button type="button" :class="{ selected: mode === 'register' }" @click="mode = 'register'; errorMsg = ''">
+        <button type="button" :class="{ selected: mode === 'register' }" @click="mode = 'register'; errorMsg = ''; successMsg = ''">
           <UserPlus :size="15" /> Đăng ký tài khoản
         </button>
       </div>
@@ -101,8 +106,9 @@ async function handleSubmit() {
               v-model="username"
               type="text"
               required
+              maxlength="50"
               autocomplete="username"
-              placeholder="Ví dụ: admin, phapche, ketoan"
+              placeholder="Nhập tên đăng nhập..."
             />
           </div>
         </label>
@@ -110,20 +116,20 @@ async function handleSubmit() {
         <template v-if="mode === 'register'">
           <label>
             <span>Họ và tên</span>
-            <input v-model="fullName" type="text" required placeholder="Nguyễn Văn A" />
+            <input v-model="fullName" type="text" required minlength="2" maxlength="255" placeholder="Nguyễn Văn A" />
           </label>
           <label>
-            <span>Email công việc</span>
+            <span>Email</span>
             <div class="input-with-icon">
               <Mail :size="16" />
-              <input v-model="email" type="email" required placeholder="ten@congty.vn" />
+              <input v-model="email" type="email" required maxlength="255" autocomplete="email" placeholder="ten@example.com" />
             </div>
           </label>
           <label>
-            <span>Phòng ban</span>
+            <span>Tổ chức / Cá nhân (tùy chọn)</span>
             <div class="input-with-icon">
               <Building2 :size="16" />
-              <input v-model="department" type="text" placeholder="Phòng Pháp chế" />
+              <input v-model="department" type="text" maxlength="150" placeholder="Cá nhân hoặc tên tổ chức" />
             </div>
           </label>
         </template>
@@ -136,9 +142,10 @@ async function handleSubmit() {
               v-model="password"
               type="password"
               required
-              minlength="6"
-              autocomplete="current-password"
-              placeholder="Nhập mật khẩu..."
+              :minlength="mode === 'register' ? 8 : undefined"
+              maxlength="128"
+              :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+              :placeholder="mode === 'register' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu...'"
             />
           </div>
         </label>
@@ -152,7 +159,7 @@ async function handleSubmit() {
         </button>
       </form>
 
-      <div v-if="mode === 'login'" class="quick-accounts">
+      <div v-if="mode === 'login' && quickAccounts.length" class="quick-accounts">
         <small class="muted" style="display: block; margin-bottom: 8px; font-weight: 600;">
           Tài khoản phân quyền mẫu (xác thực thực tế trên PostgreSQL):
         </small>

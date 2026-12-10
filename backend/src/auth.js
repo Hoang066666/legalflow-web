@@ -9,6 +9,51 @@ function hashSessionToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
+let rateLimitRequestCount = 0;
+
+function authRateLimit(action, limit, windowMs) {
+  return asyncRoute(async (req, res, next) => {
+    const remoteAddress = req.ip || req.socket?.remoteAddress || 'unknown';
+    const bucketKey = crypto.createHash('sha256').update(`${action}:${remoteAddress}`).digest('hex');
+    const { rows } = await pool.query(
+      `INSERT INTO auth_rate_limits (bucket_key, attempts, window_started_at, expires_at)
+       VALUES ($1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + ($2::double precision * INTERVAL '1 millisecond'))
+       ON CONFLICT (bucket_key) DO UPDATE SET
+         attempts = CASE
+           WHEN auth_rate_limits.window_started_at <= CURRENT_TIMESTAMP - ($2::double precision * INTERVAL '1 millisecond') THEN 1
+           ELSE auth_rate_limits.attempts + 1
+         END,
+         window_started_at = CASE
+           WHEN auth_rate_limits.window_started_at <= CURRENT_TIMESTAMP - ($2::double precision * INTERVAL '1 millisecond') THEN CURRENT_TIMESTAMP
+           ELSE auth_rate_limits.window_started_at
+         END,
+         expires_at = CASE
+           WHEN auth_rate_limits.window_started_at <= CURRENT_TIMESTAMP - ($2::double precision * INTERVAL '1 millisecond')
+             THEN CURRENT_TIMESTAMP + ($2::double precision * INTERVAL '1 millisecond')
+           ELSE auth_rate_limits.expires_at
+         END
+       RETURNING attempts, window_started_at`,
+      [bucketKey, windowMs],
+    );
+
+    rateLimitRequestCount += 1;
+    if (rateLimitRequestCount % 100 === 0) {
+      await pool.query('DELETE FROM auth_rate_limits WHERE expires_at <= CURRENT_TIMESTAMP');
+    }
+
+    const attemptCount = Number(rows[0]?.attempts || 0);
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, limit - attemptCount)));
+    if (attemptCount > limit) {
+      const windowStartedAt = new Date(rows[0].window_started_at).getTime();
+      const retryAfterSeconds = Math.max(1, Math.ceil((windowStartedAt + windowMs - Date.now()) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      throw new HttpError(429, 'Bạn đã thử quá nhiều lần. Vui lòng chờ trước khi thử lại.', 'AUTH_RATE_LIMITED');
+    }
+    next();
+  });
+}
+
 function safeEqual(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
   const bufB = Buffer.from(String(b || ''), 'utf8');
@@ -102,6 +147,14 @@ async function attachAuth(req, _res, next) {
   }
 }
 
+function getScopeUserId(req) {
+  if (req.user?.isService) {
+    const explicit = req.get('x-legalflow-user-id')?.trim() || req.body?.userId || req.query?.userId;
+    return explicit ? String(explicit).trim() : null;
+  }
+  return req.user?.id || null;
+}
+
 function requireAuth(req, _res, next) {
   if (!req.user) {
     return next(new HttpError(401, 'Vui lòng đăng nhập để sử dụng chức năng này.', 'AUTH_REQUIRED'));
@@ -130,12 +183,15 @@ function requireRole(...roles) {
 function createAuthRouter() {
   const router = express.Router();
 
-  router.post('/api/auth/login', asyncRoute(async (req, res) => {
+  router.post('/api/auth/login', authRateLimit('login', 10, 15 * 60 * 1000), asyncRoute(async (req, res) => {
     const usernameOrEmail = String(req.body?.username || req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
     if (!usernameOrEmail || !password) {
       throw new HttpError(400, 'Vui lòng nhập tên đăng nhập và mật khẩu.', 'CREDENTIALS_REQUIRED');
+    }
+    if (usernameOrEmail.length > 255 || password.length > 128) {
+      throw new HttpError(400, 'Tên đăng nhập, email hoặc mật khẩu vượt quá giới hạn cho phép.', 'INVALID_CREDENTIALS_FORMAT');
     }
 
     const { rows } = await pool.query(
@@ -173,35 +229,52 @@ function createAuthRouter() {
     });
   }));
 
-  router.post('/api/auth/register', asyncRoute(async (req, res) => {
+  router.post('/api/auth/register', authRateLimit('register', 5, 60 * 60 * 1000), asyncRoute(async (req, res) => {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const fullName = String(req.body?.fullName || '').trim();
-    const department = String(req.body?.department || 'Phòng Pháp chế').trim();
+    const department = String(req.body?.department || 'Cá nhân').trim();
     const password = String(req.body?.password || '');
 
     if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
       throw new HttpError(400, 'Tên đăng nhập phải dài 3-50 ký tự (chữ thường, số, ., _, -).', 'INVALID_USERNAME');
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new HttpError(400, 'Email không hợp lệ.', 'INVALID_EMAIL');
     }
-    if (!fullName || fullName.length < 2) {
+    if (!fullName || fullName.length < 2 || fullName.length > 255) {
       throw new HttpError(400, 'Họ tên không hợp lệ.', 'INVALID_NAME');
     }
-    if (password.length < 8) {
-      throw new HttpError(400, 'Mật khẩu tối thiểu 8 ký tự.', 'WEAK_PASSWORD');
+    if (department.length > 150) {
+      throw new HttpError(400, 'Tên đơn vị/phòng ban tối đa 150 ký tự.', 'INVALID_DEPARTMENT');
+    }
+    if (password.length < 8 || password.length > 128) {
+      throw new HttpError(400, 'Mật khẩu phải dài từ 8 đến 128 ký tự.', 'WEAK_PASSWORD');
     }
 
     const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
     const { rows } = await pool.query(
       `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ($1, $2, $3, $4, 'viewer', $5, $6, true)
+       VALUES ($1, $2, $3, $4, 'legal', $5, $6, true)
        RETURNING *`,
-      [id, username, email, fullName, department, hashPassword(password)],
+      [id, username, email, fullName, department || 'Cá nhân', hashPassword(password)],
     );
 
-    res.status(201).json({ user: mapUser(rows[0]) });
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashSessionToken(rawToken);
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+    await pool.query(
+      `INSERT INTO user_sessions (token_hash, user_id, expires_at, user_agent)
+       VALUES ($1, $2, $3, $4)`,
+      [tokenHash, id, expiresAt, String(req.get('user-agent') || '').slice(0, 255)],
+    );
+
+    res.status(201).json({
+      token: rawToken,
+      expiresAt: expiresAt.toISOString(),
+      user: mapUser(rows[0]),
+    });
   }));
 
   router.get('/api/auth/me', requireAuth, asyncRoute(async (req, res) => {
@@ -221,8 +294,8 @@ function createAuthRouter() {
     }
     const currentPassword = String(req.body?.currentPassword || '');
     const newPassword = String(req.body?.newPassword || '');
-    if (newPassword.length < 8) {
-      throw new HttpError(400, 'Mật khẩu mới phải có ít nhất 8 ký tự.', 'WEAK_PASSWORD');
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      throw new HttpError(400, 'Mật khẩu mới phải dài từ 8 đến 128 ký tự.', 'WEAK_PASSWORD');
     }
 
     const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
@@ -559,5 +632,6 @@ module.exports = {
   attachAuth,
   requireAuth,
   requireRole,
+  getScopeUserId,
   createAuthRouter,
 };

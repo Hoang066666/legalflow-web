@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   Files, Clock, ShieldAlert, CalendarClock, ClipboardCheck, AlertTriangle,
-  BookOpen, CheckSquare, ArrowUpRight, Plus, RefreshCw, Activity, GitBranch
+  BookOpen, CheckSquare, ArrowUpRight, Plus, RefreshCw, Activity, GitBranch, UploadCloud, FileText
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
 import { apiRequest, canEditLegal } from '../utils/apiClient.js';
@@ -110,6 +110,60 @@ const kpiCards = computed(() => {
     },
   ];
 });
+
+const workflowFlows = computed(() => {
+  const p = summary.value?.pipeline;
+  if (!p) return [];
+  return [
+    {
+      id: 'intake',
+      title: 'Tiếp nhận & rà soát sơ bộ',
+      workflow: 'WF01 → WF03',
+      icon: UploadCloud,
+      steps: [
+        { label: 'Tài liệu chưa có nội dung', count: p.intake.needsContent, target: 'upload' },
+        { label: 'Hợp đồng chưa bóc tách điều khoản', count: p.intake.needsClauses, target: 'contracts' },
+        { label: 'Hợp đồng chưa rà soát rủi ro', count: p.intake.needsRiskReview, target: 'contracts' },
+      ],
+    },
+    {
+      id: 'lifecycle',
+      title: 'Soạn thảo & quản trị phiên bản',
+      workflow: 'WF04 → WF06',
+      icon: Files,
+      steps: [
+        { label: 'Hợp đồng đang ở trạng thái bản nháp', count: p.lifecycle.drafts, target: 'contracts' },
+        { label: 'Hợp đồng chưa có tóm tắt', count: p.lifecycle.needsSummary, target: 'studio' },
+      ],
+    },
+    {
+      id: 'legal',
+      title: 'Giám sát pháp lý & tác động',
+      workflow: 'WF07 → WF09 → WF12',
+      icon: BookOpen,
+      steps: [
+        { label: 'Văn bản chưa có nội dung nguồn', count: p.legalMonitoring.needsSource, target: 'laws' },
+        { label: 'Văn bản chưa được tóm tắt', count: p.legalMonitoring.needsSummary, target: 'laws' },
+        { label: 'Văn bản chưa được quét tác động', count: p.legalMonitoring.needsImpactScan, target: 'laws' },
+      ],
+    },
+    {
+      id: 'compliance',
+      title: 'Tuân thủ, thời hạn & cảnh báo',
+      workflow: 'WF10 → WF11 → WF14 → WF12',
+      icon: ClipboardCheck,
+      steps: [
+        { label: 'Hợp đồng chưa có kết quả tuân thủ', count: p.compliance.needsReview, target: 'compliance' },
+        { label: 'Nghĩa vụ hợp đồng quá hạn', count: p.compliance.overdueObligations, target: 'deadlines' },
+        { label: 'Tờ khai bắt buộc quá hạn', count: p.compliance.overdueDeclarations, target: 'declarations' },
+        { label: 'Cảnh báo chưa xử lý', count: p.compliance.activeAlerts, target: 'reports' },
+      ],
+    },
+  ].map((flow) => ({
+    ...flow,
+    bottleneck: flow.steps.find((step) => step.count > 0) || null,
+  }));
+});
 </script>
 
 <template>
@@ -162,6 +216,58 @@ const kpiCards = computed(() => {
           <div class="dash-kpi-value">{{ card.value }}</div>
           <small>{{ card.sub }}</small>
         </button>
+      </section>
+
+      <section class="panel pipeline-overview" aria-labelledby="pipeline-overview-title">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">BỐN LUỒNG NGHIỆP VỤ CHÍNH</span>
+            <h3 id="pipeline-overview-title">Hồ sơ đang ở đâu?</h3>
+            <p class="muted">Điểm nghẽn được tính từ dữ liệu đã lưu; bấm vào một bước để xử lý.</p>
+          </div>
+          <button class="button secondary" @click="emit('navigate', 'workflows')">
+            <GitBranch :size="14" /> Xem toàn bộ quy trình
+          </button>
+        </div>
+
+        <div class="pipeline-flow-grid">
+          <article v-for="(flow, index) in workflowFlows" :key="flow.id" class="pipeline-flow-card">
+            <div class="pipeline-flow-heading">
+              <span class="pipeline-flow-number">0{{ index + 1 }}</span>
+              <component :is="flow.icon" :size="19" />
+              <div>
+                <h4>{{ flow.title }}</h4>
+                <small>{{ flow.workflow }}</small>
+              </div>
+            </div>
+            <div v-if="flow.bottleneck" class="pipeline-bottleneck">
+              <span class="pipeline-live-dot"></span>
+              <span>Ưu tiên tiếp theo</span>
+              <b>{{ flow.bottleneck.label }}</b>
+              <strong>{{ flow.bottleneck.count }}</strong>
+            </div>
+            <div v-else class="pipeline-clear">
+              <span class="pipeline-live-dot"></span>
+              Không có bước tồn cần xử lý theo dữ liệu hiện có
+            </div>
+            <div class="pipeline-stage-list">
+              <button
+                v-for="step in flow.steps"
+                :key="step.label"
+                type="button"
+                class="pipeline-stage"
+                :class="{ 'has-pending': step.count > 0, 'is-next': flow.bottleneck === step }"
+                @click="emit('navigate', step.target)"
+              >
+                <span>{{ step.label }}</span>
+                <span class="pipeline-stage-count">{{ step.count }}</span>
+                <ArrowUpRight :size="13" />
+              </button>
+            </div>
+          </article>
+        </div>
+        <p v-if="errorMsg" class="pipeline-data-note">Không thể xác nhận trạng thái luồng mới nhất. Số liệu bên dưới có thể là lần tải trước.</p>
+        <p v-else class="pipeline-data-note"><FileText :size="13" /> Trạng thái phản ánh bản ghi lưu trong PostgreSQL, không chỉ việc nhấn chạy workflow.</p>
       </section>
 
       <!-- Priority Contracts + Task & Compliance Status -->
@@ -282,3 +388,132 @@ const kpiCards = computed(() => {
     </template>
   </div>
 </template>
+
+<style scoped>
+.pipeline-overview {
+  padding: 20px;
+}
+.pipeline-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pipeline-flow-card {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, rgba(91, 145, 117, 0.08), transparent 58%),
+    var(--color-surface-elevated);
+}
+.pipeline-flow-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-primary);
+}
+.pipeline-flow-number {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-subtle);
+  font-size: 10px;
+  font-weight: 800;
+}
+.pipeline-flow-heading h4 {
+  margin: 0;
+  color: var(--color-text-main);
+  font-size: 13px;
+}
+.pipeline-flow-heading small {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.pipeline-bottleneck,
+.pipeline-clear {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin: 13px 0 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(215, 151, 66, 0.1);
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.pipeline-bottleneck b {
+  overflow: hidden;
+  color: var(--color-text-main);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipeline-bottleneck strong {
+  color: #d79a45;
+  font-size: 14px;
+}
+.pipeline-clear {
+  display: flex;
+  background: rgba(67, 151, 117, 0.1);
+}
+.pipeline-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d79a45;
+}
+.pipeline-clear .pipeline-live-dot {
+  background: #43a27d;
+}
+.pipeline-stage-list {
+  display: grid;
+  gap: 4px;
+}
+.pipeline-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 10px;
+  text-align: left;
+  transition: background 140ms ease, color 140ms ease;
+}
+.pipeline-stage:hover,
+.pipeline-stage.is-next {
+  background: rgba(91, 145, 117, 0.1);
+  color: var(--color-text-main);
+}
+.pipeline-stage-count {
+  justify-self: center;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.pipeline-stage.has-pending .pipeline-stage-count {
+  color: #d79a45;
+  font-weight: 800;
+}
+.pipeline-data-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--color-text-subtle);
+  font-size: 10px;
+}
+@media (max-width: 860px) {
+  .pipeline-flow-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
