@@ -1,7 +1,7 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, optionalIsoDate, writeAuditLog } = require('../db');
-const { requireAuth, requireRole } = require('../auth');
+const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
 const apiBaseUrl = (process.env.LEGAL_API_BASE_URL || 'https://api.dulieuphapluat.vn/v1').replace(/\/+$/, '');
 const configuredLegalApiTimeoutMs = Number(process.env.LEGAL_API_TIMEOUT_MS);
@@ -362,8 +362,8 @@ function limitWords(value, wordLimit) {
 function createLawsRouter() {
   const router = express.Router();
 
-  // Keep GET /api/laws readable without auth so CI smoke test passes; all mutations & sensitive endpoints require auth
-  router.get('/api/laws', asyncRoute(async (_req, res) => {
+  router.get('/api/laws', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT l.*,
               TO_CHAR(l.issue_date, 'YYYY-MM-DD') AS issue_date_str,
@@ -388,23 +388,27 @@ function createLawsRouter() {
          ORDER BY id DESC
          LIMIT 1
        ) latest_scan ON TRUE
+       WHERE ($1::text IS NULL OR l.user_id = $1)
        ORDER BY l.created_at DESC, l.code`,
+      [userId],
     );
     res.json(rows.map(mapLaw));
   }));
 
   router.get('/api/laws/:id', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT *, TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date_str,
               TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str
-       FROM laws WHERE id = $1`,
-      [req.params.id],
+       FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)`,
+      [req.params.id, userId],
     );
     if (!rows.length) throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
     res.json({ success: true, data: mapLaw(rows[0]) });
   }));
 
   router.get('/api/wf09/scan-context', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const lawId = String(req.query.lawId || '').trim();
     if (!lawId) {
       throw new HttpError(400, 'Thiếu lawId để quét tác động hợp đồng.', 'LAW_ID_REQUIRED');
@@ -412,8 +416,8 @@ function createLawsRouter() {
 
     const lawResult = await pool.query(
       `SELECT id, code, title, field, TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date, summary, key_changes
-       FROM laws WHERE id = $1`,
-      [lawId],
+       FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)`,
+      [lawId, userId],
     );
     if (!lawResult.rows.length) {
       throw new HttpError(404, 'Không tìm thấy văn bản pháp luật cần quét.', 'LAW_NOT_FOUND');
@@ -436,8 +440,10 @@ function createLawsRouter() {
        FROM contracts c
        LEFT JOIN contract_clauses cc ON cc.contract_id = c.id
        WHERE c.stage IN ('draft', 'signed', 'in_progress')
+         AND ($1::text IS NULL OR c.user_id = $1)
        GROUP BY c.id
        ORDER BY c.updated_at DESC, c.id`,
+      [userId],
     );
     const law = lawResult.rows[0];
     res.json({
@@ -459,7 +465,8 @@ function createLawsRouter() {
   }));
 
   router.get('/api/laws/:id/wf09-impacts', requireAuth, asyncRoute(async (req, res) => {
-    const lawResult = await pool.query('SELECT id FROM laws WHERE id = $1', [req.params.id]);
+    const userId = getScopeUserId(req);
+    const lawResult = await pool.query('SELECT id FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [req.params.id, userId]);
     if (!lawResult.rows.length) {
       throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
     }
@@ -509,16 +516,18 @@ function createLawsRouter() {
   }));
 
   router.patch('/api/laws/:id/impacts/:contractId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const status = String(req.body?.status || '').trim().toUpperCase();
     if (!['PENDING_REVIEW', 'ADDENDUM_DRAFTED', 'RESOLVED'].includes(status)) {
       throw new HttpError(400, 'Trạng thái xử lý tác động không hợp lệ.', 'INVALID_IMPACT_STATUS');
     }
     const { rows } = await pool.query(
-      `UPDATE contract_law_impacts
+      `UPDATE contract_law_impacts i
        SET status = $3
-       WHERE law_id = $1 AND contract_id = $2
-       RETURNING law_id AS "lawId", contract_id AS "contractId", risk_level AS "riskLevel", status`,
-      [req.params.id, req.params.contractId, status],
+       FROM laws l
+       WHERE i.law_id = $1 AND i.contract_id = $2 AND l.id = i.law_id AND ($4::text IS NULL OR l.user_id = $4)
+       RETURNING i.law_id AS "lawId", i.contract_id AS "contractId", i.risk_level AS "riskLevel", i.status`,
+      [req.params.id, req.params.contractId, status, userId],
     );
     if (!rows.length) {
       throw new HttpError(404, 'Không tìm thấy bản ghi tác động cần cập nhật.', 'IMPACT_NOT_FOUND');
@@ -526,14 +535,18 @@ function createLawsRouter() {
     res.json({ success: true, data: rows[0] });
   }));
 
-  router.get('/api/wf09/impact-summary', requireAuth, asyncRoute(async (_req, res) => {
+  router.get('/api/wf09/impact-summary', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT
-         COUNT(DISTINCT contract_id) FILTER (WHERE risk_level IN ('HIGH', 'MEDIUM'))::int AS "affectedContractCount",
-         COUNT(DISTINCT contract_id) FILTER (WHERE risk_level = 'HIGH')::int AS "highRiskContractCount",
-         COUNT(DISTINCT law_id)::int AS "scannedLawCount",
-         MAX(scanned_at) AS "latestScanAt"
-       FROM contract_law_impacts`,
+         COUNT(DISTINCT i.contract_id) FILTER (WHERE i.risk_level IN ('HIGH', 'MEDIUM'))::int AS "affectedContractCount",
+         COUNT(DISTINCT i.contract_id) FILTER (WHERE i.risk_level = 'HIGH')::int AS "highRiskContractCount",
+         COUNT(DISTINCT i.law_id)::int AS "scannedLawCount",
+         MAX(i.scanned_at) AS "latestScanAt"
+       FROM contract_law_impacts i
+       JOIN laws l ON l.id = i.law_id
+       WHERE ($1::text IS NULL OR l.user_id = $1)`,
+      [userId],
     );
     res.json({ success: true, data: rows[0] });
   }));
@@ -575,18 +588,20 @@ function createLawsRouter() {
       throw new HttpError(400, 'Danh sách kết quả WF09 có hợp đồng trùng lặp.', 'DUPLICATE_IMPACT_CONTRACT');
     }
 
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const lawResult = await client.query('SELECT id, code FROM laws WHERE id = $1 FOR UPDATE', [lawId]);
+      const lawResult = await client.query('SELECT id, code, user_id FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) FOR UPDATE', [lawId, userId]);
       if (!lawResult.rows.length) {
         throw new HttpError(404, 'Không tìm thấy văn bản pháp luật cần lưu kết quả.', 'LAW_NOT_FOUND');
       }
+      const ownerId = lawResult.rows[0].user_id || userId;
       if (contractIds.length) {
         const contractResult = await client.query(
           `SELECT id, title, partner, type, stage
-           FROM contracts WHERE id = ANY($1::varchar[])`,
-          [contractIds],
+           FROM contracts WHERE id = ANY($1::varchar[]) AND ($2::text IS NULL OR user_id = $2)`,
+          [contractIds, ownerId],
         );
         if (contractResult.rowCount !== contractIds.length) {
           throw new HttpError(422, 'Kết quả WF09 có hợp đồng không tồn tại trong kho.', 'CONTRACT_NOT_FOUND');
@@ -689,10 +704,11 @@ function createLawsRouter() {
       throw new HttpError(400, 'Danh sách điểm đáng chú ý không hợp lệ.', 'INVALID_KEY_CHANGES');
     }
 
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const lawResult = await client.query('SELECT * FROM laws WHERE id = $1 FOR UPDATE', [req.params.id]);
+      const lawResult = await client.query('SELECT * FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) FOR UPDATE', [req.params.id, userId]);
       if (!lawResult.rows.length) {
         throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
       }
@@ -748,6 +764,7 @@ function createLawsRouter() {
           source: 'WF07_TAVILY_EXTRACTED',
           keyChangeCount: validatedChanges.length,
         },
+        law.user_id || userId,
       );
       await client.query('COMMIT');
       res.json(mapLaw(updated.rows[0]));
@@ -760,6 +777,7 @@ function createLawsRouter() {
   }));
 
   router.get('/api/legal-documents', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const q = String(req.query.q || '').trim();
     if (!q) {
       throw new HttpError(400, 'Nhập từ khóa để tìm văn bản.', 'QUERY_REQUIRED');
@@ -770,7 +788,7 @@ function createLawsRouter() {
     const codes = documents.map((document) => document.code).filter(Boolean);
     const savedCodes = new Set();
     if (codes.length) {
-      const saved = await pool.query('SELECT code FROM laws WHERE code = ANY($1::varchar[])', [codes]);
+      const saved = await pool.query('SELECT code FROM laws WHERE code = ANY($1::varchar[]) AND ($2::text IS NULL OR user_id = $2)', [codes, userId]);
       for (const row of saved.rows) savedCodes.add(row.code);
     }
     res.json({
@@ -783,11 +801,12 @@ function createLawsRouter() {
   }));
 
   router.get('/api/legal-documents/:id', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const payload = await fetchLegalApi(`legal-documents/${encodeURIComponent(req.params.id)}`);
     const detail = payload.data || payload.result || payload;
     const document = mapApiDocument(detail);
     const saved = document.code
-      ? await pool.query('SELECT 1 FROM laws WHERE code = $1 LIMIT 1', [document.code])
+      ? await pool.query('SELECT 1 FROM laws WHERE code = $1 AND ($2::text IS NULL OR user_id = $2) LIMIT 1', [document.code, userId])
       : { rowCount: 0 };
     res.json({ success: true, data: { ...document, isStored: saved.rowCount > 0 } });
   }));
@@ -917,6 +936,7 @@ function createLawsRouter() {
   }));
 
   router.post('/api/laws/manual', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const manualInput = {
       ...req.body,
       source: 'Nhập thủ công',
@@ -929,21 +949,21 @@ function createLawsRouter() {
     const law = normalizeLaw(manualInput);
     const { rows } = await pool.query(
       `INSERT INTO laws (
-         id, code, title, issuer, issue_date, effective_date,
+         id, user_id, code, title, issuer, issue_date, effective_date,
          field, source, source_url, status, summary,
          research_summary, key_changes, research_content,
          research_sources, content_status, content,
          impact_level, action_required, affected_contract_types,
          affected_demo_contract_ids, impact_assessment, api_payload
        ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-         $11, $12, $13::jsonb, $14, $15::jsonb, $16, $17,
-         $18, $19, $20::jsonb, $21::jsonb, $22, $23::jsonb
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+         $12, $13, $14::jsonb, $15, $16::jsonb, $17, $18,
+         $19, $20, $21::jsonb, $22::jsonb, $23, $24::jsonb
        )
        RETURNING *, TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date_str,
                  TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str`,
       [
-        law.id, law.code, law.title, law.issuer, law.issueDate, law.effectiveDate,
+        law.id, userId, law.code, law.title, law.issuer, law.issueDate, law.effectiveDate,
         law.field, law.source, law.sourceUrl, law.status, law.summary,
         law.researchSummary, law.keyChanges, law.researchContent,
         law.researchSources, law.contentStatus, law.content,
@@ -954,27 +974,28 @@ function createLawsRouter() {
     await writeAuditLog(pool, 'WF07', 'LAW_CREATED_MANUAL', 'SUCCESS', `Thêm văn bản pháp luật ${rows[0].code}`, {
       lawId: rows[0].id,
       by: req.user.username,
-    });
+    }, userId);
     res.status(201).json(mapLaw(rows[0]));
   }));
 
   router.post('/api/laws', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const law = normalizeLaw(req.body);
     const { rows } = await pool.query(
       `INSERT INTO laws (
-         id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
+         id, user_id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
          summary, research_summary, key_changes, research_content, research_sources, content_status, content,
          impact_level, action_required, affected_contract_types, affected_demo_contract_ids,
          impact_assessment, api_payload
        ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-         $11, $12, $13::jsonb, $14, $15::jsonb, $16, $17, $18, $19,
-         $20::jsonb, $21::jsonb, $22, $23::jsonb
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+         $12, $13, $14::jsonb, $15, $16::jsonb, $17, $18, $19, $20,
+         $21::jsonb, $22::jsonb, $23, $24::jsonb
        )
        RETURNING *, TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date_str,
                  TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str`,
       [
-        law.id, law.code, law.title, law.issuer, law.issueDate, law.effectiveDate, law.field, law.source,
+        law.id, userId, law.code, law.title, law.issuer, law.issueDate, law.effectiveDate, law.field, law.source,
         law.sourceUrl, law.status, law.summary, law.researchSummary, law.keyChanges, law.researchContent,
         law.researchSources, law.contentStatus, law.content, law.impactLevel, law.actionRequired,
         law.affectedContractTypes, law.affectedDemoContractIds, law.impactAssessment, law.apiPayload,
@@ -983,16 +1004,17 @@ function createLawsRouter() {
     await writeAuditLog(pool, 'WF07', 'LAW_INGESTED', 'SUCCESS', `Thu thập văn bản pháp luật ${rows[0].code}`, {
       lawId: rows[0].id,
       by: req.user.username,
-    });
+    }, userId);
     res.status(201).json(mapLaw(rows[0]));
   }));
 
   router.put('/api/laws/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const currentResult = await pool.query(
       `SELECT *, TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date_str,
               TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str
-       FROM laws WHERE id = $1`,
-      [req.params.id],
+       FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)`,
+      [req.params.id, userId],
     );
     if (!currentResult.rows.length) {
       throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
@@ -1022,12 +1044,16 @@ function createLawsRouter() {
   }));
 
   router.delete('/api/laws/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
-    const { rowCount } = await pool.query('DELETE FROM laws WHERE id = $1', [req.params.id]);
-    if (!rowCount) throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
+    const userId = getScopeUserId(req);
+    const { rows } = await pool.query(
+      'DELETE FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) RETURNING id, user_id',
+      [req.params.id, userId],
+    );
+    if (!rows.length) throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
     await writeAuditLog(pool, 'WF07', 'LAW_DELETED', 'SUCCESS', `Xóa văn bản pháp luật ${req.params.id}`, {
       lawId: req.params.id,
       by: req.user.username,
-    });
+    }, rows[0].user_id || userId);
     res.status(204).end();
   }));
 

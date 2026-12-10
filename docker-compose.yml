@@ -37,6 +37,10 @@ services:
       N8N_URL: http://n8n:5678
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-legalflow-internal-key}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-}
+      NODE_ENV: ${NODE_ENV:-development}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS-http://localhost:5173,http://127.0.0.1:5173}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       PGSSLMODE: disable
     ports:
       - "127.0.0.1:3001:3001"

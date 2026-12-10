@@ -88,6 +88,7 @@ const steps = computed(() => {
 });
 
 const completedCount = computed(() => steps.value.filter((s) => s.done).length);
+const nextStep = computed(() => steps.value.find((step) => !step.done) || null);
 </script>
 
 <template>
@@ -95,29 +96,37 @@ const completedCount = computed(() => steps.value.filter((s) => s.done).length);
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <span class="eyebrow" style="margin: 0;">TIẾN ĐỘ VÒNG ĐỜI HỢP ĐỒNG</span>
-        <span class="pill-tag">{{ completedCount }}/6 chặng hoàn tất</span>
+        <span class="pill-tag">{{ completedCount }}/6 phân hệ có dữ liệu</span>
       </div>
-      <small class="muted">Bấm vào từng chặng để mở tab chi tiết hoặc chạy tự động</small>
+      <small class="muted">Tiến độ dựa trên dữ liệu đã lưu; không đồng nghĩa workflow đã chạy thành công.</small>
+    </div>
+    <div v-if="nextStep" class="pipeline-next-step">
+      <span>Bước nên làm tiếp</span>
+      <b>{{ nextStep.wf }} · {{ nextStep.title }}</b>
+      <button class="text-button" @click="emit('select-tab', nextStep.tab)">Mở bước này <ArrowRight :size="13" /></button>
     </div>
 
     <div class="pipeline-steps-row">
-      <div
+      <article
         v-for="(st, idx) in steps"
         :key="st.id"
         class="pipeline-step-card"
-        :class="{ done: st.done }"
-        @click="emit('select-tab', st.tab)"
+        :class="{ done: st.done, current: nextStep?.id === st.id }"
       >
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-          <span class="eyebrow" style="font-size: 10.5px;">{{ st.wf }}</span>
-          <CheckCircle2 v-if="st.done" :size="14" style="color: #16a34a;" />
-          <component :is="st.icon" v-else :size="14" class="muted" />
-        </div>
-
-        <b style="font-size: 13px; display: block; margin-top: 2px;">{{ st.title }}</b>
-        <small :style="{ color: st.done ? '#15803d' : 'var(--color-text-muted)', fontWeight: st.done ? 600 : 400 }">
-          {{ st.metric }}
-        </small>
+        <button
+          type="button"
+          class="pipeline-step-open"
+          :aria-current="nextStep?.id === st.id ? 'step' : undefined"
+          @click="emit('select-tab', st.tab)"
+        >
+          <span class="pipeline-step-topline">
+            <span class="eyebrow" style="font-size: 10.5px;">{{ st.wf }}</span>
+            <CheckCircle2 v-if="st.done" :size="14" style="color: #16a34a;" />
+            <component :is="st.icon" v-else :size="14" class="muted" />
+          </span>
+          <b class="pipeline-step-title">{{ st.title }}</b>
+          <small :class="{ 'pipeline-step-metric-done': st.done }">{{ st.metric }}</small>
+        </button>
 
         <button
           v-if="!st.done && st.action && canEditLegal"
@@ -131,8 +140,9 @@ const completedCount = computed(() => steps.value.filter((s) => s.done).length);
         </button>
 
         <ArrowRight v-if="idx < steps.length - 1" :size="14" class="step-connector-arrow" />
-      </div>
+      </article>
     </div>
+    <div v-if="!nextStep" class="pipeline-all-done">Đã có dữ liệu cho toàn bộ các phân hệ đang theo dõi.</div>
   </div>
 </template>
 
@@ -143,6 +153,26 @@ const completedCount = computed(() => steps.value.filter((s) => s.done).length);
   border-radius: 10px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-subtle, rgba(148, 163, 184, 0.06));
+}
+.pipeline-next-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(215, 151, 66, 0.1);
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.pipeline-next-step b { color: var(--color-text-main); }
+.pipeline-next-step .text-button { margin-left: auto; font-size: 10px; }
+.pipeline-all-done {
+  margin-top: 10px;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 600;
 }
 .pipeline-steps-row {
   display: grid;
@@ -155,16 +185,49 @@ const completedCount = computed(() => steps.value.filter((s) => s.done).length);
   border-radius: 8px;
   border: 1px solid var(--color-border);
   background: var(--color-surface, #fff);
-  cursor: pointer;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 .pipeline-step-card:hover {
   border-color: var(--color-primary, #2563eb);
   transform: translateY(-1px);
 }
+.pipeline-step-card.current {
+  border-color: var(--color-primary, #2563eb);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary, #2563eb) 25%, transparent);
+}
 .pipeline-step-card.done {
   border-color: rgba(22, 163, 74, 0.45);
   background: rgba(22, 163, 74, 0.06);
+}
+.pipeline-step-open {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  gap: 3px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pipeline-step-open:focus-visible {
+  outline: 2px solid var(--color-primary, #2563eb);
+  outline-offset: 3px;
+}
+.pipeline-step-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.pipeline-step-title {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-main);
+  font-size: 13px;
+}
+.pipeline-step-metric-done {
+  color: #15803d;
+  font-weight: 600;
 }
 .step-connector-arrow {
   display: none;

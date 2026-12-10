@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { AlertCircle, CheckCircle2, Circle, LoaderCircle } from 'lucide-vue-next';
 import { parseDocument } from '../utils/documentParser.js';
 import { apiRequest, executeWorkflow, canEditLegal } from '../utils/apiClient.js';
 
@@ -33,6 +34,7 @@ const contractError = ref('');
 const workflowNotice = ref('');
 const workflowError = ref('');
 const pendingAction = ref('');
+const workflowStatus = ref({ WF01: 'idle', WF02: 'idle' });
 
 const isSupportedFile = computed(() => {
   const ext = extension(selectedFile.value?.name ?? '');
@@ -42,6 +44,18 @@ const isBusy = computed(() => Boolean(pendingAction.value));
 
 const numberedLines = computed(() => (hasRead.value ? splitLines(documentText.value) : []));
 const openedLines = computed(() => (openedContract.value ? splitLines(openedContract.value.content) : []));
+const intakeSteps = computed(() => {
+  const isSaved = Boolean(savedContractId.value);
+  return [
+    { id: 'file', title: 'Chọn tài liệu', complete: Boolean(selectedFile.value), busy: false, failed: false },
+    { id: 'read', title: 'Đọc nội dung', complete: hasRead.value, busy: isReading.value, failed: Boolean(readError.value) },
+    { id: 'save', title: 'Lưu & liên kết hợp đồng', complete: isSaved, busy: pendingAction.value === 'save', failed: Boolean(contractError.value) },
+    { id: 'wf01', title: 'Tiếp nhận WF01', complete: workflowStatus.value.WF01 === 'success', busy: pendingAction.value === 'wf01', failed: workflowStatus.value.WF01 === 'failed' },
+    { id: 'wf02', title: 'Bóc tách WF02', complete: workflowStatus.value.WF02 === 'success', busy: pendingAction.value === 'wf02', failed: workflowStatus.value.WF02 === 'failed' },
+  ];
+});
+const intakeCompletedCount = computed(() => intakeSteps.value.filter((step) => step.complete).length);
+const nextIntakeStep = computed(() => intakeSteps.value.find((step) => !step.complete) || null);
 
 function splitLines(text) {
   return String(text || '').split(/\r\n|\n|\r/);
@@ -69,6 +83,7 @@ function resetReading() {
   savedContractId.value = '';
   workflowNotice.value = '';
   workflowError.value = '';
+  workflowStatus.value = { WF01: 'idle', WF02: 'idle' };
 }
 
 function selectFile(event) {
@@ -192,6 +207,7 @@ async function runWF01() {
   pendingAction.value = 'wf01';
   workflowNotice.value = '';
   workflowError.value = '';
+  workflowStatus.value.WF01 = 'idle';
   try {
     const res = await executeWorkflow('WF01', {
       contractId: savedContractId.value || undefined,
@@ -199,8 +215,10 @@ async function runWF01() {
       text: documentText.value,
     });
     if (res?.ok === false) throw new Error(res.message || 'WF01 thất bại.');
+    workflowStatus.value.WF01 = 'success';
     workflowNotice.value = `WF01 tiếp nhận thành công: ${res?.lineCount || numberedLines.value.length} dòng (${res?.byteCount || 0} bytes).`;
   } catch (err) {
+    workflowStatus.value.WF01 = 'failed';
     workflowError.value = `Lỗi chạy WF01 trên n8n: ${err.message}`;
   } finally {
     pendingAction.value = '';
@@ -212,6 +230,7 @@ async function runWF02Clauses() {
   pendingAction.value = 'wf02';
   workflowNotice.value = '';
   workflowError.value = '';
+  workflowStatus.value.WF02 = 'idle';
   try {
     const lines = numberedLines.value.map((text, idx) => ({ number: idx + 1, text }));
     const res = await executeWorkflow('WF02', {
@@ -227,8 +246,10 @@ async function runWF02Clauses() {
         body: { replaceAll: true, clauses: res.clauses },
       });
     }
+    workflowStatus.value.WF02 = 'success';
     workflowNotice.value = `WF02 đã trích xuất ${count} điều khoản${savedContractId.value ? ' và lưu vào PostgreSQL.' : '.'}`;
   } catch (err) {
+    workflowStatus.value.WF02 = 'failed';
     workflowError.value = `Lỗi chạy WF02 trên n8n: ${err.message}`;
   } finally {
     pendingAction.value = '';
@@ -264,6 +285,36 @@ async function openContract() {
     <p class="muted">
       Kiểm tra định dạng và dung lượng tệp, trích xuất nội dung văn bản đánh số dòng, lưu vào PostgreSQL (<code>contracts</code> &amp; <code>contract_documents</code>) và chạy WF01/WF02.
     </p>
+
+    <section class="intake-progress" aria-label="Tiến độ tiếp nhận tài liệu">
+      <div class="intake-progress-heading">
+        <div>
+          <span class="eyebrow">LUỒNG TIẾP NHẬN</span>
+          <h3>{{ intakeCompletedCount }}/5 bước hoàn tất</h3>
+        </div>
+        <p v-if="nextIntakeStep" class="muted">
+          {{ nextIntakeStep.failed ? 'Cần thử lại: ' : 'Bước tiếp theo: ' }}<b>{{ nextIntakeStep.title }}</b>
+        </p>
+        <p v-else class="intake-complete-note">Đã chạy xong các bước tiếp nhận</p>
+      </div>
+      <ol class="intake-progress-steps">
+        <li
+          v-for="(step, index) in intakeSteps"
+          :key="step.id"
+          class="intake-progress-step"
+          :class="{ complete: step.complete, current: nextIntakeStep?.id === step.id, failed: step.failed }"
+        >
+          <span class="intake-step-icon">
+            <LoaderCircle v-if="step.busy" :size="17" class="intake-spin" />
+            <AlertCircle v-else-if="step.failed" :size="17" />
+            <CheckCircle2 v-else-if="step.complete" :size="17" />
+            <Circle v-else :size="17" />
+          </span>
+          <span class="intake-step-index">0{{ index + 1 }}</span>
+          <b>{{ step.title }}</b>
+        </li>
+      </ol>
+    </section>
 
     <label for="contract-document">File hợp đồng</label>
     <input
@@ -409,6 +460,75 @@ async function openContract() {
 
 <style scoped>
 .upload-step { padding: 24px; max-width: 920px; }
+.intake-progress {
+  margin: 20px 0 24px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(91, 145, 117, 0.1), transparent 62%), var(--color-surface-elevated);
+}
+.intake-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.intake-progress-heading h3 {
+  margin: 3px 0 0;
+  font-size: 15px;
+}
+.intake-progress-heading p {
+  margin: 0;
+  font-size: 11px;
+}
+.intake-complete-note { color: #43a27d; font-weight: 700; }
+.intake-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.intake-progress-step {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: center;
+  gap: 3px 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: 10px;
+}
+.intake-progress-step b {
+  grid-column: 2;
+  line-height: 1.35;
+}
+.intake-step-icon {
+  grid-row: span 2;
+  color: var(--color-text-subtle);
+}
+.intake-step-index { color: var(--color-text-subtle); font-size: 9px; }
+.intake-progress-step.complete {
+  border-color: rgba(67, 162, 125, 0.55);
+  color: var(--color-text-main);
+}
+.intake-progress-step.complete .intake-step-icon { color: #43a27d; }
+.intake-progress-step.current {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+.intake-progress-step.failed,
+.intake-progress-step.failed .intake-step-icon { color: #ef7373; }
+.intake-spin { animation: intake-spin 1s linear infinite; }
+@keyframes intake-spin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) {
+  .intake-progress-steps { grid-template-columns: 1fr; }
+}
 .upload-step label { display: block; margin: 14px 0 6px; font-weight: 600; }
 .upload-step input,
 .upload-step select,

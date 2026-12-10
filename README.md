@@ -14,12 +14,16 @@ Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOY
 ## Bảo mật, Xác thực & Phân quyền (RBAC)
 
 - Hệ thống yêu cầu đăng nhập thực tế (lưu phiên trong bảng `users` và `user_sessions` của PostgreSQL) và bảo vệ toàn bộ API ghi/sửa/xóa cũng như cổng kích hoạt workflow n8n (`POST /api/workflows/:code/execute`).
+- API xác thực cho giao diện: `POST /api/auth/register` tạo tài khoản vai trò `viewer`; `POST /api/auth/login` nhận username/email và mật khẩu, trả token Bearer cùng thông tin người dùng; `GET /api/auth/me` xác minh phiên; `POST /api/auth/logout` thu hồi phiên. Mật khẩu được băm scrypt, token chỉ lưu dạng băm trong PostgreSQL và phiên hết hạn sau 7 ngày.
+- Đăng nhập được giới hạn 10 lần / 15 phút và đăng ký 5 lần / giờ theo IP; bộ đếm lưu trong PostgreSQL để dùng được qua lần khởi động lại và nhiều bản sao Backend. Tên đăng nhập/email đã tồn tại trả HTTP 409; payload sai trả lỗi 4xx có mã lỗi.
+- Hosting cùng tên miền chỉ cần chuyển tiếp `/api/*` tới Backend. Khai báo `CORS_ALLOWED_ORIGINS` gồm origin giao diện thực tế (kể cả khi cùng tên miền), phân tách bằng dấu phẩy (ví dụ `https://app.example.com`); không dùng `*`. Giá trị mẫu chỉ dành cho localhost. Đặt `TRUST_PROXY` theo đúng số proxy tin cậy của nhà cung cấp hosting.
+- Trước khi triển khai, đặt `NODE_ENV=production`, `DEFAULT_ADMIN_PASSWORD` dài ít nhất 12 ký tự và origin web trong `CORS_ALLOWED_ORIGINS`. Khi khởi tạo cơ sở dữ liệu production mới, Backend chỉ tạo tài khoản admin ban đầu, không tạo tài khoản demo; thiếu mật khẩu admin sẽ khiến Backend báo lỗi thay vì dùng mật khẩu mặc định. Không để lộ mật khẩu này hoặc token trong mã nguồn.
 - Các vai trò được hỗ trợ:
   - `admin` (Quản trị viên): Toàn quyền quản lý hợp đồng, quy trình, tài khoản người dùng (`SettingsPage`) và sao lưu/phục hồi CSDL (`/api/admin/backup`, `/api/admin/restore`).
   - `legal` (Pháp chế): Tạo/sửa/xóa hợp đồng, điều khoản, phiên bản, văn bản pháp luật, đánh giá tuân thủ.
   - `finance` (Kế toán / Nghiệp vụ): Quản lý thời hạn nghĩa vụ, hồ sơ kê khai bắt buộc, xử lý cảnh báo và kích hoạt kiểm tra định kỳ.
   - `viewer` (Xem / Tra cứu): Chỉ xem dữ liệu, không có quyền ghi/sửa/xóa.
-- Tài khoản khởi tạo mặc định (tạo tự động trong `ensureSchema()` & `init.sql` khi triển khai mới — cần đổi mật khẩu ngay trên môi trường production):
+- Các tài khoản mẫu chỉ được tạo ở môi trường phát triển (`NODE_ENV` khác `production`):
   - `admin` / `Admin@123456` (`admin`)
   - `phapche` / `Legal@123456` (`legal`)
   - `ketoan` / `Finance@123456` (`finance`)
@@ -55,6 +59,8 @@ Hướng dẫn CD2, Docker Hub, GitHub Secrets và lệnh demo: [docs/CD2_DEPLOY
 Mở [LegalFlow](http://localhost:5173) và [n8n](http://localhost:5678). Khi chạy ở chế độ phát triển, Vite chuyển `/api/*` đến Backend ở cổng `3001`. Trong môi trường Docker/Nginx, các route `/n8n-webhook/*` và `/api-n8n/*` được bảo vệ bằng `auth_request /_auth_verify` thông qua Backend và UI luôn gọi n8n gián tiếp qua Backend Gateway (`/api/workflows/:code/execute`) kèm phân quyền RBAC & ghi lịch sử vào `workflow_runs`.
 
 ## Cấu trúc dự án
+
+Thanh điều hướng được chia theo 4 nhóm nghiệp vụ. Dashboard hiển thị các điểm cần xử lý của từng luồng dựa trên bản ghi đã lưu; bộ theo dõi trong Không gian Hợp đồng và Tiếp nhận tài liệu giúp chuyển thẳng tới bước kế tiếp. Trung tâm quy trình cung cấp biểu mẫu theo nghiệp vụ cho WF01–WF12 và WF14, tự tạo payload gửi qua Backend Gateway, đồng thời giữ chế độ JSON nâng cao. Các chỉ báo dữ liệu không thay thế trạng thái chạy thực tế trong Trung tâm quy trình.
 
 | Đường dẫn | Nội dung |
 | --- | --- |

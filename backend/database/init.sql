@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+    bucket_key VARCHAR(64) PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON auth_rate_limits(expires_at);
+
 -- 1. BẢNG CONTRACTS (Hợp đồng đang quản lý trong hệ thống)
 CREATE TABLE IF NOT EXISTS contracts (
     id VARCHAR(64) PRIMARY KEY,

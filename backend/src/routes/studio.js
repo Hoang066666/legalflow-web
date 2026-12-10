@@ -1,17 +1,21 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, optionalIsoDate, writeAuditLog } = require('../db');
-const { requireAuth, requireRole } = require('../auth');
+const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
 function createStudioRouter() {
   const router = express.Router();
 
   // Templates (WF04)
-  router.get('/api/templates', requireAuth, asyncRoute(async (_req, res) => {
+  router.get('/api/templates', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT id, name, contract_type AS "contractType", template_content AS "templateContent",
               version, status, placeholders, required_fields AS "requiredFields", created_at AS "createdAt"
-       FROM contract_templates ORDER BY id ASC`,
+       FROM contract_templates
+       WHERE user_id IS NULL OR ($1::text IS NOT NULL AND user_id = $1)
+       ORDER BY id ASC`,
+      [userId],
     );
     res.json(rows.map((r) => ({
       ...r,
@@ -21,7 +25,8 @@ function createStudioRouter() {
   }));
 
   // Drafts (WF04)
-  router.get('/api/drafts', requireAuth, asyncRoute(async (_req, res) => {
+  router.get('/api/drafts', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `SELECT id, template_id AS "templateId", contract_type AS "contractType", title,
               party_a AS "partyA", party_b AS "partyB",
@@ -29,7 +34,10 @@ function createStudioRouter() {
               TO_CHAR(end_date, 'YYYY-MM-DD') AS "endDate",
               contract_value AS "contractValue", currency, preview_content AS "previewContent",
               input_data AS "inputData", status, created_by AS "createdBy", created_at AS "createdAt"
-       FROM contract_drafts ORDER BY created_at DESC LIMIT 50`,
+       FROM contract_drafts
+       WHERE ($1::text IS NULL OR user_id = $1)
+       ORDER BY created_at DESC LIMIT 50`,
+      [userId],
     );
     res.json(rows.map((r) => ({
       ...r,
@@ -57,11 +65,12 @@ function createStudioRouter() {
       : null;
     const currency = String(body.currency || 'VND').slice(0, 10);
 
+    const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       `INSERT INTO contract_drafts
-         (id, template_id, contract_type, title, party_a, party_b, start_date, end_date,
+         (id, user_id, template_id, contract_type, title, party_a, party_b, start_date, end_date,
           contract_value, currency, preview_content, input_data, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, 'DRAFT', $13)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, 'DRAFT', $14)
        RETURNING id, template_id AS "templateId", contract_type AS "contractType", title,
                  party_a AS "partyA", party_b AS "partyB",
                  TO_CHAR(start_date, 'YYYY-MM-DD') AS "startDate",
@@ -70,6 +79,7 @@ function createStudioRouter() {
                  input_data AS "inputData", status, created_by AS "createdBy", created_at AS "createdAt"`,
       [
         id,
+        userId,
         body.templateId || null,
         contractType,
         title.slice(0, 255),
@@ -84,7 +94,7 @@ function createStudioRouter() {
         req.user.username,
       ],
     );
-    await writeAuditLog(pool, 'WF04', 'DRAFT_CREATED', 'SUCCESS', `Tạo bản nháp ${title}`, { draftId: id, by: req.user.username });
+    await writeAuditLog(pool, 'WF04', 'DRAFT_CREATED', 'SUCCESS', `Tạo bản nháp ${title}`, { draftId: id, by: req.user.username }, userId);
     res.status(201).json({
       ...rows[0],
       contractValue: rows[0].contractValue != null ? Number(rows[0].contractValue) : null,
@@ -113,8 +123,10 @@ function createStudioRouter() {
 
     if (!updates.length) throw new HttpError(400, 'Không có trường dữ liệu cần cập nhật.', 'NO_UPDATES');
 
+    const userId = getScopeUserId(req);
+    params.push(userId);
     const { rows } = await pool.query(
-      `UPDATE contract_drafts SET ${updates.join(', ')} WHERE id = $1
+      `UPDATE contract_drafts SET ${updates.join(', ')} WHERE id = $1 AND ($${params.length}::text IS NULL OR user_id = $${params.length})
        RETURNING id, template_id AS "templateId", contract_type AS "contractType", title,
                  party_a AS "partyA", party_b AS "partyB",
                  TO_CHAR(start_date, 'YYYY-MM-DD') AS "startDate",
@@ -129,10 +141,14 @@ function createStudioRouter() {
 
   router.post('/api/drafts/:id/promote', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
     const { id } = req.params;
+    const userId = getScopeUserId(req);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const { rows: drafts } = await client.query('SELECT * FROM contract_drafts WHERE id = $1 FOR UPDATE', [id]);
+      const { rows: drafts } = await client.query(
+        'SELECT * FROM contract_drafts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) FOR UPDATE',
+        [id, userId],
+      );
       if (!drafts.length) throw new HttpError(404, 'Không tìm thấy bản nháp.', 'DRAFT_NOT_FOUND');
       const d = drafts[0];
 
@@ -144,12 +160,12 @@ function createStudioRouter() {
       const content = String(req.body?.content || d.preview_content || '');
 
       const { rows: inserted } = await client.query(
-        `INSERT INTO contracts (id, title, partner, type, stage, start_date, end_date, content, contract_value, currency, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $10)
+        `INSERT INTO contracts (id, user_id, title, partner, type, stage, start_date, end_date, content, contract_value, currency, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, $10, $11, $11)
          RETURNING id, title, partner, type, stage,
                    TO_CHAR(start_date, 'YYYY-MM-DD') AS start,
                    TO_CHAR(end_date, 'YYYY-MM-DD') AS end, content`,
-        [contractId, title, partner, type, d.start_date || null, d.end_date || null, content, d.contract_value || null, d.currency || 'VND', req.user.username],
+        [contractId, d.user_id || userId, title, partner, type, d.start_date || null, d.end_date || null, content, d.contract_value || null, d.currency || 'VND', req.user.username],
       );
 
       await client.query(
@@ -163,7 +179,7 @@ function createStudioRouter() {
         draftId: id,
         contractId,
         by: req.user.username,
-      });
+      }, d.user_id || userId);
       await client.query('COMMIT');
       res.status(201).json(inserted[0]);
     } catch (err) {
@@ -175,22 +191,28 @@ function createStudioRouter() {
   }));
 
   router.delete('/api/drafts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
-    const { rowCount } = await pool.query('DELETE FROM contract_drafts WHERE id = $1', [req.params.id]);
+    const userId = getScopeUserId(req);
+    const { rowCount } = await pool.query(
+      'DELETE FROM contract_drafts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',
+      [req.params.id, userId],
+    );
     if (!rowCount) throw new HttpError(404, 'Không tìm thấy bản nháp.', 'DRAFT_NOT_FOUND');
     res.json({ ok: true });
   }));
 
   // Summaries (WF05)
   router.get('/api/summaries', requireAuth, asyncRoute(async (req, res) => {
-    const contractId = req.query.contractId;
+    const userId = getScopeUserId(req);
+    const contractId = req.query.contractId ? String(req.query.contractId).trim() : null;
     const { rows } = await pool.query(
       `SELECT id, contract_id AS "contractId", contract_type AS "contractType", summary,
               key_points AS "keyPoints", classification, tags, risk_level AS "riskLevel",
               model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
        FROM contract_summaries
-       ${contractId ? 'WHERE contract_id = $1' : ''}
+       WHERE ($1::text IS NULL OR user_id = $1)
+         AND ($2::text IS NULL OR contract_id = $2)
        ORDER BY created_at DESC LIMIT 50`,
-      contractId ? [contractId] : [],
+      [userId, contractId],
     );
     res.json(rows.map((r) => ({
       ...r,
@@ -228,8 +250,10 @@ function createStudioRouter() {
 
     if (!updates.length) throw new HttpError(400, 'Không có dữ liệu cần cập nhật.', 'NO_UPDATES');
 
+    const userId = getScopeUserId(req);
+    params.push(userId);
     const { rows } = await pool.query(
-      `UPDATE contract_summaries SET ${updates.join(', ')} WHERE id = $1
+      `UPDATE contract_summaries SET ${updates.join(', ')} WHERE id = $1 AND ($${params.length}::text IS NULL OR user_id = $${params.length})
        RETURNING id, contract_id AS "contractId", contract_type AS "contractType", summary,
                  key_points AS "keyPoints", classification, tags, risk_level AS "riskLevel",
                  model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"`,
@@ -239,7 +263,7 @@ function createStudioRouter() {
     await writeAuditLog(pool, 'WF05', 'SUMMARY_EDITED', 'SUCCESS', `Chuyên viên hiệu chỉnh kết quả tóm tắt ${id}`, {
       summaryId: id,
       by: req.user.username,
-    });
+    }, userId);
     res.json({
       ...rows[0],
       keyPoints: parseJson(rows[0].keyPoints, {}),
@@ -248,14 +272,19 @@ function createStudioRouter() {
   }));
 
   router.delete('/api/summaries/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
-    const { rowCount } = await pool.query('DELETE FROM contract_summaries WHERE id = $1', [req.params.id]);
+    const userId = getScopeUserId(req);
+    const { rowCount } = await pool.query(
+      'DELETE FROM contract_summaries WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',
+      [req.params.id, userId],
+    );
     if (!rowCount) throw new HttpError(404, 'Không tìm thấy bản tóm tắt.', 'SUMMARY_NOT_FOUND');
     res.json({ ok: true });
   }));
 
   // Comparisons (WF06)
   router.get('/api/comparisons', requireAuth, asyncRoute(async (req, res) => {
-    const contractId = req.query.contractId;
+    const userId = getScopeUserId(req);
+    const contractId = req.query.contractId ? String(req.query.contractId).trim() : null;
     const { rows } = await pool.query(
       `SELECT id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
               summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
@@ -263,9 +292,10 @@ function createStudioRouter() {
               risk_impact AS "riskImpact", diff_stats AS "diffStats",
               model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
        FROM contract_comparisons
-       ${contractId ? 'WHERE contract_id_v1 = $1 OR contract_id_v2 = $1' : ''}
+       WHERE ($1::text IS NULL OR user_id = $1)
+         AND ($2::text IS NULL OR contract_id_v1 = $2 OR contract_id_v2 = $2)
        ORDER BY created_at DESC LIMIT 50`,
-      contractId ? [contractId] : [],
+      [userId, contractId],
     );
     res.json(rows.map((r) => ({
       ...r,
@@ -305,8 +335,10 @@ function createStudioRouter() {
 
     if (!updates.length) throw new HttpError(400, 'Không có dữ liệu cần cập nhật.', 'NO_UPDATES');
 
+    const userId = getScopeUserId(req);
+    params.push(userId);
     const { rows } = await pool.query(
-      `UPDATE contract_comparisons SET ${updates.join(', ')} WHERE id = $1
+      `UPDATE contract_comparisons SET ${updates.join(', ')} WHERE id = $1 AND ($${params.length}::text IS NULL OR user_id = $${params.length})
        RETURNING id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
                  summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
                  removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
@@ -325,7 +357,11 @@ function createStudioRouter() {
   }));
 
   router.delete('/api/comparisons/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
-    const { rowCount } = await pool.query('DELETE FROM contract_comparisons WHERE id = $1', [req.params.id]);
+    const userId = getScopeUserId(req);
+    const { rowCount } = await pool.query(
+      'DELETE FROM contract_comparisons WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',
+      [req.params.id, userId],
+    );
     if (!rowCount) throw new HttpError(404, 'Không tìm thấy bản đối chiếu.', 'COMPARISON_NOT_FOUND');
     res.json({ ok: true });
   }));

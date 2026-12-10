@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import {
   Scale, LayoutDashboard, Files, BookOpen, ClipboardCheck,
   CalendarClock, FileCheck2, ShieldAlert, GitBranch, Users, Settings,
@@ -16,7 +16,6 @@ import CompliancePage from './pages/CompliancePage.vue';
 import DeadlinesPage from './pages/DeadlinesPage.vue';
 import DeclarationsPage from './pages/DeclarationsPage.vue';
 import ReportsPage from './pages/ReportsPage.vue';
-import WorkflowsPage from './pages/WorkflowsPage.vue';
 import TeamPage from './pages/TeamPage.vue';
 import SettingsPage from './pages/SettingsPage.vue';
 import ContractForm from './components/ContractForm.vue';
@@ -27,6 +26,8 @@ import {
   authState, isAuthenticated, canEditLegal, isAdmin,
   apiRequest, refreshCurrentUser, clearSession
 } from './utils/apiClient.js';
+
+const WorkflowsPage = defineAsyncComponent(() => import('./pages/WorkflowsPage.vue'));
 
 const warning = ref('');
 const toast = ref('');
@@ -69,6 +70,13 @@ const nav = [
   { id: 'workflows', name: 'Trung tâm quy trình', icon: GitBranch, description: 'Giám sát, trạng thái & thực thi 13 quy trình n8n' },
   { id: 'team', name: 'Thành viên', icon: Users, description: 'Phân công vai trò & cơ chế phối hợp nhóm' },
   { id: 'settings', name: 'Quản trị & Cài đặt', icon: Settings, description: 'Môi trường hệ thống, tài khoản RBAC & sao lưu DB' },
+];
+
+const navGroups = [
+  { label: 'ĐIỀU HÀNH', items: nav.filter((item) => ['overview', 'workflows'].includes(item.id)) },
+  { label: 'HỢP ĐỒNG', items: nav.filter((item) => ['upload', 'contracts', 'studio'].includes(item.id)) },
+  { label: 'PHÁP LÝ & TUÂN THỦ', items: nav.filter((item) => ['laws', 'compliance', 'deadlines', 'declarations', 'reports'].includes(item.id)) },
+  { label: 'QUẢN TRỊ', items: nav.filter((item) => ['team', 'settings'].includes(item.id)) },
 ];
 
 const current = computed(() => {
@@ -332,6 +340,10 @@ async function handleLogout() {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {}
   clearSession();
+  contracts.value = [];
+  workspaceContractId.value = '';
+  warning.value = '';
+  toast.value = '';
   view.value = 'overview';
 }
 </script>
@@ -365,19 +377,21 @@ async function handleLogout() {
         </button>
       </div>
 
-      <span class="nav-label">QUY TRÌNH & NGHIỆP VỤ</span>
       <nav aria-label="Điều hướng chính">
-        <button
-          v-for="item in nav"
-          :key="item.id"
-          :class="{ active: view === item.id || (view === 'workspace' && item.id === 'contracts') }"
-          :aria-current="view === item.id ? 'page' : undefined"
-          @click="navigate(item.id)"
-        >
-          <component :is="item.icon" :size="17" />
-          <span>{{ item.name }}</span>
-          <span v-if="item.id === 'contracts'" class="nav-count">{{ contracts.length }}</span>
-        </button>
+        <section v-for="group in navGroups" :key="group.label" class="nav-group" :aria-label="group.label">
+          <span class="nav-label">{{ group.label }}</span>
+          <button
+            v-for="item in group.items"
+            :key="item.id"
+            :class="{ active: view === item.id || (view === 'workspace' && item.id === 'contracts') }"
+            :aria-current="view === item.id || (view === 'workspace' && item.id === 'contracts') ? 'page' : undefined"
+            @click="navigate(item.id)"
+          >
+            <component :is="item.icon" :size="17" />
+            <span>{{ item.name }}</span>
+            <span v-if="item.id === 'contracts'" class="nav-count">{{ contracts.length }}</span>
+          </button>
+        </section>
       </nav>
 
       <div class="sidebar-bottom">
@@ -548,7 +562,7 @@ async function handleLogout() {
             @open-contract="openWorkspace($event.id || $event)"
           />
           <WorkflowsPage v-else-if="view === 'workflows'" @navigate="navigate" />
-          <TeamPage v-else-if="view === 'team'" />
+          <TeamPage v-else-if="view === 'team'" @navigate="navigate" />
           <SettingsPage
             v-else-if="view === 'settings'"
             :health="health"

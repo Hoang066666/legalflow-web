@@ -306,7 +306,7 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, original);
 }
 
-async function seedDemoDeclarations(overwrite = false) {
+async function seedDemoDeclarations(overwrite = false, userId = null) {
   const conflictSql = overwrite
     ? `DO UPDATE SET
          title = EXCLUDED.title,
@@ -333,13 +333,14 @@ async function seedDemoDeclarations(overwrite = false) {
   for (const item of DEMO_DECLARATIONS) {
     await pool.query(
       `INSERT INTO mandatory_declarations (
-         declaration_code, title, category, authority, frequency, period_label, declaration_year,
+         user_id, declaration_code, title, category, authority, frequency, period_label, declaration_year,
          due_date, responsible_department, legal_basis, estimated_penalty, required_documents,
          checklist_passed, status, submitted_at, submission_receipt, archived_at, archive_folder, notes
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,$12::jsonb,$13,$14,$15::timestamptz,$16,$17::timestamptz,$18,$19)
-       ON CONFLICT (declaration_code) ${conflictSql}`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11,$12,$13::jsonb,$14,$15,$16::timestamptz,$17,$18::timestamptz,$19,$20)
+       ON CONFLICT (COALESCE(user_id, ''), declaration_code) ${conflictSql}`,
       [
+        userId || null,
         item.declarationCode, item.title, item.category, item.authority, item.frequency,
         item.periodLabel, item.declarationYear, item.dueDate, item.responsibleDepartment,
         item.legalBasis, item.estimatedPenalty, JSON.stringify(item.requiredDocuments),
@@ -354,7 +355,19 @@ async function seedDefaultUsers() {
   const { rows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
   if (rows[0]?.cnt > 0) return;
 
-  const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD?.trim() || 'Admin@123456';
+  const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD?.trim();
+  if (process.env.NODE_ENV === 'production' && (!adminPassword || adminPassword.length < 12)) {
+    throw new Error('Production deployment requires DEFAULT_ADMIN_PASSWORD with at least 12 characters before creating the first admin user.');
+  }
+  if (process.env.NODE_ENV === 'production') {
+    await pool.query(
+      `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
+       VALUES ('usr-admin', 'admin', 'admin@legalflow.local', 'Quản trị viên Hệ thống', 'admin', 'Quản trị', $1, true)`,
+      [hashPassword(adminPassword)],
+    );
+    return;
+  }
+
   const defaultUsers = [
     {
       id: 'usr-admin',
@@ -490,9 +503,20 @@ async function ensureSchema() {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      bucket_key VARCHAR(64) PRIMARY KEY,
+      attempts INTEGER NOT NULL,
+      window_started_at TIMESTAMPTZ NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON auth_rate_limits(expires_at)');
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS laws (
       id VARCHAR(64) PRIMARY KEY,
-      code VARCHAR(100) NOT NULL UNIQUE,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
+      code VARCHAR(100) NOT NULL,
       title TEXT NOT NULL,
       issuer VARCHAR(255),
       issue_date DATE,
@@ -523,6 +547,7 @@ async function ensureSchema() {
 
   await pool.query(`
     ALTER TABLE laws
+      ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       ADD COLUMN IF NOT EXISTS source_url TEXT,
       ADD COLUMN IF NOT EXISTS summary_status VARCHAR(30) NOT NULL DEFAULT 'NOT_SUMMARIZED',
       ADD COLUMN IF NOT EXISTS summary_updated_at TIMESTAMPTZ,
@@ -537,10 +562,14 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS impact_assessment TEXT,
       ADD COLUMN IF NOT EXISTS api_payload JSONB
   `);
+  await pool.query('ALTER TABLE laws DROP CONSTRAINT IF EXISTS laws_code_key');
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_laws_user_code ON laws (COALESCE(user_id, ''), code)");
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_laws_user_id ON laws(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS system_audit_logs (
       id BIGSERIAL PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       workflow_code VARCHAR(20) NOT NULL,
       event_type VARCHAR(100) NOT NULL,
       status VARCHAR(50) NOT NULL,
@@ -549,10 +578,13 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE system_audit_logs ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON system_audit_logs(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS workflow_runs (
       id VARCHAR(64) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       workflow_code VARCHAR(20) NOT NULL,
       trigger_source VARCHAR(50) NOT NULL DEFAULT 'UI',
       status VARCHAR(20) NOT NULL CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED')),
@@ -565,10 +597,13 @@ async function ensureSchema() {
       finished_at TIMESTAMPTZ
     )
   `);
+  await pool.query('ALTER TABLE workflow_runs ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_id ON workflow_runs(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contracts (
       id VARCHAR(64) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       title VARCHAR(255) NOT NULL,
       partner VARCHAR(255) NOT NULL,
       type VARCHAR(100) NOT NULL,
@@ -589,6 +624,7 @@ async function ensureSchema() {
 
   await pool.query(`
     ALTER TABLE contracts
+      ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       ADD COLUMN IF NOT EXISTS contract_value NUMERIC,
       ADD COLUMN IF NOT EXISTS currency VARCHAR(20) DEFAULT 'VND',
       ADD COLUMN IF NOT EXISTS risk_level VARCHAR(20) DEFAULT 'LOW',
@@ -596,6 +632,7 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS created_by VARCHAR(100),
       ADD COLUMN IF NOT EXISTS updated_by VARCHAR(100)
   `);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_contracts_user_id ON contracts(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_documents (
@@ -692,6 +729,7 @@ async function ensureSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS compliance_criteria (
       id VARCHAR(50) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       category_id VARCHAR(50) NOT NULL,
       title VARCHAR(255) NOT NULL,
       law_reference VARCHAR(255),
@@ -702,6 +740,7 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE compliance_criteria ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_compliance_checks (
@@ -752,6 +791,7 @@ async function ensureSchema() {
     CREATE TABLE IF NOT EXISTS contract_alerts (
       id SERIAL PRIMARY KEY,
       alert_id VARCHAR(64) UNIQUE NOT NULL,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
       source VARCHAR(50) NOT NULL,
       severity VARCHAR(20) NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
@@ -768,12 +808,15 @@ async function ensureSchema() {
 
   await pool.query(`
     ALTER TABLE contract_alerts
+      ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       ADD COLUMN IF NOT EXISTS description TEXT
   `);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_alerts_user_id ON contract_alerts(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_templates (
       id VARCHAR(100) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       name VARCHAR(255) NOT NULL,
       contract_type VARCHAR(100) NOT NULL,
       template_content TEXT NOT NULL,
@@ -784,10 +827,12 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE contract_templates ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_drafts (
       id VARCHAR(100) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       template_id VARCHAR(100),
       contract_type VARCHAR(100) NOT NULL,
       title VARCHAR(255),
@@ -804,10 +849,13 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE contract_drafts ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_drafts_user_id ON contract_drafts(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_summaries (
       id VARCHAR(100) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       contract_id VARCHAR(100),
       contract_type VARCHAR(100),
       summary TEXT NOT NULL,
@@ -820,10 +868,13 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE contract_summaries ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_summaries_user_id ON contract_summaries(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_comparisons (
       id VARCHAR(100) PRIMARY KEY,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       contract_id_v1 VARCHAR(100),
       contract_id_v2 VARCHAR(100),
       summary_changes TEXT NOT NULL,
@@ -837,11 +888,14 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE contract_comparisons ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_comparisons_user_id ON contract_comparisons(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mandatory_declarations (
       id SERIAL PRIMARY KEY,
-      declaration_code VARCHAR(64) UNIQUE NOT NULL,
+      user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
+      declaration_code VARCHAR(64) NOT NULL,
       title VARCHAR(255) NOT NULL,
       category VARCHAR(50) NOT NULL DEFAULT 'tax' CHECK (category IN ('tax', 'labor', 'insurance', 'finance', 'regulatory')),
       authority VARCHAR(255) NOT NULL,
@@ -864,6 +918,10 @@ async function ensureSchema() {
       updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query('ALTER TABLE mandatory_declarations ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('ALTER TABLE mandatory_declarations DROP CONSTRAINT IF EXISTS mandatory_declarations_declaration_code_key');
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_declarations_user_code ON mandatory_declarations (COALESCE(user_id, ''), declaration_code)");
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_declarations_user_id ON mandatory_declarations(user_id)');
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS declaration_attachments (
@@ -881,11 +939,6 @@ async function ensureSchema() {
   await seedDefaultUsers();
   await seedDefaultTemplates();
   await seedDefaultCriteria();
-
-  const { rows: decCount } = await pool.query('SELECT COUNT(*)::int AS cnt FROM mandatory_declarations');
-  if (!decCount[0]?.cnt) {
-    await seedDemoDeclarations(false);
-  }
 }
 
 module.exports = {
