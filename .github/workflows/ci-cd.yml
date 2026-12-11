@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       POSTGRES_PASSWORD: ci-only-password
+      DEFAULT_ADMIN_PASSWORD: legalflow-ci-only-admin-password
       N8N_ENCRYPTION_KEY: ci-only-encryption-key
     steps:
       - uses: actions/checkout@v4
