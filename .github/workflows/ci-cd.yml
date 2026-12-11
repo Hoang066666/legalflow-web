@@ -41,8 +41,12 @@ jobs:
       - name: Start API with PostgreSQL and check endpoints
         run: |
           docker compose up -d --no-build --wait --wait-timeout 120 postgres backend
-          curl --fail --silent http://127.0.0.1:3001/health | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).ok!==true)process.exit(1)})"
-          curl --fail --silent http://127.0.0.1:3001/api/laws | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(!Array.isArray(JSON.parse(s)))process.exit(1)})"
+          curl --fail --silent --show-error http://127.0.0.1:3001/health | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).ok!==true)process.exit(1)})"
+          login_payload=$(node -e 'process.stdout.write(JSON.stringify({username:"admin",password:process.env.DEFAULT_ADMIN_PASSWORD}))')
+          token=$(curl --fail --silent --show-error -X POST http://127.0.0.1:3001/api/auth/login -H 'Content-Type: application/json' --data "$login_payload" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const token=JSON.parse(s).token;if(!token)process.exit(1);process.stdout.write(token)})")
+          test -n "$token"
+          curl --fail --silent --show-error -H "Authorization: Bearer $token" http://127.0.0.1:3001/api/auth/me | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).user?.role!=='admin')process.exit(1)})"
+          curl --fail --silent --show-error -H "Authorization: Bearer $token" http://127.0.0.1:3001/api/laws | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(!Array.isArray(JSON.parse(s)))process.exit(1)})"
       - name: Show failure logs
         if: failure()
         run: docker compose logs --no-color postgres backend
