@@ -487,18 +487,29 @@ function createAuthRouter() {
       const insertRows = async (table, cols, jsonCols = new Set(), { ownerMode = null } = {}) => {
         const rows = Array.isArray(tables[table]) ? tables[table] : [];
         if (!rows.length) return 0;
-        for (const r of rows) {
-          const placeholders = cols.map((c, idx) => (jsonCols.has(c) ? `$${idx + 1}::jsonb` : `$${idx + 1}`));
-          const values = cols.map((c) => {
-            const val = c === 'user_id' && ownerMode
-              ? resolveOwnerId(r[c], ownerMode === 'allow-null')
-              : r[c];
-            if (jsonCols.has(c)) return JSON.stringify(val ?? (c === 'api_payload' ? null : []));
-            return val ?? null;
-          });
+        const BATCH_SIZE = 100;
+        for (let offset = 0; offset < rows.length; offset += BATCH_SIZE) {
+          const chunk = rows.slice(offset, offset + BATCH_SIZE);
+          const valueGroups = [];
+          const flatValues = [];
+          let paramIdx = 1;
+          for (const r of chunk) {
+            const placeholders = cols.map((c) => {
+              const placeholder = jsonCols.has(c) ? `$${paramIdx}::jsonb` : `$${paramIdx}`;
+              paramIdx += 1;
+              const val = c === 'user_id' && ownerMode
+                ? resolveOwnerId(r[c], ownerMode === 'allow-null')
+                : r[c];
+              flatValues.push(
+                jsonCols.has(c) ? JSON.stringify(val ?? (c === 'api_payload' ? null : [])) : (val ?? null),
+              );
+              return placeholder;
+            });
+            valueGroups.push(`(${placeholders.join(', ')})`);
+          }
           await client.query(
-            `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders.join(', ')}) ON CONFLICT DO NOTHING`,
-            values,
+            `INSERT INTO ${table} (${cols.join(', ')}) VALUES ${valueGroups.join(', ')} ON CONFLICT DO NOTHING`,
+            flatValues,
           );
         }
         return rows.length;

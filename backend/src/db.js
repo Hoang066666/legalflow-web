@@ -31,7 +31,7 @@ const databaseConfig = rawDatabaseUrl
 
 const pool = new Pool({
   ...databaseConfig,
-  max: process.env.VERCEL ? Number(process.env.PG_POOL_MAX || 3) : Number(process.env.PG_POOL_MAX || 10),
+  max: process.env.VERCEL ? Number(process.env.PG_POOL_MAX || 5) : Number(process.env.PG_POOL_MAX || 10),
   connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 10000),
   ssl: shouldUseSsl
     ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' }

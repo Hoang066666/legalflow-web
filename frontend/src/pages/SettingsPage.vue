@@ -183,7 +183,7 @@ async function confirmRestoreDatabase() {
     const res = await apiRequest('/api/admin/restore', {
       method: 'POST',
       body: { tables: pendingRestorePayload.value.tables },
-      timeoutMs: 60000,
+      timeoutMs: 120000,
     });
     confirmRestoreOpen.value = false;
     pendingRestorePayload.value = null;
