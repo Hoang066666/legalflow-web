@@ -33,3 +33,7 @@
 - **T3 (Runner Form thân thiện):** Bổ sung bộ chọn dữ liệu trực quan cho `WF04–WF06` trong `WorkflowsPage` thay vì nhập JSON thủ công.
 - **T4 (Kiểm thử Docker & Groq API):** Xác thực vận hành thực tế `WF04`, `WF05`, `WF06` trên n8n Docker và đồng bộ dữ liệu PostgreSQL.
 - **T5 (Chốt kiến trúc WF13):** Thống nhất phương án triển khai hoặc chuẩn hóa tài liệu cho `WF13` (Phụ lục sửa đổi & Phê duyệt nội bộ).
+
+## 8. Quy ước đánh số 13 Workflow hệ thống (WF01–WF12 & WF14)
+- **Phạm vi vận hành chuẩn:** Hệ thống LegalFlow vận hành **13 quy trình tự động hóa** trên n8n gồm `WF01` đến `WF12` và `WF14` (Kê khai & Hồ sơ pháp lý).
+- **Lý do bỏ trống mã WF13:** Mã `WF13` được quy ước dự phòng (reserved) trong giai đoạn thiết kế kiến trúc mở rộng và **không sử dụng** trong phiên bản hiện tại để giữ nguyên ánh xạ webhook và bảng dữ liệu của `WF14`.
