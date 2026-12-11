@@ -5,8 +5,8 @@ import {
   BookOpen, CheckSquare, ArrowUpRight, Plus, RefreshCw, Activity, GitBranch, UploadCloud, FileText
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
-import { apiRequest, canEditLegal } from '../utils/apiClient.js';
-import { dateLabel } from '../utils/contracts.js';
+import { apiRequest, canEditLegal, isAdmin } from '../utils/apiClient.js';
+import { dateLabel, dateTimeLabel, shortRefCode } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: { type: Array, default: () => [] },
@@ -25,7 +25,7 @@ async function loadDashboard(silent = false) {
   try {
     summary.value = await apiRequest('/api/dashboard/summary');
   } catch (err) {
-    if (!silent) errorMsg.value = err.message || 'Không tải được số liệu tổng hợp từ PostgreSQL.';
+    if (!silent) errorMsg.value = err.message || 'Không tải được số liệu tổng hợp.';
   } finally {
     if (!silent) loading.value = false;
   }
@@ -103,13 +103,59 @@ const kpiCards = computed(() => {
     {
       label: 'Văn bản pháp luật',
       value: s.laws.total,
-      sub: `${s.laws.summarized} đã tóm tắt · ${s.laws.scanned} đã quét WF09`,
+      sub: `${s.laws.summarized} đã tóm tắt · ${s.laws.scanned} đã đánh giá tác động`,
       icon: BookOpen,
       tone: 'neutral',
       target: 'laws',
     },
   ];
 });
+
+function activityModuleLabel(code) {
+  const map = {
+    WF01: 'Tiếp nhận tài liệu',
+    WF02: 'Điều khoản',
+    WF03: 'Rủi ro hợp đồng',
+    WF04: 'Soạn bản nháp',
+    WF05: 'Tóm tắt AI',
+    WF06: 'So sánh phiên bản',
+    WF07: 'Thu thập luật',
+    WF08: 'Tóm tắt luật',
+    WF09: 'Tác động luật',
+    WF10: 'Tuân thủ',
+    WF11: 'Thời hạn & Nghĩa vụ',
+    WF12: 'Cảnh báo & Báo cáo',
+    WF14: 'Kê khai bắt buộc',
+    CONTRACTS: 'Hợp đồng',
+    ADMIN: 'Hệ thống',
+  };
+  return map[code] || 'Hoạt động';
+}
+
+function friendlyActivityTime(value) {
+  if (!value) return 'Vừa xong';
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime()) && String(value).includes('-')) {
+    return dateTimeLabel(value) || value;
+  }
+  return value;
+}
+
+function friendlyActivityMessage(raw) {
+  let msg = String(raw || '').trim();
+  if (!msg) return 'Cập nhật dữ liệu hệ thống';
+  if (/ECONNREFUSED|ENOTFOUND|n8n.*(?:offline|error|timeout|failed)/i.test(msg)) {
+    return 'Tạm gián đoạn kết nối xử lý tự động; dữ liệu đã được lưu an toàn.';
+  }
+  msg = msg
+    .replace(/\bWF\d{2}\b\s*[-–:]?\s*/gi, '')
+    .replace(/\bn8n\b/gi, 'hệ thống tự động')
+    .replace(/\(HIGH\)/gi, '(Rủi ro Cao)')
+    .replace(/\(MEDIUM\)/gi, '(Rủi ro Trung bình)')
+    .replace(/\(LOW\)/gi, '(Rủi ro Thấp)')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, (id) => shortRefCode(id));
+  return msg.charAt(0).toUpperCase() + msg.slice(1);
+}
 
 const workflowFlows = computed(() => {
   const p = summary.value?.pipeline;
@@ -118,42 +164,42 @@ const workflowFlows = computed(() => {
     {
       id: 'intake',
       title: 'Tiếp nhận & rà soát sơ bộ',
-      workflow: 'WF01 → WF03',
+      workflow: 'Đọc tài liệu · Bóc tách điều khoản · Đánh giá rủi ro',
       icon: UploadCloud,
       steps: [
         { label: 'Tài liệu chưa có nội dung', count: p.intake.needsContent, target: 'upload' },
-        { label: 'Hợp đồng chưa bóc tách điều khoản', count: p.intake.needsClauses, target: 'contracts' },
+        { label: 'Hợp đồng chưa tách điều khoản', count: p.intake.needsClauses, target: 'contracts' },
         { label: 'Hợp đồng chưa rà soát rủi ro', count: p.intake.needsRiskReview, target: 'contracts' },
       ],
     },
     {
       id: 'lifecycle',
       title: 'Soạn thảo & quản trị phiên bản',
-      workflow: 'WF04 → WF06',
+      workflow: 'Soạn mẫu chuẩn · Tóm tắt AI · So sánh phiên bản',
       icon: Files,
       steps: [
         { label: 'Hợp đồng đang ở trạng thái bản nháp', count: p.lifecycle.drafts, target: 'contracts' },
-        { label: 'Hợp đồng chưa có tóm tắt', count: p.lifecycle.needsSummary, target: 'studio' },
+        { label: 'Hợp đồng chưa có bản tóm tắt', count: p.lifecycle.needsSummary, target: 'studio' },
       ],
     },
     {
       id: 'legal',
-      title: 'Giám sát pháp lý & tác động',
-      workflow: 'WF07 → WF09 → WF12',
+      title: 'Theo dõi văn bản pháp luật',
+      workflow: 'Cập nhật luật · Tóm tắt điểm mới · Rà soát hợp đồng chịu ảnh hưởng',
       icon: BookOpen,
       steps: [
         { label: 'Văn bản chưa có nội dung nguồn', count: p.legalMonitoring.needsSource, target: 'laws' },
         { label: 'Văn bản chưa được tóm tắt', count: p.legalMonitoring.needsSummary, target: 'laws' },
-        { label: 'Văn bản chưa được quét tác động', count: p.legalMonitoring.needsImpactScan, target: 'laws' },
+        { label: 'Văn bản chưa quét tác động', count: p.legalMonitoring.needsImpactScan, target: 'laws' },
       ],
     },
     {
       id: 'compliance',
       title: 'Tuân thủ, thời hạn & cảnh báo',
-      workflow: 'WF10 → WF11 → WF14 → WF12',
+      workflow: 'Checklist tuân thủ · Mốc nghĩa vụ · Kê khai · Cảnh báo',
       icon: ClipboardCheck,
       steps: [
-        { label: 'Hợp đồng chưa có kết quả tuân thủ', count: p.compliance.needsReview, target: 'compliance' },
+        { label: 'Hợp đồng chưa kiểm tra tuân thủ', count: p.compliance.needsReview, target: 'compliance' },
         { label: 'Nghĩa vụ hợp đồng quá hạn', count: p.compliance.overdueObligations, target: 'deadlines' },
         { label: 'Tờ khai bắt buộc quá hạn', count: p.compliance.overdueDeclarations, target: 'declarations' },
         { label: 'Cảnh báo chưa xử lý', count: p.compliance.activeAlerts, target: 'reports' },
@@ -172,18 +218,18 @@ const workflowFlows = computed(() => {
     <section class="panel dashboard-hero">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
         <div style="max-width: 720px;">
-          <span class="eyebrow">CỔNG ĐIỀU HÀNH PHÁP CHẾ DOANH NGHIỆP</span>
-          <h2 style="margin: 4px 0 8px;">Tổng quan hợp đồng, tuân thủ và rủi ro pháp lý</h2>
+          <span class="eyebrow">ĐIỀU HÀNH DANH MỤC HỢP ĐỒNG</span>
+          <h2 style="margin: 4px 0 8px;">Theo dõi tiến độ, tuân thủ và rủi ro pháp lý</h2>
           <p class="muted" style="margin: 0;">
-            Toàn bộ chỉ số dưới đây được truy vấn trực tiếp từ PostgreSQL theo thời gian thực. Bấm vào từng hợp đồng để mở không gian làm việc thống nhất 13 phân hệ.
+            Tổng hợp tình trạng hợp đồng, các đầu việc sắp đến hạn và cảnh báo rủi ro nổi bật. Nhấn vào từng hợp đồng để mở trang xử lý chi tiết.
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="button secondary" :disabled="loading" @click="loadDashboard(false)">
             <RefreshCw :size="15" /> Làm mới số liệu
           </button>
-          <button class="button secondary" @click="emit('navigate', 'workflows')">
-            <GitBranch :size="15" /> Trung tâm quy trình
+          <button v-if="isAdmin" class="button secondary" @click="emit('navigate', 'workflows')">
+            <GitBranch :size="15" /> Vận hành tự động
           </button>
           <button v-if="canEditLegal" class="button primary" @click="emit('new')">
             <Plus :size="15" /> Tạo hợp đồng mới
@@ -192,13 +238,25 @@ const workflowFlows = computed(() => {
       </div>
     </section>
 
-    <div v-if="loading && !summary" class="panel empty">Đang tổng hợp chỉ số thực tế từ PostgreSQL...</div>
+    <div v-if="loading && !summary" class="panel empty">Đang tổng hợp số liệu...</div>
     <div v-else-if="errorMsg && !summary" class="panel form-error" role="alert">
       {{ errorMsg }}
       <button class="button secondary" style="margin-left: 10px;" @click="loadDashboard(false)">Thử lại</button>
     </div>
 
     <template v-else-if="summary">
+      <section v-if="summary.contracts.total === 0" class="panel" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-color: rgba(59, 130, 246, 0.35);">
+        <div>
+          <span class="eyebrow">BẮT ĐẦU NHANH</span>
+          <h3 style="margin: 4px 0;">Không gian làm việc chưa có hợp đồng nào</h3>
+          <p class="muted" style="margin: 0;">Tải lên tệp hợp đồng (TXT, DOCX, PDF) hoặc tạo từ mẫu chuẩn để bắt đầu phân tích rủi ro và theo dõi hạn định.</p>
+        </div>
+        <div v-if="canEditLegal" style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="button primary" @click="emit('navigate', 'upload')"><UploadCloud :size="15" /> Tải lên hợp đồng đầu tiên</button>
+          <button class="button secondary" @click="emit('navigate', 'studio')"><FileText :size="15" /> Soạn từ mẫu chuẩn</button>
+        </div>
+      </section>
+
       <!-- 8 Real DB KPI Metrics -->
       <section class="dashboard-kpi-grid">
         <button
@@ -221,12 +279,12 @@ const workflowFlows = computed(() => {
       <section class="panel pipeline-overview" aria-labelledby="pipeline-overview-title">
         <div class="section-head">
           <div>
-            <span class="eyebrow">BỐN LUỒNG NGHIỆP VỤ CHÍNH</span>
-            <h3 id="pipeline-overview-title">Hồ sơ đang ở đâu?</h3>
-            <p class="muted">Điểm nghẽn được tính từ dữ liệu đã lưu; bấm vào một bước để xử lý.</p>
+            <span class="eyebrow">CÁC ĐẦU VIỆC CẦN CHÚ Ý</span>
+            <h3 id="pipeline-overview-title">Hồ sơ đang cần xử lý gì?</h3>
+            <p class="muted">Các bước gợi ý tiếp theo dựa trên dữ liệu hiện có của bạn; bấm vào từng mục để mở nhanh.</p>
           </div>
-          <button class="button secondary" @click="emit('navigate', 'workflows')">
-            <GitBranch :size="14" /> Xem toàn bộ quy trình
+          <button v-if="isAdmin" class="button secondary" @click="emit('navigate', 'workflows')">
+            <GitBranch :size="14" /> Xem quy trình tự động
           </button>
         </div>
 
@@ -266,8 +324,8 @@ const workflowFlows = computed(() => {
             </div>
           </article>
         </div>
-        <p v-if="errorMsg" class="pipeline-data-note">Không thể xác nhận trạng thái luồng mới nhất. Số liệu bên dưới có thể là lần tải trước.</p>
-        <p v-else class="pipeline-data-note"><FileText :size="13" /> Trạng thái phản ánh bản ghi lưu trong PostgreSQL, không chỉ việc nhấn chạy workflow.</p>
+        <p v-if="errorMsg" class="pipeline-data-note">Không thể cập nhật trạng thái mới nhất. Số liệu bên dưới có thể là lần tải trước.</p>
+        <p v-else class="pipeline-data-note"><FileText :size="13" /> Số liệu được cập nhật tự động theo dữ liệu thực tế trong không gian làm việc của bạn.</p>
       </section>
 
       <!-- Priority Contracts + Task & Compliance Status -->
@@ -284,7 +342,7 @@ const workflowFlows = computed(() => {
             </button>
           </div>
 
-          <div v-if="!summary.attentionContracts.length" class="empty">Chưa có hợp đồng nào trong cơ sở dữ liệu.</div>
+          <div v-if="!summary.attentionContracts.length" class="empty">Chưa có hợp đồng nào trong không gian làm việc.</div>
           <div v-else class="stack-list" style="margin-top: 12px;">
             <div
               v-for="c in summary.attentionContracts"
@@ -299,7 +357,7 @@ const workflowFlows = computed(() => {
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <StatusBadge v-if="c.openAlerts > 0" tone="danger">{{ c.openAlerts }} cảnh báo</StatusBadge>
                 <StatusBadge v-if="c.complianceFails > 0" tone="warning">{{ c.complianceFails }} lỗi tuân thủ</StatusBadge>
-                <StatusBadge v-if="c.highLawImpacts > 0" tone="danger">{{ c.highLawImpacts }} luật HIGH</StatusBadge>
+                <StatusBadge v-if="c.highLawImpacts > 0" tone="danger">{{ c.highLawImpacts }} luật mức Cao</StatusBadge>
                 <StatusBadge v-if="c.urgentObligations > 0" tone="warning">{{ c.urgentObligations }} mốc hạn</StatusBadge>
                 <ArrowUpRight :size="15" />
               </div>
@@ -319,28 +377,28 @@ const workflowFlows = computed(() => {
           <div class="stack-list" style="margin-top: 12px;">
             <div class="stat-bar-row">
               <div>
-                <b>Nghĩa vụ hợp đồng (WF11)</b>
+                <b>Nghĩa vụ hợp đồng</b>
                 <small>Quá hạn: {{ summary.tasks.obligationsOverdue }} · Sắp hạn 7 ngày: {{ summary.tasks.obligationsDueSoon }} · Hoàn thành: {{ summary.tasks.obligationsCompleted }}</small>
               </div>
               <button class="button secondary" @click="emit('navigate', 'deadlines')">Quản lý</button>
             </div>
             <div class="stat-bar-row">
               <div>
-                <b>Kê khai bắt buộc định kỳ (WF14)</b>
+                <b>Kê khai bắt buộc định kỳ</b>
                 <small>Quá hạn: {{ summary.tasks.declarationsOverdue }} · Sắp hạn 7 ngày: {{ summary.tasks.declarationsDueSoon }} · Đã nộp/Lưu: {{ summary.tasks.declarationsCompleted }}</small>
               </div>
               <button class="button secondary" @click="emit('navigate', 'declarations')">Mở kê khai</button>
             </div>
             <div class="stat-bar-row">
               <div>
-                <b>Kiểm tra tuân thủ (WF10)</b>
+                <b>Kiểm tra tuân thủ</b>
                 <small>Đạt: {{ summary.compliance.passCount }} · Lưu ý: {{ summary.compliance.warningCount }} · Không đạt: {{ summary.compliance.failCount }}</small>
               </div>
               <button class="button secondary" @click="emit('navigate', 'compliance')">Checklist</button>
             </div>
             <div class="stat-bar-row">
               <div>
-                <b>Cảnh báo pháp lý & vận hành (WF12)</b>
+                <b>Cảnh báo pháp lý & vận hành</b>
                 <small>Mở: {{ summary.alerts.active }} (Khẩn cấp: {{ summary.alerts.critical }}) · Đã giải quyết: {{ summary.alerts.resolved }}</small>
               </div>
               <button class="button secondary" @click="emit('navigate', 'reports')">Xử lý cảnh báo</button>
@@ -354,30 +412,30 @@ const workflowFlows = computed(() => {
         <div class="section-head">
           <div>
             <h3>Hoạt động gần đây</h3>
-            <p class="muted">Nhật ký sự kiện thực tế từ <code>system_audit_logs</code> trong PostgreSQL</p>
+            <p class="muted">Lịch sử thao tác và xử lý hồ sơ mới nhất của bạn</p>
           </div>
           <span class="badge neutral"><Activity :size="14" /> {{ summary.recentActivity.length }} sự kiện gần nhất</span>
         </div>
 
-        <div v-if="!summary.recentActivity.length" class="empty">Chưa có nhật ký hoạt động nào được ghi nhận.</div>
+        <div v-if="!summary.recentActivity.length" class="empty">Chưa có hoạt động nào được ghi nhận.</div>
         <div v-else class="table-wrap" style="margin-top: 12px;">
           <table>
             <thead>
               <tr>
                 <th>THỜI GIAN</th>
-                <th>PHÂN HỆ</th>
+                <th>MỤC XỬ LÝ</th>
                 <th>MÔ TẢ HOẠT ĐỘNG</th>
                 <th>TRẠNG THÁI</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="act in summary.recentActivity" :key="act.id">
-                <td style="white-space: nowrap;">{{ act.time }}</td>
-                <td><code>{{ act.workflowCode }}</code></td>
-                <td>{{ act.message }}</td>
+                <td style="white-space: nowrap;">{{ friendlyActivityTime(act.time) }}</td>
+                <td><span class="badge neutral">{{ activityModuleLabel(act.workflowCode) }}</span></td>
+                <td>{{ friendlyActivityMessage(act.message) }}</td>
                 <td>
                   <StatusBadge :tone="act.status === 'SUCCESS' ? 'success' : act.status === 'FAILED' ? 'danger' : 'warning'">
-                    {{ act.status }}
+                    {{ act.status === 'SUCCESS' ? 'Hoàn tất' : act.status === 'FAILED' ? 'Thất bại' : act.status }}
                   </StatusBadge>
                 </td>
               </tr>

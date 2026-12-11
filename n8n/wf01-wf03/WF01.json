@@ -28,7 +28,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body;\n  if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\");\n  const contractId = b.contractId || b.id || b.contract_id;\n  for(const k of [\"fileName\",\"text\",\"lines\",\"mimeType\",\"fileExt\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k];\n  if (contractId) d.contractId = String(contractId).trim();\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) {\n  return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}};\n}"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body;\n  if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\");\n  const contractId = b.contractId || b.id || b.contract_id;\n  const userId = String(b.userId || b.user_id || d.headers?.['x-legalflow-user-id'] || '').trim();\n  for(const k of [\"fileName\",\"text\",\"lines\",\"mimeType\",\"fileExt\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k];\n  if (contractId) d.contractId = String(contractId).trim();\n  if (userId) d.userId = userId;\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) {\n  return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}};\n}"
       }
     },
     {
@@ -352,7 +352,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nconst prev = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nreturn {json:{\n  ok: true,\n  contractId: d.contractId || prev.contractId || null,\n  fileName: d.fileName,\n  lineCount: d.lineCount,\n  byteCount: d.byteCount,\n  lines: d.lines,\n  text: d.text\n}};"
+        "jsCode": "const d = $json;\nconst prev = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst lines = Array.isArray(d.lines) ? d.lines : [];\nconst lineCount = lines.length;\nreturn {json:{\n  ok: true,\n  userId: d.userId || prev.userId || null,\n  contractId: d.contractId || prev.contractId || null,\n  fileName: d.fileName,\n  lineCount,\n  byteCount: d.byteCount,\n  lines: d.lines,\n  text: d.text\n}};"
       }
     },
     {
@@ -479,9 +479,9 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, title, partner, type, content FROM contracts WHERE id = $1 LIMIT 1;",
+        "query": "SELECT id, user_id, title, partner, type, content FROM contracts WHERE id = $1 AND (NULLIF($2, '') IS NULL OR user_id IS NULL OR user_id = $2) LIMIT 1;",
         "options": {
-          "queryReplacement": "={{ [$json.contractId] }}"
+          "queryReplacement": "={{ [$json.contractId, $json.userId || ''] }}"
         }
       },
       "credentials": {
@@ -504,7 +504,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const prev = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst row = $input.first()?.json;\nif (row?.error) {\n  return [{ json: { ...prev, _lfError: { ok: false, code: \"DB_QUERY_FAILED\", message: String(row.error.message || row.error), status: 502 } } }];\n}\nif (!row || !row.content) {\n  return [{\n    json: {\n      ...prev,\n      _lfError: {\n        ok: false,\n        code: \"CONTRACT_NOT_FOUND\",\n        message: \"Không tìm thấy hợp đồng hoặc nội dung rỗng trong CSDL với mã: \" + (prev.contractId || \"\"),\n        status: 404\n      }\n    }\n  }];\n}\nconst safeTitle = (row.title || \"contract-\" + row.id).trim().replace(/[\\\\/\\x00-\\x1f]/g, \"_\").slice(0, 100);\nreturn [{\n  json: {\n    ...prev,\n    contractId: row.id,\n    fileName: prev.fileName || (safeTitle.endsWith(\".txt\") ? safeTitle : (safeTitle + \".txt\")),\n    text: row.content,\n    partner: row.partner || prev.partner || \"\",\n    contractType: row.type || prev.contractType || \"\"\n  }\n}];"
+        "jsCode": "const prev = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst row = $input.first()?.json;\nif (row?.error) {\n  return [{ json: { ...prev, _lfError: { ok: false, code: \"DB_QUERY_FAILED\", message: String(row.error.message || row.error), status: 502 } } }];\n}\nif (!row || !row.content) {\n  return [{\n    json: {\n      ...prev,\n      _lfError: {\n        ok: false,\n        code: \"CONTRACT_NOT_FOUND\",\n        message: \"Không tìm thấy hợp đồng hoặc nội dung rỗng trong CSDL với mã: \" + (prev.contractId || \"\"),\n        status: 404\n      }\n    }\n  }];\n}\nconst safeTitle = (row.title || \"contract-\" + row.id).trim().replace(/[\\\\/\\x00-\\x1f]/g, \"_\").slice(0, 100);\nreturn [{\n  json: {\n    ...prev,\n    userId: prev.userId || row.user_id || null,\n    contractId: row.id,\n    fileName: prev.fileName || (safeTitle.endsWith(\".txt\") ? safeTitle : (safeTitle + \".txt\")),\n    text: row.content,\n    partner: row.partner || prev.partner || \"\",\n    contractType: row.type || prev.contractType || \"\"\n  }\n}];"
       }
     },
     {
@@ -552,9 +552,9 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO system_audit_logs (workflow_code, event_type, status, message, payload)\nVALUES ('WF01', 'DOCUMENT_INGESTION', 'SUCCESS', $1, $2::jsonb);",
+        "query": "INSERT INTO system_audit_logs (user_id, workflow_code, event_type, status, message, payload)\nVALUES (NULLIF($3, ''), 'WF01', 'DOCUMENT_INGESTION', 'SUCCESS', $1, $2::jsonb);",
         "options": {
-          "queryReplacement": "={{ ['Tiếp nhận thành công: ' + ($json.fileName || ''), JSON.stringify({ contractId: $json.contractId || null, fileName: $json.fileName, lineCount: $json.lineCount, byteCount: $json.byteCount })] }}"
+          "queryReplacement": "={{ ['Tiếp nhận thành công: ' + ($json.fileName || ''), JSON.stringify({ contractId: $json.contractId || null, fileName: $json.fileName, lineCount: $json.lineCount, byteCount: $json.byteCount }), $json.userId || ''] }}"
         }
       },
       "credentials": {
@@ -870,7 +870,7 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1"
   },

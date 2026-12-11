@@ -31,7 +31,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nconst payload = input.body && typeof input.body === 'object' ? input.body : input;\nconst lawId = typeof payload.lawId === 'string' ? payload.lawId.trim() : '';\nif (!lawId) throw new Error('Thiếu lawId. Hãy gửi lawId của văn bản đã lưu trong PostgreSQL.');\nreturn [{ json: { lawId } }];"
+        "jsCode": "const input = $input.first()?.json || {};\nconst payload = input.body && typeof input.body === 'object' ? input.body : input;\nconst lawId = typeof payload.lawId === 'string' ? payload.lawId.trim() : '';\nconst userId = String(payload.userId || payload.user_id || input.headers?.['x-legalflow-user-id'] || '').trim();\nif (!lawId) throw new Error('Thiếu lawId. Hãy gửi lawId của văn bản đã lưu trong PostgreSQL.');\nreturn [{ json: { lawId, userId } }];"
       },
       "id": "wf09-node-02",
       "name": "Bước 02 - Kiểm tra lawId",
@@ -40,12 +40,13 @@
       "position": [
         360,
         240
-      ]
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://backend:3001/api/wf09/scan-context?lawId=' + encodeURIComponent($json.lawId) }}",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/wf09/scan-context?lawId=' + encodeURIComponent($json.lawId) }}",
         "options": {
           "response": {
             "response": {
@@ -64,6 +65,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
         }
@@ -146,7 +151,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://backend:3001/api/wf09/impact-results",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/wf09/impact-results' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -161,6 +166,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $('Bước 02 - Kiểm tra lawId').first().json.userId || '' }}"
             }
           ]
         },
@@ -219,7 +228,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst alerts = (item.highRiskItems || []).map(h => ({\n  alertId: `ALT-WF09-${item.summaryRecord.lawId}-${h.contractId}`,\n  contractId: h.contractId,\n  contractTitle: h.contractTitle || h.contractId,\n  partner: h.partner || \"Đối tác\",\n  source: \"law_change\",\n  severity: \"critical\",\n  title: `Tác động cao từ ${item.summaryRecord.lawCode}: ${h.matchedClause || \"Điều khoản cần rà soát\"}`,\n  description: h.impactAssessment,\n  legalBasis: `${item.summaryRecord.lawCode} (WF09 Impact Scan)`,\n  financialRisk: \"Nguy cơ không tuân thủ quy định pháp luật mới ban hành\",\n  recommendation: h.actionRequired || \"Rà soát và dự thảo phụ lục sửa đổi hợp đồng.\"\n}));\nreturn [{ json: { ...item, wf12Payload: { source: \"law_change\", alerts } } }];"
+        "jsCode": "const item = $input.first().json;\nconst alerts = (item.highRiskItems || []).map(h => ({\n  alertId: `ALT-WF09-${item.summaryRecord.lawId}-${h.contractId}`,\n  contractId: h.contractId,\n  contractTitle: h.contractTitle || h.contractId,\n  partner: h.partner || \"Đối tác\",\n  source: \"law_change\",\n  severity: \"critical\",\n  title: `Tác động cao từ ${item.summaryRecord.lawCode}: ${h.matchedClause || \"Điều khoản cần rà soát\"}`,\n  description: h.impactAssessment,\n  legalBasis: `${item.summaryRecord.lawCode} (WF09 Impact Scan)`,\n  financialRisk: \"Nguy cơ không tuân thủ quy định pháp luật mới ban hành\",\n  recommendation: h.actionRequired || \"Rà soát và dự thảo phụ lục sửa đổi hợp đồng.\"\n}));\nconst userId = $('Bước 02 - Kiểm tra lawId').first()?.json?.userId || '';\nreturn [{ json: { ...item, userId, wf12Payload: { source: \"law_change\", ...(userId ? { userId } : {}), alerts } } }];"
       },
       "id": "wf09-node-11",
       "name": "Bước 11 - Chuẩn bị cảnh báo WF12",
@@ -232,7 +241,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $input.first()?.json || {};\nif (prev.error || !prev.summaryRecord?.lawId) {\n  const error = prev.error;\n  return [{ json: {\n    status: 'ERROR',\n    code: error?.code || prev.code || 'WF09_UPSTREAM_ERROR',\n    message: error?.message || prev.message || 'WF09 không thể nạp dữ liệu hoặc lưu kết quả phân tích.',\n  } }];\n}\nconst summary = prev.summaryRecord;\nreturn [{ json: {\n  status: 'SUCCESS',\n  message: 'WF09 đã quét hợp đồng từ PostgreSQL và lưu kết quả vào database.',\n  lawId: summary.lawId,\n  lawCode: summary.lawCode,\n  scannedAt: summary.scannedAt,\n  totalContracts: summary.totalContractsScanned,\n  impactedContractsCount: summary.impactedContractsCount,\n  highRiskCount: summary.highRiskCount,\n  mediumRiskCount: summary.mediumRiskCount,\n  overallImpactLevel: summary.overallImpactLevel,\n  hasHighRisk: Boolean(prev.hasHighRisk),\n  wf12Dispatched: Boolean(prev.wf12Notified),\n  impactDetails: summary.details,\n  completedAt: new Date().toISOString(),\n} }];"
+        "jsCode": "const prev = $input.first()?.json || {};\nif (prev.error || !prev.summaryRecord?.lawId) {\n  const error = prev.error;\n  const msg = typeof error === 'string' ? error : (error?.message || prev.message);\n  return [{ json: {\n    status: 'ERROR',\n    code: error?.code || prev.code || 'WF09_UPSTREAM_ERROR',\n    message: msg || 'WF09 không thể nạp dữ liệu hoặc lưu kết quả phân tích.',\n  } }];\n}\nconst summary = prev.summaryRecord;\nreturn [{ json: {\n  status: 'SUCCESS',\n  message: 'WF09 đã quét hợp đồng từ PostgreSQL và lưu kết quả vào database.',\n  lawId: summary.lawId,\n  lawCode: summary.lawCode,\n  scannedAt: summary.scannedAt,\n  totalContracts: summary.totalContractsScanned,\n  impactedContractsCount: summary.impactedContractsCount,\n  highRiskCount: summary.highRiskCount,\n  mediumRiskCount: summary.mediumRiskCount,\n  overallImpactLevel: summary.overallImpactLevel,\n  hasHighRisk: Boolean(prev.hasHighRisk),\n  wf12Dispatched: Boolean(prev.wf12Notified),\n  impactDetails: summary.details,\n  completedAt: new Date().toISOString(),\n} }];"
       },
       "id": "wf09-node-12",
       "name": "Bước 12 - Phản hồi & Cập nhật UI",
@@ -257,6 +266,10 @@
             {
               "name": "x-n8n-webhook-secret",
               "value": "={{ $env.N8N_WEBHOOK_SECRET || '' }}"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $('Bước 02 - Kiểm tra lawId').first().json.userId || '' }}"
             }
           ]
         },
@@ -389,6 +402,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Bước 12 - Phản hồi & Cập nhật UI",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -473,7 +493,7 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1"
   },

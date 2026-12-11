@@ -10,8 +10,8 @@ const emit = defineEmits(['update:payload']);
 
 const form = reactive({
   contractType: 'SERVICE',
-  partyA: 'Công ty Cổ phần Công nghệ LegalFlow',
-  partyB: 'Công ty TNHH Giải pháp Số Đan Trường',
+  partyA: 'Công ty Cổ phần Dịch vụ Mẫu',
+  partyB: 'Công ty TNHH Đối tác Mẫu',
   contractValue: 150000000,
   startDate: new Date().toISOString().slice(0, 10),
   endDate: '2027-06-30',
@@ -122,9 +122,9 @@ watch([() => props.code, form], () => emit('update:payload', buildPayload()), { 
 
     <template v-else-if="code === 'WF05'">
       <label>
-        <span>Chọn hợp đồng từ PostgreSQL để AI tóm tắt & gắn nhãn:</span>
+        <span>Chọn hợp đồng có sẵn để AI tóm tắt & gắn nhãn:</span>
         <select v-model="form.contractId">
-          <option v-if="!contracts.length" value="">Chưa có hợp đồng trong PostgreSQL</option>
+          <option v-if="!contracts.length" value="">Chưa có hợp đồng nào được lưu</option>
           <option v-for="c in contracts" :key="c.id" :value="c.id">
             {{ c.title }} — {{ c.partner }} ({{ c.type }})
           </option>
@@ -136,7 +136,7 @@ watch([() => props.code, form], () => emit('update:payload', buildPayload()), { 
       <label>
         <span>Nguồn dữ liệu đối chiếu:</span>
         <select v-model="form.compareMode">
-          <option value="contracts">Chọn 2 hợp đồng có sẵn trong PostgreSQL</option>
+          <option value="contracts">Chọn 2 hợp đồng có sẵn</option>
           <option value="custom">Nhập nhanh 2 đoạn điều khoản V1 / V2</option>
         </select>
       </label>

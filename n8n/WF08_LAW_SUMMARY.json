@@ -21,7 +21,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nconst body = input.body || input;\nconst lawId = typeof body.lawId === 'string' ? body.lawId.trim() : '';\nreturn [{ json: {\n  lawId,\n  inputValid: Boolean(lawId),\n  errorCode: lawId ? '' : 'LAW_ID_REQUIRED',\n  errorMessage: lawId ? '' : 'Thiếu lawId. Hãy mở một văn bản đã lưu rồi chạy WF08.',\n} }];"
+        "jsCode": "const input = $input.first()?.json || {};\nconst body = input.body || input;\nconst lawId = typeof body.lawId === 'string' ? body.lawId.trim() : '';\nconst userId = String(body.userId || body.user_id || input.headers?.['x-legalflow-user-id'] || '').trim();\nreturn [{ json: {\n  lawId,\n  userId,\n  inputValid: Boolean(lawId),\n  errorCode: lawId ? '' : 'LAW_ID_REQUIRED',\n  errorMessage: lawId ? '' : 'Thiếu lawId. Hãy mở một văn bản đã lưu rồi chạy WF08.',\n} }];"
       },
       "id": "wf08-node-02-validate",
       "name": "02 - Kiểm tra yêu cầu và cấu hình Groq",
@@ -65,7 +65,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3001/api/laws/' + encodeURIComponent($json.lawId) }}",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/laws/' + encodeURIComponent($json.lawId) }}",
         "options": {
           "response": {
             "response": {
@@ -84,9 +84,14 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
-        }
+        },
+        "method": "GET"
       },
       "id": "wf08-node-04-fetch-law",
       "name": "04 - Lấy văn bản đã lưu từ backend",
@@ -162,7 +167,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Bạn là trợ lý tóm tắt văn bản pháp luật Việt Nam. Chỉ dựa trên nội dung trong đoạn nguồn; không suy đoán, không tư vấn kết luận pháp lý, không tạo quy định cũ. Trả duy nhất JSON hợp lệ với dạng {\"summary\":\"...\",\"observations\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt đoạn bằng tiếng Việt. Mỗi citation phải là trích dẫn nguyên văn, liên tục từ đoạn nguồn; clause chỉ nêu số điều/khoản nếu nội dung thực sự có. Tối đa 5 observations trong một đoạn; nếu không có điểm đáng chú ý, trả mảng rỗng.' }, { role: 'user', content: 'Văn bản: ' + $json.lawCode + ' — ' + $json.lawTitle + '\\nĐoạn ' + $json.chunkIndex + '/' + $json.chunkCount + ':\\n' + $json.contentChunk }] } }}",
+        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, ...(/gpt-oss|qwq|qwen3|deepseek-r1/i.test($env.GROQ_MODEL || 'openai/gpt-oss-20b') ? { reasoning_effort: 'low' } : {}), max_completion_tokens: 4096, messages: [{ role: 'system', content: 'Bạn là trợ lý tóm tắt văn bản pháp luật Việt Nam. Chỉ dựa trên nội dung trong đoạn nguồn; không suy đoán, không tư vấn kết luận pháp lý, không tạo quy định cũ. Trả duy nhất JSON hợp lệ (không markdown) với dạng {\"summary\":\"...\",\"observations\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt đoạn bằng tiếng Việt. Mỗi citation phải là trích dẫn nguyên văn, liên tục từ đoạn nguồn; clause chỉ nêu số điều/khoản nếu nội dung thực sự có. Tối đa 5 observations trong một đoạn; nếu không có điểm đáng chú ý, trả mảng rỗng.' }, { role: 'user', content: 'Văn bản: ' + $json.lawCode + ' — ' + $json.lawTitle + '\\nĐoạn ' + $json.chunkIndex + '/' + $json.chunkCount + ':\\n' + $json.contentChunk }] } }}",
         "options": {
           "batching": {
             "batch": {
@@ -193,7 +198,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const law = $('04 - Lấy văn bản đã lưu từ backend').first().json.data;\nconst sourceChunks = $('06 - Chuẩn hóa và chia văn bản').all().map(item => item.json);\nconst responses = $input.all().map(item => item.json);\nconst failedResponse = responses.find(item => item.error);\nif (failedResponse) throw new Error(failedResponse.error.message || 'GroqCloud không xử lý được một đoạn văn bản; không lưu kết quả từng phần.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst parseModelJson = value => {\n  const text = String(value || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  try { return JSON.parse(text); } catch { throw new Error('GroqCloud trả nội dung không phải JSON hợp lệ.'); }\n};\nconst chunkSummaries = [];\nconst verifiedEvidence = [];\nfor (let i = 0; i < responses.length; i++) {\n  const answer = parseModelJson(responses[i].choices?.[0]?.message?.content);\n  if (typeof answer.summary === 'string' && answer.summary.trim()) chunkSummaries.push(answer.summary.trim());\n  const source = normalize(sourceChunks[i]?.contentChunk);\n  for (const point of Array.isArray(answer.observations) ? answer.observations.slice(0, 5) : []) {\n    const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n    if (!citation || citation.length < 10 || !source.includes(normalize(citation))) continue;\n    verifiedEvidence.push({\n      clause: String(point.clause || 'Chưa xác định điều khoản').trim().slice(0, 160),\n      change: String(point.change || '').trim().slice(0, 2000),\n      note: String(point.note || '').trim().slice(0, 2000),\n      citation,\n    });\n  }\n}\nif (!chunkSummaries.length) throw new Error('GroqCloud không tạo được tóm tắt từ các đoạn nguồn.');\nif (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) || typeof law.researchContent !== 'string') throw new Error('Nguồn Tavily của WF07 không còn hợp lệ.');\nreturn [{ json: {\n  lawId: law.id,\n  lawCode: law.code,\n  lawTitle: law.title,\n  field: law.field || '',\n  sourceUrl: law.sourceUrl || '',\n  fullText: law.researchContent,\n  chunkSummaries,\n  verifiedEvidence: verifiedEvidence.slice(0, 40),\n          model: 'GroqCloud',\n} }];"
+        "jsCode": "const law = $('04 - Lấy văn bản đã lưu từ backend').first().json.data;\nconst sourceChunks = $('06 - Chuẩn hóa và chia văn bản').all().map(item => item.json);\nconst responses = $input.all().map(item => item.json);\nconst failedResponse = responses.find(item => item.error);\nif (failedResponse) throw new Error(failedResponse.error.message || 'GroqCloud không xử lý được một đoạn văn bản; không lưu kết quả từng phần.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst parseModelJson = value => {\n  const text = String(value || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  try { return JSON.parse(m ? m[0] : text); } catch { throw new Error('GroqCloud trả nội dung không phải JSON hợp lệ.'); }\n};\nconst chunkSummaries = [];\nconst verifiedEvidence = [];\nfor (let i = 0; i < responses.length; i++) {\n  const answer = parseModelJson(responses[i].choices?.[0]?.message?.content);\n  if (typeof answer.summary === 'string' && answer.summary.trim()) chunkSummaries.push(answer.summary.trim());\n  const source = normalize(sourceChunks[i]?.contentChunk);\n  for (const point of Array.isArray(answer.observations) ? answer.observations.slice(0, 5) : []) {\n    const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n    if (!citation || citation.length < 10 || !source.includes(normalize(citation))) continue;\n    verifiedEvidence.push({\n      clause: String(point.clause || 'Chưa xác định điều khoản').trim().slice(0, 160),\n      change: String(point.change || '').trim().slice(0, 2000),\n      note: String(point.note || '').trim().slice(0, 2000),\n      citation,\n    });\n  }\n}\nif (!chunkSummaries.length) throw new Error('GroqCloud không tạo được tóm tắt từ các đoạn nguồn.');\nif (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) || typeof law.researchContent !== 'string') throw new Error('Nguồn Tavily của WF07 không còn hợp lệ.');\nreturn [{ json: {\n  lawId: law.id,\n  lawCode: law.code,\n  lawTitle: law.title,\n  field: law.field || '',\n  sourceUrl: law.sourceUrl || '',\n  fullText: law.researchContent,\n  chunkSummaries,\n  verifiedEvidence: verifiedEvidence.slice(0, 40),\n          model: 'GroqCloud',\n} }];"
       },
       "id": "wf08-node-08-aggregate",
       "name": "08 - Tổng hợp tóm tắt và dẫn chứng",
@@ -238,7 +243,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Tạo bản tóm tắt quản trị bằng tiếng Việt chỉ từ dữ liệu đã cung cấp. Trả duy nhất JSON hợp lệ: {\"summary\":\"...\",\"keyChanges\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt 2-4 câu. Tối đa 12 điểm đáng chú ý. Mỗi citation phải được sao chép nguyên văn từ một citation trong verifiedEvidence, tuyệt đối không viết lại citation. Không suy diễn quy định cũ, chế tài, ngày hiệu lực hoặc nghĩa vụ không có trong dữ liệu. Nếu không đủ căn cứ, bỏ qua nhận định.' }, { role: 'user', content: JSON.stringify({ lawCode: $json.lawCode, title: $json.lawTitle, field: $json.field, sourceUrl: $json.sourceUrl, chunkSummaries: $json.chunkSummaries, verifiedEvidence: $json.verifiedEvidence }) }] } }}",
+        "jsonBody": "={{ { model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.1, ...(/gpt-oss|qwq|qwen3|deepseek-r1/i.test($env.GROQ_MODEL || 'openai/gpt-oss-20b') ? { reasoning_effort: 'low' } : {}), max_completion_tokens: 4096, messages: [{ role: 'system', content: 'Tạo bản tóm tắt quản trị bằng tiếng Việt chỉ từ dữ liệu đã cung cấp. Trả duy nhất JSON hợp lệ (không markdown): {\"summary\":\"...\",\"keyChanges\":[{\"clause\":\"...\",\"change\":\"...\",\"note\":\"...\",\"citation\":\"...\"}]}. Tóm tắt 2-4 câu. Tối đa 12 điểm đáng chú ý. Mỗi citation phải được sao chép nguyên văn từ một citation trong verifiedEvidence, tuyệt đối không viết lại citation. Không suy diễn quy định cũ, chế tài, ngày hiệu lực hoặc nghĩa vụ không có trong dữ liệu. Nếu không đủ căn cứ, bỏ qua nhận định.' }, { role: 'user', content: JSON.stringify({ lawCode: $json.lawCode, title: $json.lawTitle, field: $json.field, sourceUrl: $json.sourceUrl, chunkSummaries: $json.chunkSummaries, verifiedEvidence: $json.verifiedEvidence }) }] } }}",
         "options": {
           "batching": {
             "batch": {
@@ -269,7 +274,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const response = $input.first()?.json || {};\nconst context = $('08 - Tổng hợp tóm tắt và dẫn chứng').first().json;\nconst raw = response.choices?.[0]?.message?.content;\nconst text = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\nlet result;\ntry { result = JSON.parse(text); } catch { throw new Error('GroqCloud trả kết quả cuối không phải JSON hợp lệ.'); }\nconst summary = typeof result.summary === 'string' ? result.summary.trim() : '';\nif (summary.length < 50 || summary.length > 12000) throw new Error('Tóm tắt GroqCloud thiếu nội dung hoặc vượt giới hạn cho phép.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst source = normalize(context.fullText);\nconst keyChanges = (Array.isArray(result.keyChanges) ? result.keyChanges : []).slice(0, 12).map((point, index) => {\n  const clause = typeof point.clause === 'string' ? point.clause.trim() : '';\n  const change = typeof point.change === 'string' ? point.change.trim() : '';\n  const note = typeof point.note === 'string' ? point.note.trim() : '';\n  const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n  if (!clause || !change || citation.length < 10 || !source.includes(normalize(citation))) {\n    throw new Error('Không xác minh được trích dẫn nguồn ở điểm đáng chú ý ' + (index + 1) + '. Kết quả không được lưu.');\n  }\n  return { clause: clause.slice(0, 160), change: change.slice(0, 2000), note: note.slice(0, 2000), citation: citation.slice(0, 1200) };\n});\nreturn [{ json: {\n  lawId: context.lawId,\n  lawCode: context.lawCode,\n  summary,\n  keyChanges,\n          model: String(response.model || 'GroqCloud').slice(0, 100),\n  citationCheck: 'VERBATIM_MATCH',\n} }];"
+        "jsCode": "const response = $input.first()?.json || {};\nconst context = $('08 - Tổng hợp tóm tắt và dẫn chứng').first().json;\nconst raw = response.choices?.[0]?.message?.content;\nconst text = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\nconst jsonMatch = text.match(/\\{[\\s\\S]*\\}/);\nlet result;\ntry { result = JSON.parse(jsonMatch ? jsonMatch[0] : text); } catch { throw new Error('GroqCloud trả kết quả cuối không phải JSON hợp lệ.'); }\nconst summary = typeof result.summary === 'string' ? result.summary.trim() : '';\nif (summary.length < 50 || summary.length > 12000) throw new Error('Tóm tắt GroqCloud thiếu nội dung hoặc vượt giới hạn cho phép.');\nconst normalize = value => String(value || '').normalize('NFC').replace(/\\s+/g, ' ').toLocaleLowerCase('vi').trim();\nconst source = normalize(context.fullText);\nconst keyChanges = (Array.isArray(result.keyChanges) ? result.keyChanges : []).slice(0, 12).map((point, index) => {\n  const clause = typeof point.clause === 'string' ? point.clause.trim() : '';\n  const change = typeof point.change === 'string' ? point.change.trim() : '';\n  const note = typeof point.note === 'string' ? point.note.trim() : '';\n  const citation = typeof point.citation === 'string' ? point.citation.trim() : '';\n  if (!clause || !change || citation.length < 10 || !source.includes(normalize(citation))) {\n    throw new Error('Không xác minh được trích dẫn nguồn ở điểm đáng chú ý ' + (index + 1) + '. Kết quả không được lưu.');\n  }\n  return { clause: clause.slice(0, 160), change: change.slice(0, 2000), note: note.slice(0, 2000), citation: citation.slice(0, 1200) };\n});\nreturn [{ json: {\n  lawId: context.lawId,\n  lawCode: context.lawCode,\n  summary,\n  keyChanges,\n          model: String(response.model || 'GroqCloud').slice(0, 100),\n  citationCheck: 'VERBATIM_MATCH',\n} }];"
       },
       "id": "wf08-node-10-verify",
       "name": "10 - Kiểm tra JSON và trích dẫn nguồn",
@@ -284,7 +289,7 @@
     {
       "parameters": {
         "method": "PUT",
-        "url": "={{ 'http://backend:3001/api/laws/' + encodeURIComponent($json.lawId) + '/wf08-summary' }}",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/laws/' + encodeURIComponent($json.lawId) + '/wf08-summary' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -299,6 +304,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $('02 - Kiểm tra yêu cầu và cấu hình Groq').first().json.userId || '' }}"
             }
           ]
         },
@@ -327,7 +336,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ $json.error ? { status: 'ERROR', code: $json.error.code || 'WF08_PROCESSING_FAILED', message: $json.error.message || 'WF08 không thể hoàn tất.' } : ($json.inputValid === false ? { status: 'ERROR', code: $json.errorCode, message: $json.errorMessage } : (!$env.GROQ_API_KEY ? { status: 'ERROR', code: 'GROQ_API_NOT_CONFIGURED', message: 'Chưa cấu hình GROQ_API_KEY cho n8n.' } : ($json.data && (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data.contentStatus) || String($json.data.researchContent || '').trim().length < 300) ? { status: 'ERROR', code: 'INSUFFICIENT_SOURCE_CONTENT', message: 'Văn bản chưa có đủ nội dung nguồn Tavily (tối thiểu 300 ký tự) để phân tích.' } : ($json.id ? { status: 'SUCCESS', lawId: $json.id, lawCode: $json.code, summary: $json.summary, summaryStatus: $json.summaryStatus, summaryUpdatedAt: $json.summaryUpdatedAt } : { status: 'ERROR', code: 'WF08_PROCESSING_FAILED', message: 'WF08 không thể hoàn tất.' })))) }}",
+        "responseBody": "={{ $json.error ? { status: 'ERROR', code: $json.error.code || 'WF08_PROCESSING_FAILED', message: (typeof $json.error === 'string' ? $json.error : $json.error.message) || 'WF08 không thể hoàn tất.' } : ($json.inputValid === false ? { status: 'ERROR', code: $json.errorCode, message: $json.errorMessage } : (!$env.GROQ_API_KEY ? { status: 'ERROR', code: 'GROQ_API_NOT_CONFIGURED', message: 'Chưa cấu hình GROQ_API_KEY cho n8n.' } : ($json.data && (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data.contentStatus) || String($json.data.researchContent || '').trim().length < 300) ? { status: 'ERROR', code: 'INSUFFICIENT_SOURCE_CONTENT', message: 'Văn bản chưa có đủ nội dung nguồn Tavily (tối thiểu 300 ký tự) để phân tích.' } : ($json.id ? { status: 'SUCCESS', lawId: $json.id, lawCode: $json.code, summary: $json.summary, summaryStatus: $json.summaryStatus, summaryUpdatedAt: $json.summaryUpdatedAt } : { status: 'ERROR', code: 'WF08_PROCESSING_FAILED', message: 'WF08 không thể hoàn tất.' })))) }}",
         "options": {
           "responseCode": "={{ $json.inputValid === false ? 400 : (!$env.GROQ_API_KEY ? 503 : ($json.data && (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes($json.data.contentStatus) || String($json.data.researchContent || '').trim().length < 300) ? 422 : ($json.error ? 502 : 200))) }}"
         }

@@ -14,7 +14,7 @@ defineEmits(['navigate']);
           <span class="eyebrow">ĐỒ ÁN PHÁP CHẾ CÔNG NGHỆ 4.0</span>
           <h2 style="font-size: 20px; margin: 4px 0;">Đội ngũ phát triển & Phân công nhiệm vụ</h2>
           <p class="muted" style="margin: 0; font-size: 13px;">
-            Hệ thống {{ workflows.length }} quy trình n8n (WF01–WF12 & WF14; WF13 chưa gán) được phân bổ theo 4 mảng chuyên trách, phối hợp thống nhất trên PostgreSQL.
+            Hệ thống {{ workflows.length }} quy trình tự động hóa được phân bổ theo 4 mảng nghiệp vụ chuyên trách, đồng bộ thống nhất trên PostgreSQL.
           </p>
         </div>
         <span class="badge neutral" style="font-weight: 700; padding: 6px 14px;">

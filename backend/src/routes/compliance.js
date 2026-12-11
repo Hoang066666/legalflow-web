@@ -84,7 +84,7 @@ function createComplianceRouter() {
     res.json(rows.map((r) => ({ ...r, keywords: parseJson(r.keywords, []) })));
   }));
 
-  router.post('/api/compliance/criteria', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/compliance/criteria', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const categoryId = String(req.body?.categoryId || 'authority').trim();
     const title = String(req.body?.title || '').trim();
@@ -113,7 +113,7 @@ function createComplianceRouter() {
     res.status(201).json({ ...rows[0], keywords: parseJson(rows[0].keywords, []) });
   }));
 
-  router.delete('/api/compliance/criteria/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/compliance/criteria/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       'DELETE FROM compliance_criteria WHERE id = $1 AND is_custom = true AND ($2::text IS NULL OR user_id = $2)',
@@ -188,7 +188,7 @@ function createComplianceRouter() {
     });
   }));
 
-  router.post('/api/compliance/:contractId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/compliance/:contractId', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { contractId } = req.params;
     const { evaluations = {}, criteria = [], generalNote } = req.body ?? {};
 
@@ -269,7 +269,7 @@ function createComplianceRouter() {
     }
   }));
 
-  router.delete('/api/compliance/:contractId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/compliance/:contractId', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { contractId } = req.params;
     const userId = getScopeUserId(req);
     const exists = await pool.query('SELECT id, user_id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
@@ -322,7 +322,7 @@ function createComplianceRouter() {
     res.json(rows);
   }));
 
-  router.post('/api/obligations', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/obligations', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const {
       contractId, type, title, dueDate, responsibleParty,
@@ -333,7 +333,7 @@ function createComplianceRouter() {
       throw new HttpError(400, 'Thiếu thông tin hợp đồng, tiêu đề hoặc ngày đến hạn.', 'OBLIGATION_REQUIRED_FIELDS');
     }
 
-    const contractRes = await pool.query('SELECT id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
+    const contractRes = await pool.query('SELECT id, user_id FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [contractId, userId]);
     if (!contractRes.rows.length) {
       throw new HttpError(404, 'Không tìm thấy hợp đồng được chọn.', 'CONTRACT_NOT_FOUND');
     }
@@ -375,7 +375,7 @@ function createComplianceRouter() {
       obligationId: rows[0].id,
       contractId,
       by: req.user.username,
-    });
+    }, contractRes.rows[0].user_id || userId);
 
     res.status(201).json(rows[0]);
   }));
@@ -472,10 +472,10 @@ function createComplianceRouter() {
     res.json(rows[0]);
   }
 
-  router.patch('/api/obligations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleObligationUpdate));
-  router.put('/api/obligations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleObligationUpdate));
+  router.patch('/api/obligations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleObligationUpdate));
+  router.put('/api/obligations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleObligationUpdate));
 
-  router.delete('/api/obligations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.delete('/api/obligations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const userId = getScopeUserId(req);
     const isNumeric = /^\d+$/.test(String(id));
@@ -530,7 +530,7 @@ function createComplianceRouter() {
     res.json(rows);
   }));
 
-  router.post('/api/alerts', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/alerts', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const {
       alertId, contractId, source, severity, title, description,
@@ -565,7 +565,7 @@ function createComplianceRouter() {
          financial_risk, legal_basis, recommendation, assigned_to, status
        )
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-       ON CONFLICT (alert_id) DO UPDATE
+       ON CONFLICT (COALESCE(user_id, ''), alert_id) DO UPDATE
        SET contract_id = COALESCE(EXCLUDED.contract_id, contract_alerts.contract_id),
            source = EXCLUDED.source,
            severity = EXCLUDED.severity,
@@ -666,10 +666,10 @@ function createComplianceRouter() {
     res.json(rows[0]);
   }
 
-  router.patch('/api/alerts/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleAlertUpdate));
-  router.put('/api/alerts/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleAlertUpdate));
+  router.patch('/api/alerts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleAlertUpdate));
+  router.put('/api/alerts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleAlertUpdate));
 
-  router.delete('/api/alerts/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.delete('/api/alerts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const userId = getScopeUserId(req);
     const isNumeric = /^\d+$/.test(String(id));
@@ -725,7 +725,7 @@ function createComplianceRouter() {
     res.json(rows.map(mapDeclaration));
   }));
 
-  router.post('/api/declarations/reset-demo', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/declarations/reset-demo', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req) || req.user.id;
     await seedDemoDeclarations(true, userId);
     const { rows } = await pool.query(
@@ -754,7 +754,7 @@ function createComplianceRouter() {
     res.json(mapDeclaration(rows[0]));
   }));
 
-  router.post('/api/declarations', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/declarations', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const {
       declarationCode, title, category, authority, frequency,
       periodLabel, declarationYear, dueDate, responsibleDepartment,
@@ -943,11 +943,13 @@ function createComplianceRouter() {
     }
 
     updates.push('updated_at = CURRENT_TIMESTAMP');
+    params.push(userId);
+    const userParamIdx = params.length;
 
     const { rows } = await pool.query(
       `UPDATE mandatory_declarations
        SET ${updates.join(', ')}
-       WHERE ${idCondition}
+       WHERE ${idCondition} AND ($${userParamIdx}::text IS NULL OR user_id = $${userParamIdx})
        RETURNING ${DECLARATION_SELECT_FIELDS}`,
       params,
     );
@@ -955,8 +957,8 @@ function createComplianceRouter() {
     res.json(mapDeclaration(rows[0]));
   }
 
-  router.patch('/api/declarations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationUpdate));
-  router.put('/api/declarations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationUpdate));
+  router.patch('/api/declarations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationUpdate));
+  router.put('/api/declarations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationUpdate));
 
   async function handleDeclarationSubmit(req, res) {
     const { id } = req.params;
@@ -1021,8 +1023,8 @@ function createComplianceRouter() {
     res.json(mapDeclaration(rows[0]));
   }
 
-  router.post('/api/declarations/:id/submit', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationSubmit));
-  router.patch('/api/declarations/:id/submit', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationSubmit));
+  router.post('/api/declarations/:id/submit', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationSubmit));
+  router.patch('/api/declarations/:id/submit', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationSubmit));
 
   async function handleDeclarationArchive(req, res) {
     const { id } = req.params;
@@ -1069,10 +1071,10 @@ function createComplianceRouter() {
     res.json(mapDeclaration(rows[0]));
   }
 
-  router.post('/api/declarations/:id/archive', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationArchive));
-  router.patch('/api/declarations/:id/archive', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(handleDeclarationArchive));
+  router.post('/api/declarations/:id/archive', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationArchive));
+  router.patch('/api/declarations/:id/archive', requireAuth, requireRole('admin', 'user'), asyncRoute(handleDeclarationArchive));
 
-  router.delete('/api/declarations/:id', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.delete('/api/declarations/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const userId = getScopeUserId(req);
     const isNumeric = /^\d+$/.test(String(id));
@@ -1111,7 +1113,7 @@ function createComplianceRouter() {
     res.json(rows.map((r) => ({ ...r, fileSize: Number(r.fileSize) || 0 })));
   }));
 
-  router.post('/api/declarations/:id/attachments', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/declarations/:id/attachments', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const isNumeric = /^\d+$/.test(String(req.params.id));
     const decRes = await pool.query(
@@ -1136,7 +1138,7 @@ function createComplianceRouter() {
       `INSERT INTO declaration_attachments (id, declaration_id, file_name, mime_type, file_size, content_text, uploaded_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, declaration_id AS "declarationId", file_name AS "fileName", mime_type AS "mimeType",
-                 file_size AS "fileSize", uploaded_by AS "uploadedBy", created_at AS "createdAt"`,
+                 file_size AS "fileSize", content_text AS "contentText", uploaded_by AS "uploadedBy", created_at AS "createdAt"`,
       [attId, decRes.rows[0].id, fileName, mimeType, fileSize, contentText, req.user.username],
     );
 
@@ -1149,7 +1151,7 @@ function createComplianceRouter() {
     res.status(201).json({ ...rows[0], fileSize: Number(rows[0].fileSize) || 0 });
   }));
 
-  router.delete('/api/declarations/:id/attachments/:attId', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.delete('/api/declarations/:id/attachments/:attId', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       `DELETE FROM declaration_attachments a

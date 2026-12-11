@@ -80,7 +80,7 @@ function save() {
     <section ref="dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="form-title">
       <div class="section-head">
         <div>
-          <span class="eyebrow">HỒ SƠ HỢP ĐỒNG · POSTGRESQL</span>
+          <span class="eyebrow">HỒ SƠ HỢP ĐỒNG</span>
           <h2 id="form-title" style="margin: 2px 0;">
             {{ form.id ? 'Cập nhật thông tin hợp đồng' : 'Tạo hợp đồng mới' }}
           </h2>
@@ -91,7 +91,7 @@ function save() {
       </div>
 
       <p class="muted" style="margin-bottom: 14px;">
-        Dữ liệu sẽ được lưu vào PostgreSQL và tự động tạo bản ghi lịch sử phiên bản.
+        Thông tin hợp đồng được lưu đồng bộ và tự động ghi nhận lịch sử phiên bản khi chỉnh sửa nội dung.
       </p>
 
       <form @submit.prevent="save">
@@ -147,7 +147,7 @@ function save() {
 
         <div class="form-actions">
           <button type="button" class="button secondary" @click="emit('close')">Hủy</button>
-          <button type="submit" class="button primary">Lưu vào PostgreSQL</button>
+          <button type="submit" class="button primary">Lưu hợp đồng</button>
         </div>
       </form>
     </section>

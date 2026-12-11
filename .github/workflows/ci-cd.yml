@@ -41,7 +41,8 @@ jobs:
         run: |
           docker compose up -d --no-build --wait --wait-timeout 120 postgres backend
           curl --fail --silent http://127.0.0.1:3001/health | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).ok!==true)process.exit(1)})"
-          curl --fail --silent http://127.0.0.1:3001/api/laws | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(!Array.isArray(JSON.parse(s)))process.exit(1)})"
+          TOKEN=$(curl --fail --silent -X POST http://127.0.0.1:3001/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"Admin@123456"}' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);if(!p.token)process.exit(1);process.stdout.write(p.token)})")
+          curl --fail --silent -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3001/api/laws | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(!Array.isArray(JSON.parse(s)))process.exit(1)})"
       - name: Show failure logs
         if: failure()
         run: docker compose logs --no-color postgres backend

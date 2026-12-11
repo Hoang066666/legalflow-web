@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json || {};\nconst p = body.fields && typeof body.fields === \"object\" ? { ...body, ...body.fields } : body;\nconst required = [\"contractType\", \"partyA\", \"partyB\", \"startDate\"];\nconst missing = required.filter(k => !p[k] || (typeof p[k] === \"object\" ? !String(p[k].name || \"\").trim() : !String(p[k]).trim()));\nif (missing.length) {\n  return [{ json: { ok: false, statusCode: 422, error: { code: \"REQUIRED_FIELDS_MISSING\", message: \"Thiếu thông tin bắt buộc: \" + missing.join(\", \"), missingFields: missing } } }];\n}\nconst partyA = typeof p.partyA === \"object\" ? p.partyA : { name: String(p.partyA), representative: \"Đại diện Bên A\", address: \"Việt Nam\" };\nconst partyB = typeof p.partyB === \"object\" ? p.partyB : { name: String(p.partyB), representative: \"Đại diện Bên B\", address: \"Việt Nam\" };\nconst contractValue = Number(String(p.contractValue || 0).replace(/[^0-9.-]/g, \"\")) || 0;\nconst cType = String(p.contractType).toUpperCase();\nreturn [{\n  json: {\n    ok: true,\n    draftId: \"DRAFT-\" + Math.random().toString(36).substring(2, 10).toUpperCase(),\n    contractType: cType,\n    templateId: p.templateId || (\"TPL-\" + cType + \"-01\"),\n    title: p.title || \"\",\n    partyA,\n    partyB,\n    startDate: String(p.startDate).trim(),\n    endDate: p.endDate ? String(p.endDate).trim() : \"\",\n    scope: p.scope || \"Thực hiện nội dung công việc theo thỏa thuận giữa hai bên.\",\n    contractValue,\n    currency: p.currency || \"VND\",\n    paymentTerms: p.paymentTerms || \"Thanh toán chuyển khoản theo tiến độ.\",\n    customNotes: p.customNotes || \"\",\n    createdBy: p.createdBy || \"system\",\n    extraFields: p\n  }\n}];"
+        "jsCode": "const rawIn = $input.first().json || {};\nconst body = rawIn.body || rawIn || {};\nconst p = body.fields && typeof body.fields === \"object\" ? { ...body, ...body.fields } : body;\nconst userId = String(p.userId || p.user_id || rawIn.headers?.['x-legalflow-user-id'] || '').trim() || null;\nconst required = [\"contractType\", \"partyA\", \"partyB\", \"startDate\"];\nconst missing = required.filter(k => !p[k] || (typeof p[k] === \"object\" ? !String(p[k].name || \"\").trim() : !String(p[k]).trim()));\nif (missing.length) {\n  return [{ json: { ok: false, statusCode: 422, error: { code: \"REQUIRED_FIELDS_MISSING\", message: \"Thiếu thông tin bắt buộc: \" + missing.join(\", \"), missingFields: missing } } }];\n}\nconst partyA = typeof p.partyA === \"object\" ? p.partyA : { name: String(p.partyA), representative: \"Đại diện Bên A\", address: \"Việt Nam\" };\nconst partyB = typeof p.partyB === \"object\" ? p.partyB : { name: String(p.partyB), representative: \"Đại diện Bên B\", address: \"Việt Nam\" };\nconst contractValue = Number(String(p.contractValue || 0).replace(/[^0-9.-]/g, \"\")) || 0;\nconst cType = String(p.contractType).toUpperCase();\nreturn [{\n  json: {\n    ok: true,\n    userId,\n    draftId: \"DRAFT-\" + Math.random().toString(36).substring(2, 10).toUpperCase(),\n    contractType: cType,\n    templateId: p.templateId || (\"TPL-\" + cType + \"-01\"),\n    title: p.title || \"\",\n    partyA,\n    partyB,\n    startDate: String(p.startDate).trim(),\n    endDate: p.endDate ? String(p.endDate).trim() : \"\",\n    scope: p.scope || \"Thực hiện nội dung công việc theo thỏa thuận giữa hai bên.\",\n    contractValue,\n    currency: p.currency || \"VND\",\n    paymentTerms: p.paymentTerms || \"Thanh toán chuyển khoản theo tiến độ.\",\n    customNotes: p.customNotes || \"\",\n    createdBy: p.createdBy || \"system\",\n    extraFields: p\n  }\n}];"
       },
       "id": "wf04-02",
       "name": "02 - Chuẩn hóa & Validate dữ liệu",
@@ -83,9 +83,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, name, contract_type, template_content, placeholders, required_fields\nFROM public.contract_templates\nWHERE (id = $2 OR contract_type = $1) AND status = 'APPROVED'\nORDER BY CASE WHEN id = $2 THEN 0 ELSE 1 END\nLIMIT 1;",
+        "query": "SELECT id, name, contract_type, template_content, placeholders, required_fields\nFROM public.contract_templates\nWHERE (id = $2 OR contract_type = $1) AND status = 'APPROVED'\n  AND (user_id IS NULL OR NULLIF($3, '') IS NULL OR user_id = $3)\nORDER BY CASE WHEN id = $2 THEN 0 ELSE 1 END, CASE WHEN user_id IS NOT NULL THEN 0 ELSE 1 END\nLIMIT 1;",
         "options": {
-          "queryReplacement": "={{ [$json.contractType, $json.templateId || ''] }}"
+          "queryReplacement": "={{ [$json.contractType, $json.templateId || '', $json.userId || ''] }}"
         }
       },
       "id": "wf04-04",
@@ -121,9 +121,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO public.contract_drafts (\n  id, template_id, contract_type, title, party_a, party_b,\n  start_date, end_date, contract_value, currency, preview_content, input_data, status, created_by\n)\nVALUES (\n  $1, $2, $3, $4, $5, $6,\n  NULLIF($7, '')::date, NULLIF($8, '')::date, $9, $10, $11, $12::jsonb, 'DRAFT', $13\n)\nRETURNING *;",
+        "query": "INSERT INTO public.contract_drafts (\n  id, user_id, template_id, contract_type, title, party_a, party_b,\n  start_date, end_date, contract_value, currency, preview_content, input_data, status, created_by\n)\nVALUES (\n  $1, NULLIF($14, ''), $2, $3, $4, $5, $6,\n  NULLIF($7, '')::date, NULLIF($8, '')::date, $9, $10, $11, $12::jsonb, 'DRAFT', $13\n)\nRETURNING *;",
         "options": {
-          "queryReplacement": "={{ [$json.draftId, $json.templateId, $json.contractType, $json.draftTitle, $json.partyA.name, $json.partyB.name, $json.startDate, $json.endDate, $json.contractValue, $json.currency, $json.previewContent, $json.inputDataJson, $json.createdBy] }}"
+          "queryReplacement": "={{ [$json.draftId, $json.templateId, $json.contractType, $json.draftTitle, $json.partyA.name, $json.partyB.name, $json.startDate, $json.endDate, $json.contractValue, $json.currency, $json.previewContent, $json.inputDataJson, $json.createdBy, $json.userId || ''] }}"
         }
       },
       "id": "wf04-06",

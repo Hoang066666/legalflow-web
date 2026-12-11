@@ -23,7 +23,6 @@ import {
   GitMerge
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
-import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   alertSeverities,
   alertSources,
@@ -153,7 +152,7 @@ async function syncFromBackend(silent = false) {
     alertsError.value = '';
   } catch (err) {
     if (!silent) {
-      alertsError.value = err.message || 'Không thể tải danh sách cảnh báo từ PostgreSQL.';
+      alertsError.value = err.message || 'Không thể tải danh sách cảnh báo.';
     }
   } finally {
     if (!silent) {
@@ -233,7 +232,7 @@ async function saveEditedAlert() {
     });
     editAlertModalOpen.value = false;
     await syncFromBackend(true);
-    autoNotice.value = `Đã cập nhật cảnh báo ${editingAlert.value.id} lên PostgreSQL.`;
+    autoNotice.value = `Đã cập nhật cảnh báo ${editingAlert.value.id}.`;
   } catch (err) {
     actionError.value = `Không thể lưu cập nhật cảnh báo: ${err.message}`;
   } finally {
@@ -262,7 +261,7 @@ async function confirmDeleteAlert() {
     });
     alerts.value = alerts.value.filter(a => a.id !== target.id);
     confirmDeleteState.value.open = false;
-    autoNotice.value = `Đã xóa cảnh báo "${target.title}" khỏi PostgreSQL.`;
+    autoNotice.value = `Đã xóa cảnh báo "${target.title}".`;
   } catch (err) {
     actionError.value = `Không thể xóa cảnh báo: ${err.message}`;
   } finally {
@@ -288,7 +287,7 @@ async function runAutoAggregate() {
   isAggregating.value = true;
   aggregateError.value = '';
   actionError.value = '';
-  autoNotice.value = 'Đang lấy dữ liệu PostgreSQL và tổng hợp rủi ro qua WF12...';
+  autoNotice.value = 'Đang tổng hợp dữ liệu rủi ro và cập nhật báo cáo điều hành...';
 
   try {
     const { obligationsList, complianceResults } = await loadRealObligationsAndCompliance();
@@ -308,13 +307,13 @@ async function runAutoAggregate() {
       }
       await syncFromBackend(true);
       const mailSuffix = res.emailNotification?.sent ? ` Đã gửi Email tới ${res.emailNotification.recipient}.` : '';
-      autoNotice.value = `WF12 hoàn tất tổng hợp ${res.alerts.length} cảnh báo & cập nhật Báo cáo điều hành!${mailSuffix}`;
+      autoNotice.value = `Đã hoàn tất tổng hợp ${res.alerts.length} cảnh báo & cập nhật Báo cáo điều hành!${mailSuffix}`;
     } else {
-      throw new Error('Workflow WF12 không trả về danh sách cảnh báo hợp lệ.');
+      throw new Error('Không nhận được danh sách cảnh báo hợp lệ.');
     }
   } catch (err) {
     autoNotice.value = '';
-    aggregateError.value = `WF12 AI tổng hợp chưa thực thi thành công: ${err.message}.`;
+    aggregateError.value = `Chưa hoàn tất tổng hợp rủi ro tự động: ${err.message}.`;
   } finally {
     isAggregating.value = false;
   }
@@ -354,7 +353,7 @@ async function runLocalAggregation() {
       }
     }
     await syncFromBackend(true);
-    autoNotice.value = `Đã tổng hợp quy tắc cục bộ từ dữ liệu PostgreSQL và lưu thêm ${addedCount} cảnh báo mới.`;
+    autoNotice.value = `Đã tổng hợp cục bộ và lưu thêm ${addedCount} cảnh báo mới.`;
   } catch (err) {
     actionError.value = `Lỗi tổng hợp cục bộ: ${err.message}`;
   } finally {
@@ -373,7 +372,7 @@ async function sendCriticalEmailAlert() {
   saveRecipientEmail();
   actionError.value = '';
   isSendingEmail.value = true;
-  autoNotice.value = `Đang gửi Email tổng hợp cảnh báo khẩn qua WF12 tới ${email}...`;
+  autoNotice.value = `Đang gửi Email tổng hợp cảnh báo khẩn tới ${email}...`;
 
   try {
     const { obligationsList, complianceResults } = await loadRealObligationsAndCompliance();
@@ -390,12 +389,12 @@ async function sendCriticalEmailAlert() {
     if (mailInfo?.sent) {
       autoNotice.value = `Đã gửi Email cảnh báo khẩn thành công tới ${email}!`;
     } else {
-      autoNotice.value = `WF12 đã xử lý yêu cầu. (${mailInfo?.reason || 'Chưa cấu hình SMTP trên n8n để gửi mail ra ngoài'}).`;
+      autoNotice.value = `Đã ghi nhận yêu cầu gửi cảnh báo. (${mailInfo?.reason || 'Hệ thống chưa bật cấu hình gửi Email'}).`;
     }
     await syncFromBackend(true);
   } catch (err) {
     autoNotice.value = '';
-    actionError.value = `Không gửi được Email qua WF12: ${err.message}.`;
+    actionError.value = `Không gửi được Email cảnh báo: ${err.message}.`;
   } finally {
     isSendingEmail.value = false;
   }
@@ -462,7 +461,7 @@ async function submitNewAlert() {
       recommendation: '',
       assignedTo: 'Phòng Pháp chế & Tuân thủ'
     };
-    autoNotice.value = `Đã tạo thành công cảnh báo ${saved?.alertId || ''} trên PostgreSQL!`;
+    autoNotice.value = `Đã tạo thành công cảnh báo ${saved?.alertId || ''}!`;
   } catch (err) {
     actionError.value = `Không thể tạo cảnh báo mới: ${err.message}`;
   } finally {
@@ -475,11 +474,11 @@ const summary = computed(() => {
 });
 
 const FUNNEL_BLUEPRINT = [
-  { id: 'law_change', wf: 'WF09', name: 'Biến động Pháp luật', targetPage: 'laws', color: '#10b981' },
-  { id: 'compliance', wf: 'WF10', name: 'Tuân thủ Checklist', targetPage: 'compliance', color: '#f59e0b' },
-  { id: 'deadline', wf: 'WF11', name: 'Thời hạn & Nghĩa vụ', targetPage: 'deadlines', color: '#38bdf8' },
-  { id: 'declaration', wf: 'WF14', name: 'Kê khai Bắt buộc', targetPage: 'declarations', color: '#a78bfa' },
-  { id: 'contract_risk', wf: 'WF03', name: 'Rủi ro Điều khoản', targetPage: 'contracts', color: '#f472b6' },
+  { id: 'law_change', tag: 'Pháp luật', name: 'Biến động Pháp luật', targetPage: 'laws', color: '#10b981' },
+  { id: 'compliance', tag: 'Tuân thủ', name: 'Tuân thủ Checklist', targetPage: 'compliance', color: '#f59e0b' },
+  { id: 'deadline', tag: 'Thời hạn', name: 'Thời hạn & Nghĩa vụ', targetPage: 'deadlines', color: '#38bdf8' },
+  { id: 'declaration', tag: 'Kê khai', name: 'Kê khai Bắt buộc', targetPage: 'declarations', color: '#a78bfa' },
+  { id: 'contract_risk', tag: 'Rủi ro HĐ', name: 'Rủi ro Điều khoản', targetPage: 'contracts', color: '#f472b6' },
 ];
 
 const convergenceSources = computed(() => {
@@ -539,11 +538,6 @@ function printReport() {
 
 <template>
   <div class="reports-page">
-    <Flow4NavBar
-      class="no-print"
-      active="reports"
-      @navigate="emit('navigate', $event)"
-    />
     <!-- Header giới thiệu Cảnh báo & Báo cáo -->
     <section class="panel wf-intro-panel no-print">
       <div class="section-head">
@@ -557,21 +551,13 @@ function printReport() {
             Tập hợp các phát hiện rủi ro tuân thủ, sự cố quá hạn tiến độ và biến động pháp luật thành bảng cảnh báo tập trung và báo cáo điều hành toàn diện.
           </p>
         </div>
-        <div class="wf-actions">
+        <div v-if="canEditFinance" class="wf-actions">
           <button
-            v-if="canEditFinance"
-            class="button secondary"
+            class="button primary"
             @click="runAutoAggregate"
             :disabled="isAggregating"
           >
-            <Sparkles :size="16" /> {{ isAggregating ? 'Đang tổng hợp AI...' : 'Tổng hợp rủi ro AI (WF12)' }}
-          </button>
-          <button
-            class="button"
-            :class="activeTab === 'report' ? 'primary' : 'secondary'"
-            @click="activeTab = activeTab === 'report' ? 'alerts' : 'report'"
-          >
-            <FileText :size="16" /> {{ activeTab === 'report' ? 'Xem trung tâm cảnh báo' : 'Xem Báo cáo điều hành' }}
+            <Sparkles :size="16" /> {{ isAggregating ? 'Đang tổng hợp AI...' : 'Tổng hợp rủi ro AI' }}
           </button>
         </div>
       </div>
@@ -681,7 +667,7 @@ function printReport() {
           @click="activeTab = 'report'"
         >
           <FileText :size="16" />
-          Báo cáo điều hành pháp chế (Executive Dossier)
+          Báo cáo điều hành pháp chế
         </button>
       </div>
     </section>
@@ -693,8 +679,8 @@ function printReport() {
         <div class="convergence-head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <GitMerge :size="16" style="color: var(--color-accent-amber);" />
-            <b>Phễu Hội tụ Cảnh báo (WF03 · WF09 · WF10 · WF11 · WF14 → WF12)</b>
-            <small class="muted">Bấm vào từng nguồn để lọc cảnh báo phát sinh từ quy trình đó</small>
+            <b>Tổng hợp cảnh báo theo nguồn</b>
+            <small class="muted">Bấm vào từng nguồn để lọc cảnh báo tương ứng</small>
           </div>
           <button
             v-if="filterSource !== 'all'"
@@ -716,7 +702,7 @@ function printReport() {
             @click="toggleFunnelSource(src.id)"
           >
             <div class="funnel-tile-top">
-              <span class="funnel-wf-code" :style="{ color: src.color, borderColor: src.color }">{{ src.wf }}</span>
+              <span class="funnel-wf-code" :style="{ color: src.color, borderColor: src.color }">{{ src.tag }}</span>
               <span v-if="src.critical > 0" class="funnel-crit-pill">{{ src.critical }} khẩn</span>
             </div>
             <div class="funnel-tile-name">{{ src.name }}</div>
@@ -767,7 +753,7 @@ function printReport() {
             <Plus :size="15" /> Tạo cảnh báo mới
           </button>
 
-          <button class="icon-button" title="Làm mới danh sách từ PostgreSQL" @click="syncFromBackend()">
+          <button class="icon-button" title="Làm mới danh sách" @click="syncFromBackend()">
             <RefreshCw :size="17" :class="{ 'spin-icon': isLoadingAlerts }" />
           </button>
         </div>
@@ -777,11 +763,11 @@ function printReport() {
       <div class="alerts-list">
         <div v-if="isLoadingAlerts && !alerts.length" class="panel empty-state">
           <RefreshCw :size="26" class="spin-icon" />
-          <p class="muted">Đang tải danh sách cảnh báo từ PostgreSQL...</p>
+          <p class="muted">Đang tải danh sách cảnh báo...</p>
         </div>
         <div v-else-if="!filteredAlerts.length" class="panel empty-state">
           <CheckCircle2 :size="36" class="text-success" />
-          <h3>{{ alerts.length ? 'Không có cảnh báo nào trong điều kiện lọc' : 'Chưa có cảnh báo nào trong PostgreSQL' }}</h3>
+          <h3>{{ alerts.length ? 'Không có cảnh báo nào trong điều kiện lọc' : 'Chưa có cảnh báo nào' }}</h3>
           <p class="muted">Tất cả hợp đồng đang ở trạng thái an toàn hoặc chưa phát hiện rủi ro mới.</p>
         </div>
 
@@ -898,7 +884,7 @@ function printReport() {
                 v-if="alt.contractId"
                 type="button"
                 class="btn-status-toggle"
-                title="Mở Không gian 13 phân hệ của hợp đồng liên quan"
+                title="Mở chi tiết hợp đồng liên quan"
                 @click="emit('open-contract', alt.contractId)"
               >
                 <FolderOpen :size="13" /> Mở Hợp đồng
@@ -969,11 +955,11 @@ function printReport() {
               <span class="sum-num" :style="{ color: summary.healthColor }">{{ summary.healthScore }} / 100</span>
             </div>
             <div class="sum-item">
-              <span class="sum-lbl">Vụ việc khẩn cấp (Critical):</span>
+              <span class="sum-lbl">Vụ việc khẩn cấp:</span>
               <span class="sum-num text-danger">{{ summary.criticalCount }}</span>
             </div>
             <div class="sum-item">
-              <span class="sum-lbl">Hợp đồng cần lưu ý (Warning):</span>
+              <span class="sum-lbl">Hợp đồng cần lưu ý:</span>
               <span class="sum-num text-warning">{{ summary.warningCount }}</span>
             </div>
           </div>
@@ -1226,7 +1212,7 @@ function printReport() {
     <ConfirmModal
       :open="confirmDeleteState.open"
       title="Xóa cảnh báo?"
-      :message="confirmDeleteState.target ? `Xóa cảnh báo '${confirmDeleteState.target.title}' khỏi PostgreSQL?` : ''"
+      :message="confirmDeleteState.target ? `Bạn có chắc muốn xóa cảnh báo '${confirmDeleteState.target.title}'?` : ''"
       confirm-text="Xóa cảnh báo"
       danger
       :loading="confirmDeleteState.loading"

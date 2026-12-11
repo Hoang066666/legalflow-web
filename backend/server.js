@@ -12,10 +12,15 @@ const { checkN8nHealth, createWorkflowsRouter } = require('./src/routes/workflow
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const rawAllowedOrigins = [
+  process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'),
+  process.env.FRONTEND_URL || '',
+].join(',');
+
 const allowedOrigins = new Set(
-  (process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'))
+  rawAllowedOrigins
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 );
 
@@ -26,7 +31,7 @@ app.set(
   !trustProxy ? 1 : trustProxy === 'false' ? false : (Number.isNaN(Number(trustProxy)) ? trustProxy : Number(trustProxy)),
 );
 app.use((req, res, next) => {
-  const origin = req.get('origin');
+  const origin = req.get('origin')?.replace(/\/+$/, '');
   if (!origin) return next();
 
   if (!allowedOrigins.has(origin)) {
@@ -74,7 +79,7 @@ app.get('/api/auth/verify-proxy', (req, res) => {
   if (!req.user) {
     return res.status(401).json({ code: 'AUTH_REQUIRED', message: 'Authentication required' });
   }
-  if (!['admin', 'legal', 'finance'].includes(req.user.role)) {
+  if (!['admin', 'user'].includes(req.user.role)) {
     return res.status(403).json({ code: 'FORBIDDEN_ROLE', message: 'Insufficient role permissions' });
   }
   return res.status(204).end();
@@ -141,7 +146,7 @@ async function start() {
 
 if (require.main === module) {
   start().catch((error) => {
-    console.error('Unable to start LegalFlow API:', error.message);
+    console.error('Unable to start LegalFlow API:', error?.message || error?.code || error);
     process.exit(1);
   });
 }

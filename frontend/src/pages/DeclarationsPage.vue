@@ -26,7 +26,6 @@ import {
   Upload
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
-import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   declarationCategories,
   declarationFrequencies,
@@ -163,7 +162,7 @@ async function syncFromBackend(silent = false) {
     declarationsError.value = '';
   } catch (err) {
     if (!silent) {
-      declarationsError.value = err.message || 'Không thể tải danh sách tờ khai từ PostgreSQL.';
+      declarationsError.value = err.message || 'Không thể tải danh sách tờ khai.';
     }
   } finally {
     if (!silent) {
@@ -318,7 +317,7 @@ async function toggleDocumentReady(dec, docIndex) {
     dec.requiredDocuments = prevDocs;
     dec.checklistPassed = prevPassed;
     dec.status = prevStatus;
-    actionError.value = `Không thể cập nhật tài liệu chuẩn bị trên PostgreSQL: ${err.message}`;
+    actionError.value = `Không thể cập nhật tài liệu chuẩn bị: ${err.message}`;
   }
 }
 
@@ -350,7 +349,7 @@ async function confirmAddChecklistDoc() {
     checklistDocModalOpen.value = false;
     showNotice(`Đã thêm yêu cầu hồ sơ "${newChecklistDocName.value.trim()}" vào tờ khai.`);
   } catch (err) {
-    actionError.value = `Không thể thêm hồ sơ vào PostgreSQL: ${err.message}`;
+    actionError.value = `Không thể thêm hồ sơ: ${err.message}`;
   }
 }
 
@@ -420,7 +419,7 @@ async function saveDeclarationForm() {
     const saved = await apiRequest(url, { method, body: payload });
     await syncFromBackend(true);
     formModalOpen.value = false;
-    showNotice(isEditing.value ? `Đã cập nhật tờ khai "${saved.title}" lên PostgreSQL.` : `Đã lưu tờ khai "${saved.title}" vào PostgreSQL.`);
+    showNotice(isEditing.value ? `Đã cập nhật tờ khai "${saved.title}".` : `Đã lưu tờ khai "${saved.title}".`);
   } catch (err) {
     formError.value = `Không thể lưu tờ khai: ${err.message}`;
   } finally {
@@ -562,7 +561,11 @@ async function handleAttachmentUpload(event) {
       }
     });
     attachmentsList.value.unshift(saved);
-    showNotice(`Đã tải lên và lưu tài liệu "${file.name}" vào PostgreSQL.`);
+    const nextCount = attachmentsList.value.length;
+    attachmentTarget.value.attachmentCount = nextCount;
+    const decRow = declarations.value.find(d => d.id === attachmentTarget.value.id || d.declarationCode === attachmentTarget.value.declarationCode);
+    if (decRow) decRow.attachmentCount = nextCount;
+    showNotice(`Đã tải lên và lưu tài liệu "${file.name}".`);
   } catch (err) {
     attachmentError.value = err.message || 'Tải lên tài liệu đính kèm thất bại.';
   } finally {
@@ -600,13 +603,17 @@ async function handleConfirmAction() {
       const targetId = target.id || target.declarationCode;
       await apiRequest(`/api/declarations/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
       declarations.value = declarations.value.filter(d => d.id !== target.id && d.declarationCode !== target.declarationCode);
-      showNotice(`Đã xóa tờ khai "${target.title}" khỏi PostgreSQL.`);
+      showNotice(`Đã xóa tờ khai "${target.title}".`);
     } else if (confirmState.value.mode === 'delete-attachment' && attachmentTarget.value) {
       const decId = attachmentTarget.value.id || attachmentTarget.value.declarationCode;
       await apiRequest(`/api/declarations/${encodeURIComponent(decId)}/attachments/${encodeURIComponent(target.id)}`, {
         method: 'DELETE',
       });
       attachmentsList.value = attachmentsList.value.filter(a => a.id !== target.id);
+      const nextCount = attachmentsList.value.length;
+      attachmentTarget.value.attachmentCount = nextCount;
+      const decRow = declarations.value.find(d => d.id === attachmentTarget.value.id || d.declarationCode === attachmentTarget.value.declarationCode);
+      if (decRow) decRow.attachmentCount = nextCount;
     }
     confirmState.value.open = false;
   } catch (err) {
@@ -649,17 +656,17 @@ async function runWf14PreCheck(singleDeclaration = null, triggerEmail = false) {
     const checkedCount = result?.checkedCount ?? targetList.length;
     const alertCount = result?.alertCount ?? 0;
     const wf12Note = result?.wf12Notified
-      ? ` Đã đẩy ${alertCount} cảnh báo sang Trung tâm Cảnh báo (WF12).`
+      ? ` Đã đẩy ${alertCount} cảnh báo sang mục Cảnh báo & Báo cáo.`
       : ' Tất cả hồ sơ trong phạm vi kiểm tra đang ở trạng thái an toàn.';
     const mailMsg = triggerEmail
       ? (result?.emailNotification?.sent
         ? ` Email đã gửi tới ${recipientEmail.value.trim()}.`
-        : ` (${result?.emailNotification?.reason || 'Cần cấu hình SMTP trên n8n để gửi mail thật'}).`)
+        : ` (${result?.emailNotification?.reason || 'Hệ thống chưa bật cấu hình gửi Email'}).`)
       : '';
 
-    showNotice(`WF14 đã kiểm tra ${checkedCount} tờ khai.${wf12Note}${mailMsg}`, 7500);
+    showNotice(`Đã kiểm tra ${checkedCount} tờ khai.${wf12Note}${mailMsg}`, 7500);
   } catch (err) {
-    wf14Error.value = `Workflow WF14 chưa thực thi thành công: ${err.message}.`;
+    wf14Error.value = `Chưa thể hoàn tất kiểm tra hồ sơ: ${err.message}.`;
   } finally {
     isCheckingWf14.value = false;
     isSendingReminder.value = false;
@@ -709,7 +716,7 @@ async function runLocalPreCheckAndAlert() {
         pushedCount++;
       }
     }
-    showNotice(`Đã kiểm tra cục bộ ${targetList.length} tờ khai và ghi ${pushedCount} cảnh báo lên PostgreSQL.`);
+    showNotice(`Đã kiểm tra cục bộ ${targetList.length} tờ khai và ghi nhận ${pushedCount} cảnh báo.`);
   } catch (err) {
     actionError.value = `Không thể tạo cảnh báo cục bộ: ${err.message}`;
   } finally {
@@ -776,10 +783,6 @@ function downloadDeclarationsCsv() {
 
 <template>
   <div class="declarations-page">
-    <Flow4NavBar
-      active="declarations"
-      @navigate="emit('navigate', $event)"
-    />
     <!-- Header giới thiệu & Actions -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
@@ -801,7 +804,7 @@ function downloadDeclarationsCsv() {
             :disabled="isCheckingWf14"
             @click="runWf14PreCheck(null, false)"
           >
-            <Sparkles :size="16" /> {{ isCheckingWf14 ? 'Đang kiểm tra WF14...' : 'Kiểm tra hồ sơ (WF14)' }}
+            <Sparkles :size="16" /> {{ isCheckingWf14 ? 'Đang kiểm tra hồ sơ...' : 'Kiểm tra hồ sơ trước khi nộp' }}
           </button>
           <button class="button secondary" @click="downloadDeclarationsCsv" :disabled="!declarations.length">
             <Download :size="16" /> Xuất CSV
@@ -955,7 +958,7 @@ function downloadDeclarationsCsv() {
           <option v-for="yr in archiveYears" :key="yr" :value="yr">Năm {{ yr }}</option>
         </select>
 
-        <button class="icon-button" title="Làm mới danh sách từ PostgreSQL" @click="syncFromBackend()">
+        <button class="icon-button" title="Làm mới danh sách" @click="syncFromBackend()">
           <RefreshCw :size="17" :class="{ 'spin-icon': isLoadingDeclarations }" />
         </button>
       </div>
@@ -965,11 +968,11 @@ function downloadDeclarationsCsv() {
     <div v-if="activeTab === 'active'" class="declarations-list">
       <div v-if="isLoadingDeclarations && !declarations.length" class="panel empty-state">
         <RefreshCw :size="26" class="spin-icon" />
-        <p class="muted">Đang tải hồ sơ kê khai từ PostgreSQL...</p>
+        <p class="muted">Đang tải hồ sơ kê khai...</p>
       </div>
       <div v-else-if="!activeDeclarations.length" class="panel empty-state">
         <FileCheck2 :size="36" class="text-info" />
-        <h3>{{ declarations.length ? 'Không có tờ khai phù hợp bộ lọc' : 'Chưa có tờ khai nào trong PostgreSQL' }}</h3>
+        <h3>{{ declarations.length ? 'Không có tờ khai phù hợp bộ lọc' : 'Chưa có tờ khai nào' }}</h3>
         <p class="muted">Hãy thay đổi bộ lọc hoặc bấm "Thêm tờ khai" để tạo nghĩa vụ kê khai mới.</p>
       </div>
 
@@ -1127,7 +1130,7 @@ function downloadDeclarationsCsv() {
               :disabled="isCheckingWf14"
               @click="runWf14PreCheck(dec, false)"
             >
-              <Sparkles :size="13" /> Kiểm tra WF14
+              <Sparkles :size="13" /> Kiểm tra hồ sơ
             </button>
             <button
               v-if="canEditFinance && dec.status !== 'submitted'"
@@ -1468,7 +1471,7 @@ function downloadDeclarationsCsv() {
                   @change="handleAttachmentUpload"
                 />
               </label>
-              <small class="muted">Nội dung tệp được trích xuất và lưu bền vững vào bảng declaration_attachments.</small>
+              <small class="muted">Nội dung tệp được trích xuất và lưu đính kèm cùng tờ khai.</small>
             </div>
 
             <p v-if="attachmentError" class="api-error-banner" role="alert" style="margin: 0;">
@@ -1477,7 +1480,7 @@ function downloadDeclarationsCsv() {
 
             <div v-if="isLoadingAttachments" class="empty-state" style="padding: 20px;">
               <RefreshCw :size="20" class="spin-icon" />
-              <span class="muted">Đang tải tài liệu từ PostgreSQL...</span>
+              <span class="muted">Đang tải tài liệu...</span>
             </div>
             <div v-else-if="!attachmentsList.length" class="empty-state" style="padding: 20px;">
               <Paperclip :size="24" class="muted" />
@@ -1528,8 +1531,8 @@ function downloadDeclarationsCsv() {
       :title="confirmState.mode === 'delete-attachment' ? 'Xóa tài liệu đính kèm?' : 'Xóa tờ khai bắt buộc?'"
       :message="
         confirmState.mode === 'delete-attachment'
-          ? `Xóa tệp '${confirmState.target?.fileName}' khỏi PostgreSQL?`
-          : `Xóa tờ khai '${confirmState.target?.title}' khỏi PostgreSQL?`
+          ? `Bạn có chắc muốn xóa tệp '${confirmState.target?.fileName}'?`
+          : `Bạn có chắc muốn xóa tờ khai '${confirmState.target?.title}'?`
       "
       confirm-text="Xóa dữ liệu"
       danger
@@ -1663,6 +1666,10 @@ function downloadDeclarationsCsv() {
   font-size: 26px;
   font-weight: 700;
   line-height: 1.2;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .kpi-value small {

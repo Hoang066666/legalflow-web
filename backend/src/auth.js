@@ -167,11 +167,12 @@ function requireRole(...roles) {
     if (!req.user) {
       return next(new HttpError(401, 'Vui lòng đăng nhập để thực hiện thao tác.', 'AUTH_REQUIRED'));
     }
-    if (!roles.includes(req.user.role)) {
+    const normalizedRole = req.user.role === 'admin' ? 'admin' : 'user';
+    if (!roles.includes(req.user.role) && !roles.includes(normalizedRole)) {
       return next(
         new HttpError(
           403,
-          `Tài khoản vai trò "${req.user.role}" không có quyền thực hiện thao tác này.`,
+          `Tài khoản vai trò "${req.user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}" không có quyền thực hiện thao tác này.`,
           'FORBIDDEN_ROLE',
         ),
       );
@@ -255,7 +256,7 @@ function createAuthRouter() {
     const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
     const { rows } = await pool.query(
       `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ($1, $2, $3, $4, 'legal', $5, $6, true)
+       VALUES ($1, $2, $3, $4, 'user', $5, $6, true)
        RETURNING *`,
       [id, username, email, fullName, department || 'Cá nhân', hashPassword(password)],
     );
@@ -320,8 +321,8 @@ function createAuthRouter() {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const fullName = String(req.body?.fullName || '').trim();
-    const role = ['admin', 'legal', 'finance', 'viewer'].includes(req.body?.role) ? req.body.role : 'viewer';
-    const department = String(req.body?.department || 'Phòng Pháp chế').trim();
+    const role = req.body?.role === 'admin' ? 'admin' : 'user';
+    const department = String(req.body?.department || 'Cá nhân').trim();
     const password = String(req.body?.password || '');
 
     if (!/^[a-z0-9._-]{3,50}$/.test(username) || !email || !fullName || password.length < 8) {
@@ -352,9 +353,9 @@ function createAuthRouter() {
       params.push(fullName.trim());
       updates.push(`full_name = $${params.length}`);
     }
-    if (role && ['admin', 'legal', 'finance', 'viewer'].includes(role)) {
+    if (role && ['admin', 'user'].includes(role)) {
       if (id === req.user.id && role !== 'admin') {
-        throw new HttpError(400, 'Không thể tự hạ quyền Admin của chính mình.', 'CANNOT_DEMOTE_SELF');
+        throw new HttpError(400, 'Không thể tự hạ quyền Quản trị viên của chính mình.', 'CANNOT_DEMOTE_SELF');
       }
       params.push(role);
       updates.push(`role = $${params.length}`);
@@ -475,13 +476,23 @@ function createAuthRouter() {
         RESTART IDENTITY CASCADE
       `);
 
-      const insertRows = async (table, cols, jsonCols = new Set()) => {
+      const usersRes = await client.query('SELECT id FROM users');
+      const validUserIds = new Set(usersRes.rows.map((u) => u.id));
+      const resolveOwnerId = (rawUserId, allowNull = false) => {
+        if (rawUserId && validUserIds.has(rawUserId)) return rawUserId;
+        if (allowNull && (rawUserId == null || rawUserId === '')) return null;
+        return req.user.id;
+      };
+
+      const insertRows = async (table, cols, jsonCols = new Set(), { ownerMode = null } = {}) => {
         const rows = Array.isArray(tables[table]) ? tables[table] : [];
         if (!rows.length) return 0;
         for (const r of rows) {
           const placeholders = cols.map((c, idx) => (jsonCols.has(c) ? `$${idx + 1}::jsonb` : `$${idx + 1}`));
           const values = cols.map((c) => {
-            const val = r[c];
+            const val = c === 'user_id' && ownerMode
+              ? resolveOwnerId(r[c], ownerMode === 'allow-null')
+              : r[c];
             if (jsonCols.has(c)) return JSON.stringify(val ?? (c === 'api_payload' ? null : []));
             return val ?? null;
           });
@@ -495,16 +506,16 @@ function createAuthRouter() {
 
       const counts = {};
       counts.laws = await insertRows('laws', [
-        'id', 'code', 'title', 'issuer', 'issue_date', 'effective_date', 'field', 'source', 'source_url',
+        'id', 'user_id', 'code', 'title', 'issuer', 'issue_date', 'effective_date', 'field', 'source', 'source_url',
         'status', 'summary', 'key_changes', 'summary_status', 'summary_updated_at', 'research_summary',
         'research_content', 'research_sources', 'content_status', 'content', 'impact_level', 'action_required',
         'affected_contract_types', 'affected_demo_contract_ids', 'impact_assessment', 'api_payload', 'created_at', 'updated_at',
-      ], new Set(['key_changes', 'research_sources', 'affected_contract_types', 'affected_demo_contract_ids', 'api_payload']));
+      ], new Set(['key_changes', 'research_sources', 'affected_contract_types', 'affected_demo_contract_ids', 'api_payload']), { ownerMode: 'require-owner' });
 
       counts.contracts = await insertRows('contracts', [
-        'id', 'title', 'partner', 'type', 'stage', 'start_date', 'end_date', 'content',
+        'id', 'user_id', 'title', 'partner', 'type', 'stage', 'start_date', 'end_date', 'content',
         'contract_value', 'currency', 'risk_level', 'summary', 'created_by', 'updated_by', 'created_at', 'updated_at',
-      ]);
+      ], new Set(), { ownerMode: 'require-owner' });
 
       counts.contract_documents = await insertRows('contract_documents', [
         'id', 'contract_id', 'file_name', 'file_ext', 'mime_type', 'file_size', 'line_count', 'extracted_text', 'uploaded_by', 'created_at',
@@ -528,8 +539,8 @@ function createAuthRouter() {
 
       if (Array.isArray(tables.compliance_criteria) && tables.compliance_criteria.length) {
         await insertRows('compliance_criteria', [
-          'id', 'category_id', 'title', 'law_reference', 'importance', 'description', 'keywords', 'is_custom', 'created_at',
-        ], new Set(['keywords']));
+          'id', 'user_id', 'category_id', 'title', 'law_reference', 'importance', 'description', 'keywords', 'is_custom', 'created_at',
+        ], new Set(['keywords']), { ownerMode: 'allow-null' });
       }
 
       counts.contract_compliance_checks = await insertRows('contract_compliance_checks', [
@@ -545,40 +556,41 @@ function createAuthRouter() {
       ]);
 
       counts.contract_alerts = await insertRows('contract_alerts', [
-        'alert_id', 'contract_id', 'source', 'severity', 'title', 'description', 'financial_risk', 'legal_basis', 'recommendation', 'assigned_to', 'status', 'created_at',
-      ]);
+        'alert_id', 'user_id', 'contract_id', 'source', 'severity', 'title', 'description', 'financial_risk', 'legal_basis', 'recommendation', 'assigned_to', 'status', 'created_at',
+      ], new Set(), { ownerMode: 'require-owner' });
 
       if (Array.isArray(tables.contract_templates) && tables.contract_templates.length) {
         await insertRows('contract_templates', [
-          'id', 'name', 'contract_type', 'template_content', 'version', 'status', 'placeholders', 'required_fields', 'created_at',
-        ], new Set(['placeholders', 'required_fields']));
+          'id', 'user_id', 'name', 'contract_type', 'template_content', 'version', 'status', 'placeholders', 'required_fields', 'created_at',
+        ], new Set(['placeholders', 'required_fields']), { ownerMode: 'allow-null' });
       }
 
       counts.contract_drafts = await insertRows('contract_drafts', [
-        'id', 'template_id', 'contract_type', 'title', 'party_a', 'party_b', 'start_date', 'end_date', 'contract_value', 'currency', 'preview_content', 'input_data', 'status', 'created_by', 'created_at',
-      ], new Set(['input_data']));
+        'id', 'user_id', 'template_id', 'contract_type', 'title', 'party_a', 'party_b', 'start_date', 'end_date', 'contract_value', 'currency', 'preview_content', 'input_data', 'status', 'created_by', 'created_at',
+      ], new Set(['input_data']), { ownerMode: 'require-owner' });
 
       counts.contract_summaries = await insertRows('contract_summaries', [
-        'id', 'contract_id', 'contract_type', 'summary', 'key_points', 'classification', 'tags', 'risk_level', 'model_name', 'created_by', 'created_at',
-      ], new Set(['key_points', 'tags']));
+        'id', 'user_id', 'contract_id', 'contract_type', 'summary', 'key_points', 'classification', 'tags', 'risk_level', 'model_name', 'created_by', 'created_at',
+      ], new Set(['key_points', 'tags']), { ownerMode: 'require-owner' });
 
       counts.contract_comparisons = await insertRows('contract_comparisons', [
-        'id', 'contract_id_v1', 'contract_id_v2', 'summary_changes', 'added_clauses', 'removed_clauses', 'modified_clauses', 'risk_impact', 'diff_stats', 'model_name', 'created_by', 'created_at',
-      ], new Set(['added_clauses', 'removed_clauses', 'modified_clauses', 'diff_stats']));
+        'id', 'user_id', 'contract_id_v1', 'contract_id_v2', 'summary_changes', 'added_clauses', 'removed_clauses', 'modified_clauses', 'risk_impact', 'diff_stats', 'model_name', 'created_by', 'created_at',
+      ], new Set(['added_clauses', 'removed_clauses', 'modified_clauses', 'diff_stats']), { ownerMode: 'require-owner' });
 
       const decRows = Array.isArray(tables.mandatory_declarations) ? tables.mandatory_declarations : [];
       const decIdMap = new Map();
       for (const r of decRows) {
         const { rows: insertedDec } = await client.query(
           `INSERT INTO mandatory_declarations (
-             declaration_code, title, category, authority, frequency, period_label, declaration_year,
+             user_id, declaration_code, title, category, authority, frequency, period_label, declaration_year,
              due_date, responsible_department, legal_basis, estimated_penalty, required_documents,
              checklist_passed, status, submitted_at, submission_receipt, archived_at, archive_folder, notes, created_at, updated_at
            )
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+           ON CONFLICT (COALESCE(user_id, ''), declaration_code) DO NOTHING
            RETURNING id`,
           [
-            r.declaration_code, r.title, r.category || 'tax', r.authority, r.frequency || 'quarterly',
+            resolveOwnerId(r.user_id), r.declaration_code, r.title, r.category || 'tax', r.authority, r.frequency || 'quarterly',
             r.period_label, r.declaration_year || 2026, r.due_date, r.responsible_department,
             r.legal_basis, r.estimated_penalty, JSON.stringify(r.required_documents ?? []),
             Boolean(r.checklist_passed), r.status || 'pending', r.submitted_at || null, r.submission_receipt || null,
@@ -610,10 +622,19 @@ function createAuthRouter() {
       }
       counts.declaration_attachments = attInserted;
 
+      counts.workflow_runs = await insertRows('workflow_runs', [
+        'id', 'user_id', 'workflow_code', 'trigger_source', 'status', 'input_summary', 'output_summary',
+        'error_message', 'duration_ms', 'executed_by', 'started_at', 'finished_at',
+      ], new Set(['input_summary', 'output_summary']), { ownerMode: 'require-owner' });
+
+      counts.system_audit_logs = await insertRows('system_audit_logs', [
+        'user_id', 'workflow_code', 'event_type', 'status', 'message', 'payload', 'created_at',
+      ], new Set(['payload']), { ownerMode: 'require-owner' });
+
       await writeAuditLog(client, 'ADMIN', 'DATABASE_RESTORE', 'SUCCESS', 'Khôi phục dữ liệu từ bản sao lưu JSON', {
         restoredBy: req.user.username,
         counts,
-      });
+      }, req.user.id);
 
       await client.query('COMMIT');
       res.json({ ok: true, restoredCounts: counts });

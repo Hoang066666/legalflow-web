@@ -22,7 +22,6 @@ import {
   FolderOpen
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
-import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   obligationTypes,
   calculateDaysRemaining,
@@ -129,7 +128,7 @@ async function syncFromBackend(silent = false) {
     obligationsError.value = '';
   } catch (err) {
     if (!silent) {
-      obligationsError.value = err.message || 'Không thể tải danh sách nghĩa vụ từ PostgreSQL.';
+      obligationsError.value = err.message || 'Không thể tải danh sách nghĩa vụ.';
     }
   } finally {
     if (!silent) {
@@ -222,7 +221,7 @@ async function saveEditedObligation() {
     });
     editModalOpen.value = false;
     await syncFromBackend(true);
-    autoExtractNotice.value = `Đã cập nhật mốc "${editingObligation.value.title}" trên PostgreSQL.`;
+    autoExtractNotice.value = `Đã cập nhật mốc "${editingObligation.value.title}".`;
   } catch (err) {
     actionError.value = `Không thể lưu chỉnh sửa: ${err.message}`;
   } finally {
@@ -250,7 +249,7 @@ async function confirmDeleteObligation() {
     });
     obligations.value = obligations.value.filter(o => o.id !== target.id);
     confirmDeleteState.value.open = false;
-    autoExtractNotice.value = `Đã xóa mốc "${target.title}" khỏi PostgreSQL.`;
+    autoExtractNotice.value = `Đã xóa mốc "${target.title}".`;
   } catch (err) {
     actionError.value = `Xóa mốc thất bại: ${err.message}`;
   } finally {
@@ -268,7 +267,7 @@ async function runAutoExtract() {
   isExtracting.value = true;
   extractError.value = '';
   actionError.value = '';
-  autoExtractNotice.value = 'Đang gửi hợp đồng qua WF11 để AI bóc tách các mốc thời hạn & gia hạn...';
+  autoExtractNotice.value = 'Đang phân tích hợp đồng để trích xuất các mốc thời hạn & gia hạn...';
 
   try {
     const res = await executeWorkflow('WF11', {
@@ -293,8 +292,8 @@ async function runAutoExtract() {
               title: item.title,
               dueDate: item.dueDate,
               responsibleParty: item.responsibleParty || 'internal',
-              responsiblePartyName: item.responsiblePartyName || 'Pháp chế / Nghiệp vụ',
-              clauseRef: item.clauseRef || 'Trích xuất tự động WF11',
+              responsiblePartyName: item.responsiblePartyName || 'Phụ trách hợp đồng',
+              clauseRef: item.clauseRef || 'Trích xuất tự động',
               amount: item.amount || null,
               notes: item.notes || '',
             }
@@ -304,14 +303,14 @@ async function runAutoExtract() {
       }
       await syncFromBackend(true);
       autoExtractNotice.value = addedCount > 0
-        ? `WF11 hoàn tất: đã lưu thêm ${addedCount} mốc thời hạn mới vào PostgreSQL.`
-        : `WF11 đã đối soát ${res.obligations.length} mốc hạn (toàn bộ đã có trên PostgreSQL).`;
+        ? `Hoàn tất: đã lưu thêm ${addedCount} mốc thời hạn mới.`
+        : `Đã đối soát ${res.obligations.length} mốc hạn (toàn bộ đã có trong danh sách).`;
     } else {
-      throw new Error('Workflow WF11 không trả về mảng obligations hợp lệ.');
+      throw new Error('Không nhận được danh sách mốc hạn hợp lệ.');
     }
   } catch (err) {
     autoExtractNotice.value = '';
-    extractError.value = `WF11 bóc tách tự động chưa thực thi thành công: ${err.message}.`;
+    extractError.value = `Chưa thể trích xuất mốc hạn tự động: ${err.message}.`;
   } finally {
     isExtracting.value = false;
   }
@@ -351,8 +350,8 @@ async function runLocalDeadlineScan() {
     }
     await syncFromBackend(true);
     autoExtractNotice.value = addedCount > 0
-      ? `Đã đối chiếu cục bộ và lưu ${addedCount} mốc hạn tham khảo vào PostgreSQL (cần kiểm chứng lại).`
-      : 'Đối chiếu cục bộ không phát hiện thêm mốc hạn nào chưa có trên PostgreSQL.';
+      ? `Đã đối chiếu cục bộ và lưu ${addedCount} mốc hạn tham khảo (cần kiểm chứng lại).`
+      : 'Đối chiếu cục bộ không phát hiện thêm mốc hạn mới nào.';
   } catch (err) {
     actionError.value = `Lỗi lưu kết quả đối chiếu cục bộ: ${err.message}`;
   } finally {
@@ -383,7 +382,7 @@ async function sendDeadlineReminders() {
   }
 
   isSendingReminder.value = true;
-  autoExtractNotice.value = `Đang gửi thông báo nhắc ${urgentAndRenewal.length} mốc hạn qua WF12 tới ${email}...`;
+  autoExtractNotice.value = `Đang gửi thông báo nhắc ${urgentAndRenewal.length} mốc hạn tới ${email}...`;
 
   try {
     const res = await executeWorkflow('WF12', {
@@ -398,11 +397,11 @@ async function sendDeadlineReminders() {
     if (mailInfo?.sent) {
       autoExtractNotice.value = `Đã gửi Email nhắc ${urgentAndRenewal.length} mốc hạn & gia hạn tới ${email}!`;
     } else {
-      autoExtractNotice.value = `WF12 đã xử lý nhắc ${urgentAndRenewal.length} mốc hạn. (${mailInfo?.reason || 'Chưa cấu hình SMTP gửi mail trên n8n'}).`;
+      autoExtractNotice.value = `Đã ghi nhận yêu cầu nhắc ${urgentAndRenewal.length} mốc hạn. (${mailInfo?.reason || 'Hệ thống chưa bật cấu hình gửi Email'}).`;
     }
   } catch (err) {
     autoExtractNotice.value = '';
-    actionError.value = `Không gửi được thông báo qua WF12: ${err.message}.`;
+    actionError.value = `Không gửi được thông báo nhắc hạn: ${err.message}.`;
   } finally {
     isSendingReminder.value = false;
   }
@@ -471,7 +470,7 @@ async function submitNewObligation() {
       amount: '',
       notes: ''
     };
-    autoExtractNotice.value = `Đã lưu mốc nghĩa vụ "${saved?.title || ''}" vào PostgreSQL!`;
+    autoExtractNotice.value = `Đã lưu mốc nghĩa vụ "${saved?.title || ''}".`;
   } catch (err) {
     actionError.value = `Không thể tạo mốc nghĩa vụ mới: ${err.message}`;
   } finally {
@@ -479,7 +478,6 @@ async function submitNewObligation() {
   }
 }
 
-// Gia hạn thêm ngày trực tiếp trên PostgreSQL
 async function extendDueDate(obl, daysToAdd = 7) {
   if (!canEditFinance.value) return;
   actionError.value = '';
@@ -502,9 +500,9 @@ async function extendDueDate(obl, daysToAdd = 7) {
       }
     });
     await syncFromBackend(true);
-    autoExtractNotice.value = `Đã gia hạn "${obl.title}" sang ngày ${nextDueDate} và lưu vào PostgreSQL.`;
+    autoExtractNotice.value = `Đã gia hạn "${obl.title}" sang ngày ${nextDueDate}.`;
   } catch (err) {
-    actionError.value = `Không thể gia hạn mốc trên PostgreSQL: ${err.message}`;
+    actionError.value = `Không thể gia hạn mốc: ${err.message}`;
   }
 }
 
@@ -593,10 +591,6 @@ const upcomingThirtyDays = computed(() => {
 
 <template>
   <div class="deadlines-page">
-    <Flow4NavBar
-      active="deadlines"
-      @navigate="emit('navigate', $event)"
-    />
     <!-- Header giới thiệu Thời hạn & Nghĩa vụ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
@@ -617,7 +611,7 @@ const upcomingThirtyDays = computed(() => {
             @click="runAutoExtract"
             :disabled="isExtracting || !contracts.length"
           >
-            <Sparkles :size="16" /> {{ isExtracting ? 'Đang bóc tách AI...' : 'Bóc tách mốc hạn AI (WF11)' }}
+            <Sparkles :size="16" /> {{ isExtracting ? 'Đang bóc tách AI...' : 'Trích xuất mốc hạn AI' }}
           </button>
           <button class="button primary" @click="exportModalOpen = true" :disabled="!obligations.length">
             <Download :size="16" /> Xuất lịch nhắc hạn
@@ -632,7 +626,7 @@ const upcomingThirtyDays = computed(() => {
           <input
             v-model="recipientEmail"
             type="email"
-            placeholder="Nhập email nhận thông báo nhắc hạn & gia hạn (vd: phapche@congty.vn)"
+            placeholder="Nhập email nhận thông báo nhắc hạn & gia hạn..."
             @blur="saveRecipientEmail"
           />
         </div>
@@ -641,7 +635,7 @@ const upcomingThirtyDays = computed(() => {
           :disabled="isSendingReminder"
           @click="sendDeadlineReminders"
         >
-          <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email (WF12)' }}
+          <Mail :size="14" /> {{ isSendingReminder ? 'Đang gửi nhắc hạn...' : 'Gửi nhắc hạn qua Email' }}
         </button>
       </div>
       <p v-else class="muted" style="font-size: 11px; margin: 0 0 12px;">
@@ -750,7 +744,7 @@ const upcomingThirtyDays = computed(() => {
           <Plus :size="15" /> Thêm mốc nghĩa vụ
         </button>
 
-        <button class="icon-button" title="Làm mới dữ liệu từ PostgreSQL" @click="syncFromBackend()">
+        <button class="icon-button" title="Làm mới danh sách" @click="syncFromBackend()">
           <RefreshCw :size="17" :class="{ 'spin-icon': isLoadingObligations }" />
         </button>
       </div>
@@ -781,16 +775,16 @@ const upcomingThirtyDays = computed(() => {
     <div class="obligations-list">
       <div v-if="isLoadingObligations && !obligations.length" class="panel empty-state">
         <RefreshCw :size="26" class="spin-icon" />
-        <p class="muted">Đang tải danh sách nghĩa vụ từ PostgreSQL...</p>
+        <p class="muted">Đang tải danh sách nghĩa vụ...</p>
       </div>
       <div v-else-if="!filteredObligations.length" class="panel empty-state">
         <CalendarClock :size="34" class="text-warning" />
-        <h3>{{ obligations.length ? 'Không tìm thấy mốc nghĩa vụ phù hợp' : 'Chưa có mốc nghĩa vụ nào trong PostgreSQL' }}</h3>
+        <h3>{{ obligations.length ? 'Không tìm thấy mốc nghĩa vụ phù hợp' : 'Chưa có mốc nghĩa vụ nào' }}</h3>
         <p class="muted">
           {{
             obligations.length
               ? 'Hãy thay đổi từ khóa hoặc bộ lọc hiện tại.'
-              : 'Nhấn "Thêm mốc nghĩa vụ" hoặc chạy WF11 để bóc tách thời hạn từ hợp đồng.'
+              : 'Nhấn "Thêm mốc nghĩa vụ" hoặc "Trích xuất mốc hạn AI" từ hợp đồng.'
           }}
         </p>
       </div>
@@ -909,10 +903,10 @@ const upcomingThirtyDays = computed(() => {
               v-if="obl.contractId"
               type="button"
               class="action-btn"
-              title="Mở Không gian 13 phân hệ của hợp đồng này"
+              title="Mở chi tiết hợp đồng này"
               @click="emit('open-contract', obl.contractId)"
             >
-              <FolderOpen :size="13" /> Mở Không gian Hợp đồng
+              <FolderOpen :size="13" /> Mở chi tiết hợp đồng
             </button>
             <template v-if="canEditFinance">
               <button
@@ -1178,7 +1172,7 @@ const upcomingThirtyDays = computed(() => {
     <ConfirmModal
       :open="confirmDeleteState.open"
       title="Xóa mốc nghĩa vụ?"
-      :message="confirmDeleteState.target ? `Xóa mốc '${confirmDeleteState.target.title}' khỏi PostgreSQL?` : ''"
+      :message="confirmDeleteState.target ? `Bạn có chắc muốn xóa mốc '${confirmDeleteState.target.title}'?` : ''"
       confirm-text="Xóa mốc"
       danger
       :loading="confirmDeleteState.loading"

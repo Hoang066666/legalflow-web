@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $json.body ?? $json;\nreturn [{\n  json: {\n    contractIdV1: raw.contractIdV1 || raw.contract_id_v1 || null,\n    contractIdV2: raw.contractIdV2 || raw.contract_id_v2 || null,\n    contentV1: (raw.contentV1 || raw.content_v1 || '').trim(),\n    contentV2: (raw.contentV2 || raw.content_v2 || '').trim(),\n    createdBy: raw.createdBy || raw.created_by || 'system'\n  }\n}];"
+        "jsCode": "const raw = $json.body ?? $json;\nconst userId = String(raw.userId || raw.user_id || $json.headers?.['x-legalflow-user-id'] || '').trim() || null;\nreturn [{\n  json: {\n    userId,\n    contractIdV1: raw.contractIdV1 || raw.contract_id_v1 || null,\n    contractIdV2: raw.contractIdV2 || raw.contract_id_v2 || null,\n    contentV1: (raw.contentV1 || raw.content_v1 || '').trim(),\n    contentV2: (raw.contentV2 || raw.content_v2 || '').trim(),\n    createdBy: raw.createdBy || raw.created_by || 'system'\n  }\n}];"
       },
       "id": "84b1f678-c9fa-4b36-b5a3-518010131095",
       "name": "02 - Chuẩn hóa & Trích xuất dữ liệu",
@@ -113,9 +113,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, content AS preview_content FROM public.contracts WHERE id IN ($1, $2)\nUNION ALL\nSELECT id, content AS preview_content FROM public.contract_versions WHERE id IN ($1, $2)\nUNION ALL\nSELECT id, preview_content FROM public.contract_drafts WHERE id IN ($1, $2);",
+        "query": "SELECT id, content AS preview_content, user_id FROM public.contracts\nWHERE id IN ($1, $2) AND (NULLIF($3, '') IS NULL OR user_id IS NULL OR user_id = $3)\nUNION ALL\nSELECT cv.id, cv.content AS preview_content, c.user_id FROM public.contract_versions cv\nJOIN public.contracts c ON c.id = cv.contract_id\nWHERE cv.id IN ($1, $2) AND (NULLIF($3, '') IS NULL OR c.user_id IS NULL OR c.user_id = $3)\nUNION ALL\nSELECT id, preview_content, user_id FROM public.contract_drafts\nWHERE id IN ($1, $2) AND (NULLIF($3, '') IS NULL OR user_id IS NULL OR user_id = $3);",
         "options": {
-          "queryReplacement": "={{ [$json.contractIdV1 || '', $json.contractIdV2 || ''] }}"
+          "queryReplacement": "={{ [$json.contractIdV1 || '', $json.contractIdV2 || '', $json.userId || ''] }}"
         }
       },
       "id": "2080ecfd-49de-41c7-93cb-4178bec0570f",
@@ -131,11 +131,12 @@
           "id": "NydDVNxotDnkirBx",
           "name": "Postgres account"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('04 - Cần truy vấn DB không?').first()?.json || {};\nconst rows = $input.all().map(item => item.json);\n\nconst rowMap = {};\nfor (const r of rows) {\n  if (r && r.id) rowMap[r.id] = r.preview_content || '';\n}\n\nconst finalV1 = prev.contentV1 || (prev.contractIdV1 ? rowMap[prev.contractIdV1] : '');\nconst finalV2 = prev.contentV2 || (prev.contractIdV2 ? rowMap[prev.contractIdV2] : '');\n\nif (!finalV1 || !finalV2) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 404,\n      error: `Không tìm thấy đủ nội dung cho hai phiên bản từ cơ sở dữ liệu (V1: ${prev.contractIdV1 || 'trực tiếp'}, V2: ${prev.contractIdV2 || 'trực tiếp'}).`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    contractIdV1: prev.contractIdV1,\n    contractIdV2: prev.contractIdV2,\n    contentV1: finalV1.trim(),\n    contentV2: finalV2.trim(),\n    createdBy: prev.createdBy\n  }\n}];"
+        "jsCode": "const prev = $('04 - Cần truy vấn DB không?').first()?.json || {};\nconst rows = $input.all().map(item => item.json);\n\nconst rowMap = {};\nfor (const r of rows) {\n  if (r && r.id) rowMap[r.id] = r.preview_content || '';\n}\n\nconst finalV1 = prev.contentV1 || (prev.contractIdV1 ? rowMap[prev.contractIdV1] : '');\nconst finalV2 = prev.contentV2 || (prev.contractIdV2 ? rowMap[prev.contractIdV2] : '');\n\nif (!finalV1 || !finalV2) {\n  return [{\n    json: {\n      success: false,\n      statusCode: 404,\n      error: `Không tìm thấy đủ nội dung cho hai phiên bản từ cơ sở dữ liệu (V1: ${prev.contractIdV1 || 'trực tiếp'}, V2: ${prev.contractIdV2 || 'trực tiếp'}).`\n    }\n  }];\n}\n\nconst errRow = rows.find(r => r && r.error);\nif (errRow) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi truy vấn DB WF06: \" + (errRow.error.message || errRow.error) } }];\n}\nreturn [{\n  json: {\n    userId: prev.userId || rows.find(r => r?.user_id)?.user_id || null,\n    contractIdV1: prev.contractIdV1,\n    contractIdV2: prev.contractIdV2,\n    contentV1: finalV1.trim(),\n    contentV2: finalV2.trim(),\n    createdBy: prev.createdBy\n  }\n}];"
       },
       "id": "628dcae9-7423-472c-972b-2e2862d842ad",
       "name": "06 - Ghép nội dung V1 & V2 từ DB",
@@ -181,7 +182,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first()?.json || {};\nif (!$env.GROQ_API_KEY || !String($env.GROQ_API_KEY).trim()) {\n  return [{ json: { success: false, statusCode: 503, error: \"Chưa cấu hình GROQ_API_KEY cho n8n để chạy so sánh phiên bản (WF06).\" } }];\n}\nconst v1 = (item.contentV1 || \"\").trim();\nconst v2 = (item.contentV2 || \"\").trim();\nif (v1.length < 20 || v2.length < 20) {\n  return [{ json: { success: false, statusCode: 422, error: \"Nội dung của cả hai phiên bản phải có tối thiểu 20 ký tự để thực hiện đối chiếu.\" } }];\n}\nif (v1 === v2) {\n  return [{ json: { success: false, statusCode: 422, error: \"Hai phiên bản hoàn toàn giống nhau (100% trùng khớp), không có điểm thay đổi nào.\" } }];\n}\nconst linesV1 = v1.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\nconst linesV2 = v2.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\nconst setV1 = new Set(linesV1);\nconst setV2 = new Set(linesV2);\nconst addedLinesCount = linesV2.filter(l => !setV1.has(l)).length;\nconst removedLinesCount = linesV1.filter(l => !setV2.has(l)).length;\nconst safeV1 = v1.length > 10000 ? v1.substring(0, 10000) + \"\\n...(rút gọn)...\" : v1;\nconst safeV2 = v2.length > 10000 ? v2.substring(0, 10000) + \"\\n...(rút gọn)...\" : v2;\nconst systemPrompt = `Bạn là chuyên gia rà soát và đối chiếu hợp đồng tiếng Việt. So sánh Phiên bản 1 (V1) và Phiên bản 2 (V2). Chỉ dựa trên văn bản được cung cấp, trả về duy nhất JSON thuần:\n{\n  \"summary_changes\": \"Tóm tắt những thay đổi quan trọng nhất giữa V1 và V2\",\n  \"added_clauses\": [\"Điều khoản thêm mới ở V2\"],\n  \"removed_clauses\": [\"Điều khoản bị xóa so với V1\"],\n  \"modified_clauses\": [{ \"clause\": \"Tên điều khoản\", \"v1_content\": \"Nội dung V1\", \"v2_content\": \"Nội dung V2\", \"impact\": \"Nhận định tác động\" }],\n  \"risk_impact\": \"LOW | MEDIUM | HIGH\",\n  \"recommendation\": \"Khuyến nghị rà soát trước khi ký kết\"\n}`;\nreturn [{\n  json: {\n    contractIdV1: item.contractIdV1,\n    contractIdV2: item.contractIdV2,\n    createdBy: item.createdBy,\n    diffStats: { v1Lines: linesV1.length, v2Lines: linesV2.length, addedOrModifiedLines: addedLinesCount, removedOrModifiedLines: removedLinesCount },\n    request: {\n      model: $env.GROQ_MODEL || \"openai/gpt-oss-20b\",\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: JSON.stringify({ diff_overview: { v1_lines: linesV1.length, v2_lines: linesV2.length, added_or_modified_lines: addedLinesCount, removed_or_modified_lines: removedLinesCount }, version_1_original: safeV1, version_2_revised: safeV2 }) }\n      ]\n    }\n  }\n}];"
+        "jsCode": "const item = $input.first()?.json || {};\nif (!$env.GROQ_API_KEY || !String($env.GROQ_API_KEY).trim()) {\n  return [{ json: { success: false, statusCode: 503, error: \"Chưa cấu hình GROQ_API_KEY cho n8n để chạy so sánh phiên bản (WF06).\" } }];\n}\nconst v1 = (item.contentV1 || \"\").trim();\nconst v2 = (item.contentV2 || \"\").trim();\nif (v1.length < 20 || v2.length < 20) {\n  return [{ json: { success: false, statusCode: 422, error: \"Nội dung của cả hai phiên bản phải có tối thiểu 20 ký tự để thực hiện đối chiếu.\" } }];\n}\nif (v1 === v2) {\n  return [{ json: { success: false, statusCode: 422, error: \"Hai phiên bản hoàn toàn giống nhau (100% trùng khớp), không có điểm thay đổi nào.\" } }];\n}\nconst linesV1 = v1.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\nconst linesV2 = v2.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\nconst setV1 = new Set(linesV1);\nconst setV2 = new Set(linesV2);\nconst addedLinesCount = linesV2.filter(l => !setV1.has(l)).length;\nconst removedLinesCount = linesV1.filter(l => !setV2.has(l)).length;\nconst safeV1 = v1.length > 10000 ? v1.substring(0, 10000) + \"\\n...(rút gọn)...\" : v1;\nconst safeV2 = v2.length > 10000 ? v2.substring(0, 10000) + \"\\n...(rút gọn)...\" : v2;\nconst systemPrompt = `Bạn là chuyên gia pháp chế rà soát và đối chiếu hợp đồng tiếng Việt. So sánh kỹ Phiên bản 1 (V1) và Phiên bản 2 (V2), phân tích rõ tác động pháp lý/tài chính/trách nhiệm của từng thay đổi. BẮT BUỘC viết 100% bằng TIẾNG VIỆT chuyên nghiệp (không chêm tiếng Anh). Chỉ dựa trên văn bản được cung cấp, trả về duy nhất 1 JSON object hợp lệ (không markdown):\n{\n  \"summary_changes\": \"Tóm tắt điều hành 2-3 câu về những thay đổi cốt lõi nhất giữa V1 và V2\",\n  \"added_clauses\": [\"Điều khoản hoặc nghĩa vụ thêm mới ở V2\"],\n  \"removed_clauses\": [\"Điều khoản hoặc quyền lợi bị xóa bỏ so với V1\"],\n  \"modified_clauses\": [{ \"clause\": \"Tên điều khoản\", \"v1_content\": \"Nội dung gốc ở V1\", \"v2_content\": \"Nội dung mới ở V2\", \"impact\": \"Phân tích tác động thương mại/pháp lý cụ thể bằng tiếng Việt\" }],\n  \"risk_impact\": \"LOW | MEDIUM | HIGH\",\n  \"recommendation\": \"Khuyến nghị hành động/đàm phán cụ thể bằng tiếng Việt trước khi ký kết\"\n}`;\nreturn [{\n  json: {\n    userId: item.userId || null,\n    contractIdV1: item.contractIdV1,\n    contractIdV2: item.contractIdV2,\n    createdBy: item.createdBy,\n    diffStats: { v1Lines: linesV1.length, v2Lines: linesV2.length, addedOrModifiedLines: addedLinesCount, removedOrModifiedLines: removedLinesCount },\n    request: {\n      model: $env.GROQ_MODEL || \"openai/gpt-oss-20b\",\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: JSON.stringify({ diff_overview: { v1_lines: linesV1.length, v2_lines: linesV2.length, added_or_modified_lines: addedLinesCount, removed_or_modified_lines: removedLinesCount }, version_1_original: safeV1, version_2_revised: safeV2 }) }\n      ]\n    }\n  }\n}];"
       },
       "id": "047f0106-90ba-4389-9df3-f7a951f01c0a",
       "name": "08 - Tiền xử lý & Tính toán Diff sơ bộ",
@@ -231,7 +232,7 @@
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', messages: $json.request?.messages || [], temperature: 0.1 }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.GROQ_MODEL || 'openai/gpt-oss-20b', messages: $json.request?.messages || [], temperature: 0.1, ...(/gpt-oss|qwq|qwen3|deepseek-r1/i.test($env.GROQ_MODEL || 'openai/gpt-oss-20b') ? { reasoning_effort: 'low' } : {}), max_completion_tokens: 4096 }) }}",
         "options": {
           "timeout": 60000
         },
@@ -261,7 +262,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first()?.json;\nconst prepNode = $(\"08 - Tiền xử lý & Tính toán Diff sơ bộ\").first()?.json || {};\nif (raw?.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi gọi Groq AI: \" + (raw.error.message || JSON.stringify(raw.error)) } }];\n}\nconst contentStr = raw?.choices?.[0]?.message?.content ?? raw?.message?.content;\nif (!contentStr || typeof contentStr !== \"string\") {\n  return [{ json: { success: false, statusCode: 502, error: \"Groq AI không trả về nội dung phân tích so sánh hợp lệ.\" } }];\n}\nlet parsed;\ntry {\n  const cleaned = contentStr.replace(/^```(?:json)?\\s*/i, \"\").replace(/\\s*```$/i, \"\").trim();\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n} catch (e) {\n  return [{ json: { success: false, statusCode: 502, error: \"Phản hồi từ AI không đúng định dạng JSON chuẩn.\" } }];\n}\nconst added = Array.isArray(parsed.added_clauses) ? parsed.added_clauses : [];\nconst removed = Array.isArray(parsed.removed_clauses) ? parsed.removed_clauses : [];\nconst modified = (Array.isArray(parsed.modified_clauses) ? parsed.modified_clauses : []).map(item => {\n  if (typeof item === \"string\") return { clause: \"Điều khoản sửa đổi\", v1: item, v2: \"\", v1_content: item, v2_content: \"\", impact: \"\" };\n  const v1Text = item.v1 || item.old || item.before || item.original || item.old_content || item.v1_content || \"\";\n  const v2Text = item.v2 || item.new || item.after || item.modified || item.new_content || item.v2_content || \"\";\n  const impactText = item.impact || item.reason || item.risk || item.analysis || item.description || \"\";\n  return { ...item, clause: item.clause || item.title || item.name || \"Điều khoản sửa đổi\", v1: v1Text, v2: v2Text, v1_content: v1Text, v2_content: v2Text, impact: impactText };\n});\nconst comparisonId = \"COMP-\" + Math.random().toString(36).substring(2, 10).toUpperCase();\nreturn [{\n  json: {\n    success: true,\n    comparisonId,\n    contractIdV1: prepNode.contractIdV1 || null,\n    contractIdV2: prepNode.contractIdV2 || null,\n    summaryChanges: parsed.summary_changes || \"Đã hoàn tất đối chiếu hai phiên bản.\",\n    addedClausesJson: JSON.stringify(added),\n    removedClausesJson: JSON.stringify(removed),\n    modifiedClausesJson: JSON.stringify(modified),\n    riskImpact: [\"LOW\", \"MEDIUM\", \"HIGH\"].includes(parsed.risk_impact) ? parsed.risk_impact : \"MEDIUM\",\n    recommendation: parsed.recommendation || \"Cần kiểm tra kỹ các điều khoản thay đổi trước khi ký.\",\n    diffStatsJson: JSON.stringify(prepNode.diffStats || {}),\n    modelName: raw.model || ($env.GROQ_MODEL || \"openai/gpt-oss-20b\"),\n    createdBy: prepNode.createdBy || \"system\"\n  }\n}];"
+        "jsCode": "const raw = $input.first()?.json;\nconst prepNode = $(\"08 - Tiền xử lý & Tính toán Diff sơ bộ\").first()?.json || {};\nif (raw?.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi gọi Groq AI: \" + (raw.error.message || JSON.stringify(raw.error)) } }];\n}\nconst contentStr = raw?.choices?.[0]?.message?.content ?? raw?.message?.content;\nif (!contentStr || typeof contentStr !== \"string\") {\n  return [{ json: { success: false, statusCode: 502, error: \"Groq AI không trả về nội dung phân tích so sánh hợp lệ.\" } }];\n}\nlet parsed;\ntry {\n  const cleaned = contentStr.replace(/^```(?:json)?\\s*/i, \"\").replace(/\\s*```$/i, \"\").trim();\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);\n} catch (e) {\n  return [{ json: { success: false, statusCode: 502, error: \"Phản hồi từ AI không đúng định dạng JSON chuẩn.\" } }];\n}\nconst added = Array.isArray(parsed.added_clauses) ? parsed.added_clauses : [];\nconst removed = Array.isArray(parsed.removed_clauses) ? parsed.removed_clauses : [];\nconst modified = (Array.isArray(parsed.modified_clauses) ? parsed.modified_clauses : []).map(item => {\n  if (typeof item === \"string\") return { clause: \"Điều khoản sửa đổi\", v1: item, v2: \"\", v1_content: item, v2_content: \"\", impact: \"\" };\n  const v1Text = item.v1 || item.old || item.before || item.original || item.old_content || item.v1_content || \"\";\n  const v2Text = item.v2 || item.new || item.after || item.modified || item.new_content || item.v2_content || \"\";\n  const impactText = item.impact || item.reason || item.risk || item.analysis || item.description || \"\";\n  return { ...item, clause: item.clause || item.title || item.name || \"Điều khoản sửa đổi\", v1: v1Text, v2: v2Text, v1_content: v1Text, v2_content: v2Text, impact: impactText };\n});\nconst comparisonId = \"COMP-\" + Math.random().toString(36).substring(2, 10).toUpperCase();\nreturn [{\n  json: {\n    success: true,\n    userId: prepNode.userId || null,\n    comparisonId,\n    contractIdV1: prepNode.contractIdV1 || null,\n    contractIdV2: prepNode.contractIdV2 || null,\n    summaryChanges: parsed.summary_changes || \"Đã hoàn tất đối chiếu hai phiên bản.\",\n    addedClausesJson: JSON.stringify(added),\n    removedClausesJson: JSON.stringify(removed),\n    modifiedClausesJson: JSON.stringify(modified),\n    riskImpact: [\"LOW\", \"MEDIUM\", \"HIGH\"].includes(parsed.risk_impact) ? parsed.risk_impact : \"MEDIUM\",\n    recommendation: parsed.recommendation || \"Cần kiểm tra kỹ các điều khoản thay đổi trước khi ký.\",\n    diffStatsJson: JSON.stringify(prepNode.diffStats || {}),\n    modelName: raw.model || ($env.GROQ_MODEL || \"openai/gpt-oss-20b\"),\n    createdBy: prepNode.createdBy || \"Phân tích tự động AI\"\n  }\n}];"
       },
       "id": "8c2d5158-4e34-4ccc-adfd-051fe7aae4e0",
       "name": "11 - Chuẩn hóa & Parse kết quả AI",
@@ -308,9 +309,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO public.contract_comparisons (\n  id, contract_id_v1, contract_id_v2, summary_changes,\n  added_clauses, removed_clauses, modified_clauses,\n  risk_impact, diff_stats, model_name, created_by\n) VALUES (\n  $1, NULLIF($2, ''), NULLIF($3, ''), $4,\n  $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::jsonb, $10, $11\n)\nRETURNING *;",
+        "query": "INSERT INTO public.contract_comparisons (\n  id, user_id, contract_id_v1, contract_id_v2, summary_changes,\n  added_clauses, removed_clauses, modified_clauses,\n  risk_impact, diff_stats, model_name, created_by\n) VALUES (\n  $1, NULLIF($12, ''), NULLIF($2, ''), NULLIF($3, ''), $4,\n  $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::jsonb, $10, $11\n)\nRETURNING *;",
         "options": {
-          "queryReplacement": "={{ [$json.comparisonId, $json.contractIdV1 || '', $json.contractIdV2 || '', $json.summaryChanges, $json.addedClausesJson, $json.removedClausesJson, $json.modifiedClausesJson, $json.riskImpact, $json.diffStatsJson, $json.modelName, $json.createdBy] }}"
+          "queryReplacement": "={{ [$json.comparisonId, $json.contractIdV1 || '', $json.contractIdV2 || '', $json.summaryChanges, $json.addedClausesJson, $json.removedClausesJson, $json.modifiedClausesJson, $json.riskImpact, $json.diffStatsJson, $json.modelName, $json.createdBy, $json.userId || ''] }}"
         }
       },
       "id": "7119e13d-5024-4953-a010-666d501369c6",
@@ -331,7 +332,20 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nconst aiData = $(\"11 - Chuẩn hóa & Parse kết quả AI\").first()?.json || {};\nif (input.success === false) {\n  return [{ json: { success: false, statusCode: input.statusCode || 500, error: input.error } }];\n}\nif (input.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi lưu kết quả WF06 vào PostgreSQL: \" + (input.error.message || input.error) } }];\n}\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      comparisonId: input.id,\n      contractIdV1: input.contract_id_v1,\n      contractIdV2: input.contract_id_v2,\n      summaryChanges: input.summary_changes,\n      addedClauses: input.added_clauses,\n      removedClauses: input.removed_clauses,\n      modifiedClauses: input.modified_clauses,\n      riskImpact: input.risk_impact,\n      recommendation: aiData.recommendation || \"\",\n      diffStats: input.diff_stats,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
+        "jsCode": "const row = $input.first()?.json || {};\nconst aiData = $(\"11 - Chuẩn hóa & Parse kết quả AI\").first()?.json || {};\nreturn [{ json: { ...row, recommendation: aiData.recommendation || \"\" } }];"
+      },
+      "id": "wf06-attach-recommendation",
+      "name": "13b - Gắn khuyến nghị AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1824,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nif (input.success === false) {\n  return [{ json: { success: false, statusCode: input.statusCode || 500, error: input.error } }];\n}\nif (input.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi lưu kết quả WF06 vào PostgreSQL: \" + (input.error.message || input.error) } }];\n}\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      comparisonId: input.id,\n      contractIdV1: input.contract_id_v1,\n      contractIdV2: input.contract_id_v2,\n      summaryChanges: input.summary_changes,\n      addedClauses: input.added_clauses,\n      removedClauses: input.removed_clauses,\n      modifiedClauses: input.modified_clauses,\n      riskImpact: input.risk_impact,\n      recommendation: input.recommendation || \"\",\n      diffStats: input.diff_stats,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
       },
       "id": "86a5b08e-e01e-4601-80d7-75a99e84b13d",
       "name": "14 - Chuẩn bị phản hồi cuối cùng",
@@ -439,6 +453,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -533,11 +554,22 @@
       "main": [
         [
           {
-            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "node": "13b - Gắn khuyến nghị AI",
             "type": "main",
             "index": 0
           }
         ],
+        [
+          {
+            "node": "14 - Chuẩn bị phản hồi cuối cùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13b - Gắn khuyến nghị AI": {
+      "main": [
         [
           {
             "node": "14 - Chuẩn bị phản hồi cuối cùng",

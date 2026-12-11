@@ -515,7 +515,7 @@ function createLawsRouter() {
     });
   }));
 
-  router.patch('/api/laws/:id/impacts/:contractId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.patch('/api/laws/:id/impacts/:contractId', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const status = String(req.body?.status || '').trim().toUpperCase();
     if (!['PENDING_REVIEW', 'ADDENDUM_DRAFTED', 'RESOLVED'].includes(status)) {
@@ -551,7 +551,7 @@ function createLawsRouter() {
     res.json({ success: true, data: rows[0] });
   }));
 
-  router.post('/api/wf09/impact-results', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/wf09/impact-results', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const lawId = typeof req.body?.lawId === 'string' ? req.body.lawId.trim() : '';
     const details = req.body?.details;
     if (!lawId) {
@@ -665,6 +665,7 @@ function createLawsRouter() {
           highRiskCount,
           mediumRiskCount,
         },
+        ownerId,
       );
       await client.query('COMMIT');
 
@@ -693,7 +694,7 @@ function createLawsRouter() {
     }
   }));
 
-  router.put('/api/laws/:id/wf08-summary', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.put('/api/laws/:id/wf08-summary', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const summary = typeof req.body?.summary === 'string' ? req.body.summary.trim() : '';
     const keyChanges = req.body?.keyChanges;
     const model = typeof req.body?.model === 'string' ? req.body.model.trim().slice(0, 100) : '';
@@ -811,7 +812,7 @@ function createLawsRouter() {
     res.json({ success: true, data: { ...document, isStored: saved.rowCount > 0 } });
   }));
 
-  router.post('/api/legal-research', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/legal-research', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const code = String(req.body?.code || '').trim();
     const title = String(req.body?.title || '').trim();
     const issuer = String(req.body?.issuer || '').trim();
@@ -935,7 +936,7 @@ function createLawsRouter() {
     });
   }));
 
-  router.post('/api/laws/manual', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/laws/manual', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const manualInput = {
       ...req.body,
@@ -978,9 +979,23 @@ function createLawsRouter() {
     res.status(201).json(mapLaw(rows[0]));
   }));
 
-  router.post('/api/laws', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/laws', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const law = normalizeLaw(req.body);
+
+    const dupCode = await pool.query(
+      'SELECT id FROM laws WHERE COALESCE(user_id, \'\') = COALESCE($1, \'\') AND code = $2 LIMIT 1',
+      [userId || null, law.code],
+    );
+    if (dupCode.rows.length) {
+      throw new HttpError(409, `Văn bản ${law.code} đã tồn tại trong kho dữ liệu.`, 'LAW_ALREADY_EXISTS');
+    }
+
+    const dupId = await pool.query('SELECT id, user_id FROM laws WHERE id = $1 LIMIT 1', [law.id]);
+    if (dupId.rows.length) {
+      law.id = `${String(law.id).slice(0, 50)}-${randomUUID().slice(0, 8)}`;
+    }
+
     const { rows } = await pool.query(
       `INSERT INTO laws (
          id, user_id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
@@ -1008,7 +1023,7 @@ function createLawsRouter() {
     res.status(201).json(mapLaw(rows[0]));
   }));
 
-  router.put('/api/laws/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.put('/api/laws/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const currentResult = await pool.query(
       `SELECT *, TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date_str,
@@ -1043,7 +1058,7 @@ function createLawsRouter() {
     res.json(mapLaw(rows[0]));
   }));
 
-  router.delete('/api/laws/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/laws/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       'DELETE FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) RETURNING id, user_id',

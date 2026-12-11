@@ -50,8 +50,8 @@ const intakeSteps = computed(() => {
     { id: 'file', title: 'Chọn tài liệu', complete: Boolean(selectedFile.value), busy: false, failed: false },
     { id: 'read', title: 'Đọc nội dung', complete: hasRead.value, busy: isReading.value, failed: Boolean(readError.value) },
     { id: 'save', title: 'Lưu & liên kết hợp đồng', complete: isSaved, busy: pendingAction.value === 'save', failed: Boolean(contractError.value) },
-    { id: 'wf01', title: 'Tiếp nhận WF01', complete: workflowStatus.value.WF01 === 'success', busy: pendingAction.value === 'wf01', failed: workflowStatus.value.WF01 === 'failed' },
-    { id: 'wf02', title: 'Bóc tách WF02', complete: workflowStatus.value.WF02 === 'success', busy: pendingAction.value === 'wf02', failed: workflowStatus.value.WF02 === 'failed' },
+    { id: 'wf01', title: 'Chuẩn hóa văn bản', complete: workflowStatus.value.WF01 === 'success', busy: pendingAction.value === 'wf01', failed: workflowStatus.value.WF01 === 'failed' },
+    { id: 'wf02', title: 'Tách điều khoản', complete: workflowStatus.value.WF02 === 'success', busy: pendingAction.value === 'wf02', failed: workflowStatus.value.WF02 === 'failed' },
   ];
 });
 const intakeCompletedCount = computed(() => intakeSteps.value.filter((step) => step.complete).length);
@@ -140,6 +140,7 @@ async function readDocument() {
     }
     documentText.value = text;
     hasRead.value = true;
+    applyDetectedMetadata(text, selectedFile.value?.name || '');
   } catch (error) {
     readError.value = error.message || 'Không đọc được file. Hãy kiểm tra định dạng và chọn lại.';
   } finally {
@@ -214,14 +215,100 @@ async function runWF01() {
       fileName: selectedFile.value.name,
       text: documentText.value,
     });
-    if (res?.ok === false) throw new Error(res.message || 'WF01 thất bại.');
+    if (res?.ok === false) throw new Error(res.message || 'Không thể chuẩn hóa tài liệu.');
     workflowStatus.value.WF01 = 'success';
-    workflowNotice.value = `WF01 tiếp nhận thành công: ${res?.lineCount || numberedLines.value.length} dòng (${res?.byteCount || 0} bytes).`;
+    workflowNotice.value = `Đã chuẩn hóa tài liệu thành công: ${res?.lineCount || numberedLines.value.length} dòng.`;
   } catch (err) {
     workflowStatus.value.WF01 = 'failed';
-    workflowError.value = `Lỗi chạy WF01 trên n8n: ${err.message}`;
+    workflowError.value = `Không thể chuẩn hóa tài liệu: ${err.message}`;
   } finally {
     pendingAction.value = '';
+  }
+}
+
+function inferContractType(text) {
+  const sample = String(text || '').slice(0, 3500);
+  if (/hợp đồng lao động|thử việc|người sử dụng lao động|người lao động|lương cơ bản|bảo hiểm xã hội/i.test(sample)) {
+    return 'Lao động';
+  }
+  if (/thuê nhà|cho thuê mặt bằng|bên cho thuê|bên thuê|đặt cọc thuê|diện tích thuê|hợp đồng dân sự|tài sản thuê/i.test(sample)) {
+    return 'Dân sự';
+  }
+  if (/mua bán hàng hóa|giao hàng|phân phối|đại lý thương mại|xuất nhập khẩu|cung ứng hàng hóa/i.test(sample)) {
+    return 'Thương mại';
+  }
+  return 'Dịch vụ';
+}
+
+function cleanTitleText(raw) {
+  const text = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!text) return '';
+  if (text === text.toUpperCase() && /[A-ZÀ-Ỹ]/.test(text)) {
+    const keepUpper = new Set(['NDA', 'SLA', 'TNHH', 'MTV', 'HĐ', 'AI', 'IT', 'VNĐ', 'VAT']);
+    return text
+      .split(' ')
+      .map((w, idx) => {
+        if (keepUpper.has(w)) return w;
+        const lower = w.toLocaleLowerCase('vi-VN');
+        return idx === 0 ? lower.charAt(0).toLocaleUpperCase('vi-VN') + lower.slice(1) : lower;
+      })
+      .join(' ');
+  }
+  return text;
+}
+
+function inferPartnerName(text) {
+  const lines = String(text || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 80);
+
+  const partyHeadingRe = /^(?:bên\s*(?:b|cho thuê|bán|cung cấp|nhận thầu|sử dụng lao động|đối tác|a)|đối tác)\b/i;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!partyHeadingRe.test(line)) continue;
+    const inlineMatch = line.match(/:\s*(.+)$/);
+    const candidates = [];
+    if (inlineMatch?.[1]) candidates.push(inlineMatch[1]);
+    if (lines[i + 1]) candidates.push(lines[i + 1]);
+    if (lines[i + 2]) candidates.push(lines[i + 2]);
+
+    for (const rawCand of candidates) {
+      const cleaned = rawCand
+        .replace(/^(?:tên đơn vị|tên công ty|cơ quan|họ và tên|ông\/bà|ông|bà|chủ thể|tổ chức)\s*:\s*/i, '')
+        .replace(/\((?:sau đây|gọi tắt|viết tắt)[^)]*\)/gi, '')
+        .replace(/^(?:là|gồm)\s+/i, '')
+        .trim();
+      if (!cleaned || /^[_.\-…\s]{2,}$/.test(cleaned) || cleaned.length < 3 || cleaned.length > 120) continue;
+      if (/^(?:công ty|tập đoàn|trung tâm|hộ kinh doanh|ông|bà|cn|chi nhánh)/i.test(cleaned) || inlineMatch?.[1]) {
+        return cleaned.replace(/[;,.]+$/, '').trim().slice(0, 120);
+      }
+    }
+  }
+  return '';
+}
+
+function applyDetectedMetadata(text, fileName = '') {
+  const rawBase = fileName.includes('.') ? fileName.slice(0, fileName.lastIndexOf('.')) : fileName;
+  const detectedType = inferContractType(text);
+  if (CONTRACT_TYPES.includes(detectedType) && contractType.value === 'Dịch vụ') {
+    contractType.value = detectedType;
+  }
+
+  if (!contractPartner.value.trim()) {
+    const detectedPartner = inferPartnerName(text);
+    if (detectedPartner) contractPartner.value = detectedPartner;
+  }
+
+  if (!contractTitle.value.trim() || contractTitle.value === rawBase.slice(0, 255)) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 18);
+    const heading = lines.find((l) => /^(?:HỢP ĐỒNG|Hợp đồng|THỎA THUẬN|Thỏa thuận|PHỤ LỤC HỢP ĐỒNG|Phụ lục hợp đồng)\b/.test(l) && l.length <= 140);
+    if (heading) {
+      contractTitle.value = cleanTitleText(heading).slice(0, 255);
+    } else if (/[_-]/.test(rawBase)) {
+      contractTitle.value = rawBase.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 255);
+    }
   }
 }
 
@@ -238,7 +325,7 @@ async function runWF02Clauses() {
       fileName: selectedFile.value.name,
       lines,
     });
-    if (res?.ok === false) throw new Error(res.message || 'WF02 thất bại.');
+    if (res?.ok === false) throw new Error(res.message || 'Không thể trích xuất điều khoản.');
     const count = res?.clauseCount ?? (res?.clauses?.length || 0);
     if (savedContractId.value && Array.isArray(res?.clauses) && res.clauses.length && !res.persistedToDb) {
       await apiRequest(`/api/contracts/${encodeURIComponent(savedContractId.value)}/clauses`, {
@@ -247,10 +334,10 @@ async function runWF02Clauses() {
       });
     }
     workflowStatus.value.WF02 = 'success';
-    workflowNotice.value = `WF02 đã trích xuất ${count} điều khoản${savedContractId.value ? ' và lưu vào PostgreSQL.' : '.'}`;
+    workflowNotice.value = `Đã trích xuất ${count} điều khoản${savedContractId.value ? ' và lưu vào hồ sơ hợp đồng.' : '.'}`;
   } catch (err) {
     workflowStatus.value.WF02 = 'failed';
-    workflowError.value = `Lỗi chạy WF02 trên n8n: ${err.message}`;
+    workflowError.value = `Không thể trích xuất điều khoản: ${err.message}`;
   } finally {
     pendingAction.value = '';
   }
@@ -280,10 +367,10 @@ async function openContract() {
 
 <template>
   <section class="panel upload-step" aria-labelledby="upload-title">
-    <span class="eyebrow">WF01 – WF02 · TIẾP NHẬN TÀI LIỆU & TRÍCH XUẤT ĐIỀU KHOẢN</span>
+    <span class="eyebrow">TIẾP NHẬN & TÁCH ĐIỀU KHOẢN</span>
     <h2 id="upload-title">Tiếp nhận tài liệu hợp đồng (TXT, DOCX, PDF)</h2>
     <p class="muted">
-      Kiểm tra định dạng và dung lượng tệp, trích xuất nội dung văn bản đánh số dòng, lưu vào PostgreSQL (<code>contracts</code> &amp; <code>contract_documents</code>) và chạy WF01/WF02.
+      Tải lên tệp hợp đồng để tự động trích xuất nội dung đánh số dòng, lưu vào kho hợp đồng và phân tách cấu trúc điều khoản.
     </p>
 
     <section class="intake-progress" aria-label="Tiến độ tiếp nhận tài liệu">
@@ -327,7 +414,7 @@ async function openContract() {
       @change="selectFile"
     >
     <p id="upload-help" class="upload-help">
-      Dung lượng tối đa 10 MiB. Hỗ trợ định dạng: <strong>TXT</strong> (UTF-8), <strong>DOCX</strong> (Word), <strong>PDF</strong> (văn bản chọn lọc).
+      Dung lượng tối đa 10 MiB. Hỗ trợ định dạng: <strong>TXT</strong> (UTF-8), <strong>DOCX</strong> (Word), <strong>PDF</strong> (có lớp văn bản).
     </p>
     <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
@@ -367,7 +454,7 @@ async function openContract() {
       <p class="upload-help">{{ numberedLines.length }} dòng (giữ nguyên dòng trống làm tọa độ bằng chứng).</p>
       <pre>{{ formatNumberedLines(numberedLines) }}</pre>
 
-      <h4>Lưu tài liệu & Liên kết hợp đồng trên PostgreSQL</h4>
+      <h4>Lưu tài liệu vào kho hợp đồng</h4>
       <div v-if="canEditLegal">
         <div class="tabs" style="margin-bottom: 12px;">
           <button type="button" :class="{ selected: saveMode === 'new' }" @click="saveMode = 'new'">
@@ -406,7 +493,7 @@ async function openContract() {
               class="button primary form-button"
               :disabled="saveMode === 'new' ? (!contractTitle || !contractPartner) : !targetLinkId"
             >
-              {{ pendingAction === 'save' ? 'Đang lưu PostgreSQL...' : 'Lưu tài liệu & hợp đồng' }}
+              {{ pendingAction === 'save' ? 'Đang lưu...' : 'Lưu tài liệu & hợp đồng' }}
             </button>
           </fieldset>
         </form>
@@ -415,13 +502,13 @@ async function openContract() {
           Đã lưu thành công! Mã hợp đồng: <code>{{ savedContractId }}</code>
           <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
             <button type="button" class="button primary" @click="emit('open-workspace', savedContractId)">
-              Mở Không gian Hợp đồng (13 phân hệ)
+              Mở chi tiết hợp đồng
             </button>
             <button type="button" class="button secondary" :disabled="isBusy" @click="runWF01">
-              {{ pendingAction === 'wf01' ? 'Đang chạy WF01...' : 'Chạy WF01 n8n' }}
+              {{ pendingAction === 'wf01' ? 'Đang chuẩn hóa...' : 'Chuẩn hóa văn bản' }}
             </button>
             <button type="button" class="button secondary" :disabled="isBusy" @click="runWF02Clauses">
-              {{ pendingAction === 'wf02' ? 'Đang chạy WF02...' : 'Chạy WF02 Bóc tách điều khoản' }}
+              {{ pendingAction === 'wf02' ? 'Đang tách điều khoản...' : 'Tách điều khoản tự động' }}
             </button>
           </div>
         </div>
@@ -437,10 +524,10 @@ async function openContract() {
       <form style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end;" @submit.prevent="openContract">
         <div style="flex: 1; min-width: 240px;">
           <label for="wf01-contract-id" style="margin-top: 0;">Mã hợp đồng</label>
-          <input id="wf01-contract-id" v-model.trim="contractId" :disabled="isBusy" required maxlength="64" placeholder="vd: demo-1">
+          <input id="wf01-contract-id" v-model.trim="contractId" :disabled="isBusy" required maxlength="64" placeholder="Nhập mã hợp đồng hoặc chọn từ danh sách">
         </div>
         <button type="submit" class="button secondary" :disabled="isBusy">
-          {{ pendingAction === 'open' ? 'Đang mở...' : 'Tải từ PostgreSQL' }}
+          {{ pendingAction === 'open' ? 'Đang mở...' : 'Mở hồ sơ' }}
         </button>
       </form>
 
@@ -459,7 +546,7 @@ async function openContract() {
 </template>
 
 <style scoped>
-.upload-step { padding: 24px; max-width: 920px; }
+.upload-step { padding: 24px; width: 100%; }
 .intake-progress {
   margin: 20px 0 24px;
   padding: 16px;

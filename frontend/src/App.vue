@@ -16,7 +16,6 @@ import CompliancePage from './pages/CompliancePage.vue';
 import DeadlinesPage from './pages/DeadlinesPage.vue';
 import DeclarationsPage from './pages/DeclarationsPage.vue';
 import ReportsPage from './pages/ReportsPage.vue';
-import TeamPage from './pages/TeamPage.vue';
 import SettingsPage from './pages/SettingsPage.vue';
 import ContractForm from './components/ContractForm.vue';
 import ConfirmModal from './components/ConfirmModal.vue';
@@ -24,7 +23,7 @@ import LoginView from './components/LoginView.vue';
 import { todayVN } from './utils/contracts.js';
 import {
   authState, isAuthenticated, canEditLegal, isAdmin,
-  apiRequest, refreshCurrentUser, clearSession
+  apiRequest, resolveApiUrl, refreshCurrentUser, clearSession
 } from './utils/apiClient.js';
 
 const WorkflowsPage = defineAsyncComponent(() => import('./pages/WorkflowsPage.vue'));
@@ -33,6 +32,7 @@ const warning = ref('');
 const toast = ref('');
 const view = ref('overview');
 const workspaceContractId = ref('');
+const workspaceTab = ref('overview');
 const menu = ref(false);
 const editing = ref(null);
 const today = ref(todayVN());
@@ -57,48 +57,48 @@ const health = ref({
   checked: false,
 });
 
-const nav = [
-  { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Bảng điều hành & chỉ số thực tế PostgreSQL' },
-  { id: 'upload', name: 'Tiếp nhận tài liệu', icon: UploadCloud, description: 'WF01–WF02 · Đọc TXT/DOCX/PDF & bóc tách điều khoản' },
-  { id: 'contracts', name: 'Hợp đồng', icon: Files, description: 'Kho hợp đồng & Không gian làm việc 13 phân hệ' },
-  { id: 'studio', name: 'Soạn thảo & Phân tích', icon: Plus, description: 'WF04–WF06 · Soạn nháp, tóm tắt AI & so sánh phiên bản' },
-  { id: 'laws', name: 'Theo dõi luật', icon: BookOpen, description: 'WF07–WF09 · Văn bản pháp luật & phân tích tác động' },
-  { id: 'compliance', name: 'Kiểm tra tuân thủ', icon: ClipboardCheck, description: 'WF10 · Checklist tuân thủ & đối chiếu tiêu chí pháp lý' },
-  { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'WF11 · Theo dõi hạn hợp đồng, bàn giao & thanh toán' },
-  { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'WF14 · Tờ khai định kỳ, đếm ngược hạn nộp & lưu trữ' },
-  { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'WF12 · Tổng hợp cảnh báo rủi ro & xuất báo cáo' },
-  { id: 'workflows', name: 'Trung tâm quy trình', icon: GitBranch, description: 'Giám sát, trạng thái & thực thi 13 quy trình n8n' },
-  { id: 'team', name: 'Thành viên', icon: Users, description: 'Phân công vai trò & cơ chế phối hợp nhóm' },
-  { id: 'settings', name: 'Quản trị & Cài đặt', icon: Settings, description: 'Môi trường hệ thống, tài khoản RBAC & sao lưu DB' },
-];
+const nav = computed(() => [
+  { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Bảng điều khiển tổng hợp tình hình hợp đồng, nghĩa vụ và rủi ro' },
+  { id: 'upload', name: 'Tiếp nhận tài liệu', icon: UploadCloud, description: 'Tải lên TXT, DOCX, PDF và tự động nhận diện điều khoản hợp đồng' },
+  { id: 'contracts', name: 'Hợp đồng', icon: Files, description: 'Lưu trữ, rà soát nội dung và theo dõi toàn bộ hồ sơ hợp đồng' },
+  { id: 'studio', name: 'Soạn thảo & Phân tích', icon: Plus, description: 'Tạo bản nháp từ mẫu chuẩn, tóm tắt thông minh và so sánh phiên bản' },
+  { id: 'laws', name: 'Theo dõi luật', icon: BookOpen, description: 'Tra cứu văn bản pháp luật và đánh giá tác động đến hợp đồng' },
+  { id: 'compliance', name: 'Kiểm tra tuân thủ', icon: ClipboardCheck, description: 'Đối chiếu hợp đồng theo bộ tiêu chí pháp lý và ghi nhận bằng chứng' },
+  { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'Theo dõi mốc thanh toán, nghiệm thu, gia hạn và lịch thực hiện' },
+  { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'Quản lý tờ khai định kỳ, chuẩn bị hồ sơ và nhắc hạn nộp' },
+  { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'Tổng hợp cảnh báo rủi ro, nhắc việc và xuất báo cáo điều hành' },
+  ...(isAdmin.value ? [
+    { id: 'workflows', name: 'Vận hành tự động', icon: GitBranch, description: 'Theo dõi trạng thái các luồng xử lý tự động và lịch sử thực thi (Admin)' },
+  ] : []),
+  {
+    id: 'settings',
+    name: isAdmin.value ? 'Quản trị & Cài đặt' : 'Tài khoản & Bảo mật',
+    icon: Settings,
+    description: isAdmin.value
+      ? 'Quản lý tài khoản người dùng, sao lưu dữ liệu và trạng thái hệ thống'
+      : 'Thông tin tài khoản và bảo mật mật khẩu cá nhân',
+  },
+]);
 
-const navGroups = [
-  { label: 'ĐIỀU HÀNH', items: nav.filter((item) => ['overview', 'workflows'].includes(item.id)) },
-  { label: 'HỢP ĐỒNG', items: nav.filter((item) => ['upload', 'contracts', 'studio'].includes(item.id)) },
-  { label: 'PHÁP LÝ & TUÂN THỦ', items: nav.filter((item) => ['laws', 'compliance', 'deadlines', 'declarations', 'reports'].includes(item.id)) },
-  { label: 'QUẢN TRỊ', items: nav.filter((item) => ['team', 'settings'].includes(item.id)) },
-];
+const navGroups = computed(() => [
+  { label: 'ĐIỀU HÀNH', items: nav.value.filter((item) => item.id === 'overview') },
+  { label: 'HỢP ĐỒNG', items: nav.value.filter((item) => ['upload', 'contracts', 'studio'].includes(item.id)) },
+  { label: 'PHÁP LÝ & TUÂN THỦ', items: nav.value.filter((item) => ['laws', 'compliance', 'deadlines', 'declarations', 'reports'].includes(item.id)) },
+  { label: isAdmin.value ? 'QUẢN TRỊ' : 'TÀI KHOẢN', items: nav.value.filter((item) => ['settings', 'workflows'].includes(item.id)) },
+]);
 
 const current = computed(() => {
   if (view.value === 'workspace') {
     return {
       id: 'workspace',
-      name: 'Không gian quản lý hợp đồng',
-      description: 'Xử lý toàn diện nội dung, điều khoản, AI, phiên bản, tuân thủ, nghĩa vụ, luật & cảnh báo',
+      name: 'Chi tiết hợp đồng',
+      description: 'Quản lý toàn diện nội dung, điều khoản, phiên bản, rủi ro, tuân thủ và nghĩa vụ hợp đồng',
     };
   }
-  return nav.find((n) => n.id === view.value) || nav[0];
+  return nav.value.find((n) => n.id === view.value) || nav.value[0];
 });
 
-const roleLabel = computed(() => {
-  const map = {
-    admin: 'Quản trị viên (Admin)',
-    legal: 'Chuyên viên Pháp chế',
-    finance: 'Kế toán & Tuân thủ',
-    viewer: 'Chỉ xem (Viewer)',
-  };
-  return map[authState.user?.role] || authState.user?.role || '';
-});
+const roleLabel = computed(() => (isAdmin.value ? 'Quản trị viên' : 'Người dùng'));
 
 let toastTimer;
 let healthTimer;
@@ -116,7 +116,10 @@ function notify(message) {
 
 async function checkSystemHealth() {
   try {
-    const resApi = await fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const resApi = await fetch(resolveApiUrl('/api/health'), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(65000),
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     health.value.api = Boolean(resApi?.ok);
     health.value.db = Boolean(resApi?.database === 'postgresql');
     health.value.n8n = Boolean(resApi?.n8n);
@@ -166,17 +169,63 @@ async function fetchContracts(silent = false) {
   return contracts.value;
 }
 
-function openWorkspace(contractOrId) {
+let hashReady = false;
+let syncingFromHash = false;
+
+function buildHash(v, contractId, tab) {
+  if (v === 'workspace' && contractId) {
+    const cleanTab = tab && tab !== 'overview' ? `?tab=${encodeURIComponent(tab)}` : '';
+    return `#/contracts/${encodeURIComponent(contractId)}${cleanTab}`;
+  }
+  return `#/${v || 'overview'}`;
+}
+
+function applyHash() {
+  const raw = (window.location.hash || '').replace(/^#\/?/, '').trim();
+  if (!raw) return false;
+  const [pathPart, queryPart = ''] = raw.split('?');
+  const segments = pathPart.split('/').filter(Boolean);
+  const params = new URLSearchParams(queryPart);
+  syncingFromHash = true;
+  try {
+    if ((segments[0] === 'contracts' || segments[0] === 'workspace') && segments[1]) {
+      workspaceContractId.value = decodeURIComponent(segments[1]);
+      workspaceTab.value = params.get('tab') || 'overview';
+      view.value = 'workspace';
+      menu.value = false;
+      return true;
+    }
+    const candidate = segments[0] || 'overview';
+    const allowedIds = (navGroups.value || []).flatMap((g) => (g.items || []).map((i) => i.id));
+    view.value = allowedIds.includes(candidate) ? candidate : 'overview';
+    if (view.value !== 'workspace') workspaceContractId.value = '';
+    menu.value = false;
+    return true;
+  } finally {
+    syncingFromHash = false;
+  }
+}
+
+watch([view, workspaceContractId, workspaceTab], ([v, cid, tab]) => {
+  if (!isAuthenticated.value || !hashReady || syncingFromHash) return;
+  const nextHash = buildHash(v, cid, tab);
+  if (window.location.hash !== nextHash) {
+    window.location.hash = nextHash;
+  }
+});
+
+function openWorkspace(contractOrId, tab = 'overview') {
   const id = typeof contractOrId === 'string' ? contractOrId : contractOrId?.id;
   if (!id) return;
   workspaceContractId.value = id;
+  workspaceTab.value = tab || 'overview';
   view.value = 'workspace';
   menu.value = false;
 }
 
 function onContractSaved(newContract) {
   if (newContract?.id) {
-    notify(`Đã lưu "${newContract.title}" vào PostgreSQL.`);
+    notify(`Đã lưu hợp đồng "${newContract.title}".`);
   }
   fetchContracts(true);
 }
@@ -190,6 +239,12 @@ function toggleTheme() {
 }
 
 async function initAfterAuth() {
+  applyHash();
+  hashReady = true;
+  const syncedHash = buildHash(view.value, workspaceContractId.value, workspaceTab.value);
+  if (window.location.hash !== syncedHash) {
+    window.history.replaceState(null, '', syncedHash);
+  }
   await Promise.all([checkSystemHealth(), fetchContracts()]);
 }
 
@@ -214,8 +269,15 @@ onMounted(async () => {
   await refreshCurrentUser();
   await checkSystemHealth();
   if (isAuthenticated.value) {
+    applyHash();
+    hashReady = true;
+    const syncedHash = buildHash(view.value, workspaceContractId.value, workspaceTab.value);
+    if (window.location.hash !== syncedHash) {
+      window.history.replaceState(null, '', syncedHash);
+    }
     await fetchContracts();
   }
+  window.addEventListener('hashchange', applyHash);
 
   healthTimer = setInterval(() => {
     checkSystemHealth();
@@ -229,9 +291,20 @@ onUnmounted(() => {
   clearInterval(calendarTimer);
   clearInterval(healthTimer);
   clearTimeout(toastTimer);
+  window.removeEventListener('hashchange', applyHash);
 });
 
 function navigate(id) {
+  if ((id === 'workflows' || id === 'team') && !isAdmin.value) {
+    view.value = 'overview';
+    menu.value = false;
+    return;
+  }
+  if (id === 'team') {
+    view.value = 'settings';
+    menu.value = false;
+    return;
+  }
   view.value = id;
   menu.value = false;
   if ((id === 'contracts' || id === 'overview') && isAuthenticated.value) {
@@ -280,7 +353,7 @@ async function saveContract(c) {
     });
     editing.value = null;
     await fetchContracts();
-    notify('Đã lưu hợp đồng vào PostgreSQL.');
+    notify('Đã lưu hợp đồng thành công.');
   } catch (err) {
     warning.value = `Lỗi lưu hợp đồng: ${err.message}`;
   }
@@ -291,7 +364,7 @@ function requestDeleteContract(id) {
   const target = contracts.value.find((c) => c.id === id);
   confirmDialog.value = {
     open: true,
-    title: 'Xóa hợp đồng khỏi PostgreSQL?',
+    title: 'Xóa hợp đồng?',
     message: `Bạn có chắc muốn xóa "${target?.title || id}"? Toàn bộ điều khoản, lịch sử phiên bản, kiểm tra tuân thủ và cảnh báo liên kết cũng sẽ bị xóa.`,
     danger: true,
     action: async () => {
@@ -300,7 +373,7 @@ function requestDeleteContract(id) {
         view.value = 'contracts';
       }
       await fetchContracts();
-      notify('Đã xóa hợp đồng khỏi PostgreSQL.');
+      notify('Đã xóa hợp đồng.');
     },
   };
 }
@@ -309,13 +382,13 @@ function requestResetDemo() {
   if (!isAdmin.value) return;
   confirmDialog.value = {
     open: true,
-    title: 'Khôi phục dữ liệu hợp đồng mẫu?',
-    message: 'Thao tác này ghi/cập nhật 3 hợp đồng mẫu (demo-1, demo-2, demo-3) trực tiếp vào bảng contracts trên PostgreSQL.',
+    title: 'Nạp lại dữ liệu hợp đồng mẫu?',
+    message: 'Thao tác này sẽ khôi phục 3 hợp đồng mẫu vào không gian làm việc của bạn.',
     danger: false,
     action: async () => {
       await apiRequest('/api/contracts/reset-demo', { method: 'POST' });
       await fetchContracts();
-      notify('Đã khôi phục hợp đồng mẫu trong PostgreSQL.');
+      notify('Đã khôi phục 3 hợp đồng mẫu.');
     },
   };
 }
@@ -342,9 +415,14 @@ async function handleLogout() {
   clearSession();
   contracts.value = [];
   workspaceContractId.value = '';
+  workspaceTab.value = 'overview';
+  hashReady = false;
   warning.value = '';
   toast.value = '';
   view.value = 'overview';
+  if (window.location.hash) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
 }
 </script>
 
@@ -369,8 +447,8 @@ async function handleLogout() {
       <div class="workspace">
         <span class="workspace-symbol">LF</span>
         <div>
-          <b>LegalFlow Enterprise</b>
-          <small>POSTGRESQL + N8N ENGINE</small>
+          <b>Không gian làm việc</b>
+          <small>{{ isAdmin ? 'Quản trị hệ thống' : 'Trợ lý pháp lý' }}</small>
         </div>
         <button class="icon-button mobile-close" aria-label="Đóng menu" @click="menu = false">
           <X :size="18" />
@@ -395,15 +473,6 @@ async function handleLogout() {
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="build-note">
-          <GitBranch :size="18" />
-          <b>13 Quy trình tự động</b>
-          <p>WF01–WF12 & WF14 đồng bộ trực tiếp với PostgreSQL.</p>
-          <button class="text-button" @click="navigate('workflows')">
-            Mở Trung tâm quy trình <ArrowUpRight :size="14" />
-          </button>
-        </div>
-
         <div class="profile" style="justify-content: space-between;">
           <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
             <span class="avatar">{{ (authState.user?.fullName || authState.user?.username || 'U').slice(0, 1).toUpperCase() }}</span>
@@ -432,18 +501,18 @@ async function handleLogout() {
         </div>
 
         <div class="topbar-actions">
-          <div class="telemetry-group">
-            <span class="tele-chip" :class="health.db ? 'live' : 'warn'" title="Trạng thái PostgreSQL">
+          <div v-if="isAdmin" class="telemetry-group">
+            <span class="tele-chip" :class="health.db ? 'live' : 'warn'" title="Trạng thái cơ sở dữ liệu">
               <span class="tele-dot"></span>
-              <Database :size="13" /> PostgreSQL {{ health.checked ? (health.db ? 'OK' : 'Offline') : '...' }}
+              <Database :size="13" /> Dữ liệu {{ health.checked ? (health.db ? 'OK' : 'Lỗi') : '...' }}
             </span>
-            <span class="tele-chip" :class="health.api ? 'live' : 'warn'" title="Trạng thái Backend Express API">
+            <span class="tele-chip" :class="health.api ? 'live' : 'warn'" title="Trạng thái máy chủ API">
               <span class="tele-dot"></span>
-              <Server :size="13" /> API {{ health.checked ? (health.api ? 'OK' : 'Offline') : '...' }}
+              <Server :size="13" /> Máy chủ {{ health.checked ? (health.api ? 'OK' : 'Lỗi') : '...' }}
             </span>
-            <span class="tele-chip" :class="health.n8n ? 'live' : 'warn'" title="Trạng thái n8n Engine">
+            <span class="tele-chip" :class="health.n8n ? 'live' : 'warn'" title="Trạng thái xử lý tự động">
               <span class="tele-dot"></span>
-              <Cpu :size="13" /> n8n {{ health.checked ? (health.n8n ? 'OK' : 'Offline') : '...' }}
+              <Cpu :size="13" /> Tự động {{ health.checked ? (health.n8n ? 'OK' : 'Tắt') : '...' }}
             </span>
           </div>
 
@@ -461,26 +530,31 @@ async function handleLogout() {
       <div class="main-content">
         <div class="page-heading">
           <div>
-            <span class="eyebrow">LEGALFLOW ENTERPRISE · {{ roleLabel.toUpperCase() }}</span>
+            <span class="eyebrow">{{ isAdmin ? 'QUẢN TRỊ HỆ THỐNG' : 'KHÔNG GIAN LÀM VIỆC' }}</span>
             <h1>{{ current.name }}</h1>
             <p>{{ current.description }}</p>
           </div>
-          <button v-if="view === 'overview'" class="button secondary" @click="navigate('workflows')">
-            <GitBranch :size="16" /> Trung tâm quy trình n8n
+          <button v-if="isAdmin && view === 'overview'" class="button secondary" @click="navigate('workflows')">
+            <GitBranch :size="16" /> Quản lý tự động hóa
           </button>
         </div>
 
         <!-- Real Connection Banner -->
-        <div v-if="health.checked && (!health.api || !health.db)" class="offline-banner" role="alert">
+        <div v-if="authState.wakingUp" class="warn-banner" role="status">
+          <span>
+            <b>Đang khởi động máy chủ:</b> Hệ thống đang thức dậy sau thời gian nghỉ (có thể mất 30–60 giây cho lượt đầu tiên). Vui lòng đợi trong giây lát...
+          </span>
+        </div>
+        <div v-else-if="health.checked && (!health.api || !health.db)" class="offline-banner" role="alert">
           <WifiOff :size="16" />
           <span>
-            <b>Mất kết nối máy chủ:</b> Không thể truy cập Backend API hoặc PostgreSQL. Giao diện không sử dụng dữ liệu giả; vui lòng kiểm tra dịch vụ và bấm Thử lại.
+            <b>Mất kết nối máy chủ:</b> Không thể truy cập hệ thống lưu trữ. Vui lòng kiểm tra kết nối và bấm Thử lại.
           </span>
           <button class="button secondary" style="margin-left: auto;" @click="initAfterAuth">Kết nối lại</button>
         </div>
-        <div v-else-if="health.checked && !health.n8n" class="warn-banner">
+        <div v-else-if="isAdmin && health.checked && !health.n8n" class="warn-banner">
           <span>
-            <b>Lưu ý:</b> PostgreSQL & Backend API đang hoạt động bình thường, nhưng <b>n8n Automation Engine</b> chưa kết nối — các thao tác quản trị DB vẫn hoạt động, còn lệnh kích hoạt workflow AI sẽ báo lỗi cho đến khi n8n trực tuyến.
+            <b>Lưu ý vận hành:</b> Dịch vụ xử lý AI tự động hiện chưa kết nối — các thao tác quản lý dữ liệu vẫn hoạt động bình thường.
           </span>
         </div>
 
@@ -511,16 +585,19 @@ async function handleLogout() {
             @new="createContract"
             @open="editing = { ...$event }"
             @open-workspace="openWorkspace"
+            @open-upload="navigate('upload')"
             @delete="requestDeleteContract"
             @refresh="fetchContracts(false)"
           />
           <ContractWorkspacePage
             v-else-if="view === 'workspace'"
             :contract-id="workspaceContractId"
+            :initial-tab="workspaceTab"
             :today="today"
             @back="navigate('contracts')"
             @edit-contract="editing = { ...$event }"
             @navigate="navigate"
+            @tab-change="workspaceTab = $event"
             @updated="fetchContracts(true)"
             @notify="notify"
           />
@@ -561,8 +638,7 @@ async function handleLogout() {
             @navigate="navigate"
             @open-contract="openWorkspace($event.id || $event)"
           />
-          <WorkflowsPage v-else-if="view === 'workflows'" @navigate="navigate" />
-          <TeamPage v-else-if="view === 'team'" @navigate="navigate" />
+          <WorkflowsPage v-else-if="view === 'workflows' && isAdmin" @navigate="navigate" />
           <SettingsPage
             v-else-if="view === 'settings'"
             :health="health"
@@ -574,8 +650,8 @@ async function handleLogout() {
         </div>
 
         <footer>
-          <span>LEGALFLOW · HỆ THỐNG QUẢN TRỊ HỢP ĐỒNG & PHÁP CHẾ DOANH NGHIỆP</span>
-          <span>PostgreSQL · Node.js Express · Vue 3 · n8n Engine</span>
+          <span>LEGALFLOW · TRỢ LÝ QUẢN TRỊ HỢP ĐỒNG & TUÂN THỦ PHÁP LÝ</span>
+          <span>Không gian làm việc đồng bộ thời gian thực</span>
         </footer>
       </div>
     </main>

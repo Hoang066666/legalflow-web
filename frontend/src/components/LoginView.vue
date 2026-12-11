@@ -1,9 +1,14 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { Scale, Lock, User, Mail, Building2, LogIn, UserPlus, ShieldCheck } from 'lucide-vue-next';
-import { apiRequest, setSession } from '../utils/apiClient.js';
+import { authState, apiRequest, resolveApiUrl, setSession } from '../utils/apiClient.js';
 
 const emit = defineEmits(['authenticated']);
+
+onMounted(() => {
+  // Đánh thức nhẹ Backend khi chạy trên dịch vụ Free có cơ chế tự ngủ
+  fetch(resolveApiUrl('/api/health'), { cache: 'no-store', signal: AbortSignal.timeout(65000) }).catch(() => null);
+});
 
 const mode = ref('login'); // 'login' | 'register'
 const username = ref('');
@@ -15,10 +20,8 @@ const loading = ref(false);
 const errorMsg = ref('');
 const successMsg = ref('');
 const quickAccounts = import.meta.env.DEV ? [
-  { label: 'Admin', user: 'admin', pass: 'Admin@123456', roleDesc: 'Toàn quyền hệ thống' },
-  { label: 'Pháp chế', user: 'phapche', pass: 'Legal@123456', roleDesc: 'Hợp đồng, Luật, Tuân thủ' },
-  { label: 'Kế toán', user: 'ketoan', pass: 'Finance@123456', roleDesc: 'Thời hạn, Kê khai, Cảnh báo' },
-  { label: 'Giám đốc', user: 'viewer', pass: 'Viewer@123456', roleDesc: 'Chỉ xem báo cáo' },
+  { label: 'Quản trị viên', user: 'admin', pass: 'Admin@123456', roleDesc: 'Toàn quyền hệ thống & quản lý tài khoản' },
+  { label: 'Người dùng', user: 'user', pass: 'User@123456', roleDesc: 'Quản lý hợp đồng, luật & tuân thủ cá nhân' },
 ] : [];
 
 function fillDemo(acc) {
@@ -79,20 +82,32 @@ async function handleSubmit() {
           <Scale :size="26" />
         </div>
         <div>
-          <span class="eyebrow">PERSONAL & TEAM LEGAL WORKSPACE</span>
+          <span class="eyebrow">TRỢ LÝ PHÁP LÝ & HỢP ĐỒNG</span>
           <h1 style="margin: 2px 0 0; font-size: 24px;">LegalFlow</h1>
         </div>
       </div>
 
-      <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px;">
-        Đăng nhập hoặc tạo tài khoản mới để sử dụng không gian quản lý hợp đồng, tra cứu văn bản pháp luật và kiểm tra tuân thủ độc lập của riêng bạn.
+      <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px; line-height: 1.55;">
+        Đăng nhập hoặc tạo tài khoản mới để soạn thảo hợp đồng, rà soát rủi ro và theo dõi tuân thủ trên không gian làm việc riêng của bạn.
       </p>
 
-      <div class="tabs" style="margin-bottom: 18px;">
-        <button type="button" :class="{ selected: mode === 'login' }" @click="mode = 'login'; errorMsg = ''; successMsg = ''">
+      <div class="tabs" role="tablist" aria-label="Phương thức truy cập" style="margin-bottom: 18px;">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mode === 'login'"
+          :class="{ selected: mode === 'login' }"
+          @click="mode = 'login'; errorMsg = ''; successMsg = ''"
+        >
           <LogIn :size="15" /> Đăng nhập
         </button>
-        <button type="button" :class="{ selected: mode === 'register' }" @click="mode = 'register'; errorMsg = ''; successMsg = ''">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mode === 'register'"
+          :class="{ selected: mode === 'register' }"
+          @click="mode = 'register'; errorMsg = ''; successMsg = ''"
+        >
           <UserPlus :size="15" /> Đăng ký tài khoản
         </button>
       </div>
@@ -150,20 +165,23 @@ async function handleSubmit() {
           </div>
         </label>
 
+        <p v-if="loading && authState.wakingUp" class="muted" role="status" style="font-size: 12.5px; margin: 0;">
+          Máy chủ đang khởi động lại sau thời gian nghỉ (có thể mất 30–60 giây ở lượt đầu), vui lòng giữ nguyên trang...
+        </p>
         <p v-if="errorMsg" class="form-error" role="alert">{{ errorMsg }}</p>
         <p v-if="successMsg" class="form-success" role="status">{{ successMsg }}</p>
 
         <button type="submit" class="button primary" style="width: 100%; justify-content: center;" :disabled="loading">
           <ShieldCheck :size="17" />
-          {{ loading ? 'Đang xác thực...' : (mode === 'login' ? 'Đăng nhập hệ thống' : 'Tạo tài khoản mới') }}
+          {{ loading ? (authState.wakingUp ? 'Đang khởi động máy chủ...' : 'Đang xác thực...') : (mode === 'login' ? 'Đăng nhập hệ thống' : 'Tạo tài khoản mới') }}
         </button>
       </form>
 
-      <div v-if="mode === 'login' && quickAccounts.length" class="quick-accounts">
-        <small class="muted" style="display: block; margin-bottom: 8px; font-weight: 600;">
-          Tài khoản phân quyền mẫu (xác thực thực tế trên PostgreSQL):
-        </small>
-        <div class="quick-accounts-grid">
+      <details v-if="mode === 'login' && quickAccounts.length" class="quick-accounts">
+        <summary class="quick-demo-summary">
+          Tài khoản trải nghiệm nhanh (Admin / Người dùng)
+        </summary>
+        <div class="quick-accounts-grid" style="margin-top: 10px;">
           <button
             v-for="acc in quickAccounts"
             :key="acc.user"
@@ -175,7 +193,7 @@ async function handleSubmit() {
             <small>{{ acc.roleDesc }}</small>
           </button>
         </div>
-      </div>
+      </details>
     </div>
   </div>
 </template>

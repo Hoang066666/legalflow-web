@@ -141,11 +141,11 @@ async function loadImpactSummary(silent = false) {
   try {
     const payload = await apiRequest("/api/wf09/impact-summary");
     if (!payload?.success || !payload?.data) {
-      throw new Error(payload?.message || "Dữ liệu thống kê WF09 không hợp lệ.");
+      throw new Error(payload?.message || "Dữ liệu thống kê tác động không hợp lệ.");
     }
     impactSummary.value = payload.data;
   } catch (error) {
-    impactSummaryError.value = `Không tải được thống kê WF09: ${error.message}`;
+    impactSummaryError.value = `Không tải được thống kê tác động: ${error.message}`;
   } finally {
     if (!silent) isLoadingImpactSummary.value = false;
   }
@@ -160,7 +160,7 @@ async function loadLawImpactResults(lawId) {
   try {
     const payload = await apiRequest(`/api/laws/${encodeURIComponent(lawId)}/wf09-impacts`);
     if (!payload?.success || !Array.isArray(payload?.data)) {
-      throw new Error(payload?.message || "Kết quả WF09 không hợp lệ.");
+      throw new Error(payload?.message || "Kết quả đánh giá tác động không hợp lệ.");
     }
     if (requestId === impactRequestId && selectedLaw.value?.id === lawId) {
       lawImpactResults.value = payload.data;
@@ -168,7 +168,7 @@ async function loadLawImpactResults(lawId) {
     }
   } catch (error) {
     if (requestId === impactRequestId && selectedLaw.value?.id === lawId) {
-      lawImpactsError.value = `Không tải được kết quả WF09: ${error.message}`;
+      lawImpactsError.value = `Không tải được kết quả đánh giá tác động: ${error.message}`;
     }
   } finally {
     if (requestId === impactRequestId) isLoadingLawImpacts.value = false;
@@ -233,17 +233,17 @@ async function runWf08Summary(law) {
   try {
     const payload = await executeWorkflow("WF08", { lawId: law.id }, 150000);
     if (payload?.status !== "SUCCESS") {
-      throw new Error(payload?.message || "WF08 không hoàn tất tạo tóm tắt.");
+      throw new Error(payload?.message || "Không hoàn tất tạo tóm tắt.");
     }
 
     await loadLaws();
     const refreshedLaw = laws.value.find((item) => item.id === law.id);
     if (!refreshedLaw || refreshedLaw.summaryStatus !== "SUMMARIZED") {
-      throw new Error("WF08 đã trả thành công nhưng không tải lại được kết quả đã lưu từ PostgreSQL.");
+      throw new Error("Đã xử lý xong nhưng chưa tải lại được bản tóm tắt vừa lưu.");
     }
     selectedLaw.value = refreshedLaw;
     activeDetailTab.value = "summary";
-    showToast(`WF08 đã tạo tóm tắt có dẫn chứng cho ${law.code}.`);
+    showToast(`Đã tạo tóm tắt có dẫn chứng cho ${law.code}.`);
   } catch (error) {
     wf08Error.value = error.message;
   } finally {
@@ -263,7 +263,7 @@ async function refreshWf07Research(law) {
       body: { code: law.code, title: law.title, issuer: law.issuer, sourceUrl: law.sourceUrl },
     });
     if (!researchPayload?.success || !researchPayload?.data?.researchContent) {
-      throw new Error(researchPayload?.message || "Tavily không trích xuất được nội dung.");
+      throw new Error(researchPayload?.message || "Không trích xuất được nội dung nguồn.");
     }
 
     const research = researchPayload.data;
@@ -282,7 +282,7 @@ async function refreshWf07Research(law) {
     await loadLaws();
     selectedLaw.value = laws.value.find((item) => item.id === law.id) || normalizeLawRecord(savePayload);
     activeDetailTab.value = "research";
-    showToast(`Đã lưu ${research.wordCount} từ Tavily vào nội dung nguồn cho ${law.code}.`);
+    showToast(`Đã lưu ${research.wordCount} từ vào nội dung nguồn cho ${law.code}.`);
   } catch (error) {
     wf07ResearchError.value = error.message;
   } finally {
@@ -356,13 +356,13 @@ async function handleApiIngest() {
       return;
     }
     if (result?.status !== "SUCCESS" || !result?.lawId) {
-      throw new Error(result?.message || "WF07 không trả về kết quả lưu hợp lệ.");
+      throw new Error(result?.message || "Không lưu được văn bản đã thu thập.");
     }
 
     await loadLaws();
     const saved = laws.value.find((law) => law.id === result.lawId);
     showAddModal.value = false;
-    showToast(`WF07 n8n: Đã lưu "${selected.code} — ${selected.title}" vào PostgreSQL.`);
+    showToast(`Đã lưu "${selected.code} — ${selected.title}" vào kho văn bản.`);
     apiSearchResults.value = [];
     apiSelectedIndex.value = -1;
     if (saved) {
@@ -621,12 +621,12 @@ async function runSingleLawImpactScan(law) {
       ? payload[0]?.json || payload[0]
       : payload?.data || payload;
     if (result?.status !== "SUCCESS") {
-      throw new Error(result?.message || "WF09 không hoàn tất quét tác động.");
+      throw new Error(result?.message || "Không hoàn tất quét tác động.");
     }
     await Promise.all([loadLawImpactResults(law.id), loadLaws()]);
     const refreshedLaw = laws.value.find((item) => item.id === law.id);
     if (refreshedLaw) selectedLaw.value = refreshedLaw;
-    showToast(`WF09 đã lưu kết quả cho ${law.code}.`);
+    showToast(`Đã lưu kết quả đánh giá tác động cho ${law.code}.`);
   } catch (error) {
     lawImpactsError.value = `Không quét được tác động: ${error.message}`;
   } finally {
@@ -684,7 +684,7 @@ async function handleManualAdd() {
 
 // WF08: Sao chép tóm tắt cho Ban Giám đốc
 function copyExecutiveSummary(law) {
-  const text = `[BÁO CÁO PHÁP CHẾ CHO BAN GIÁM ĐỐC / ĐIỀU HÀNH]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(law.impactLevel).label}\n\nTÓM TẮT TRỌNG TÂM (WF08):\n${law.summary}\n\nĐIỂM ĐÁNG CHÚ Ý & CĂN CỨ NGUỒN:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})${k.citation ? `\\n   Căn cứ: “${k.citation}”` : ""}`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG (WF09):\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
+  const text = `[BÁO CÁO PHÁP CHẾ]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(law.impactLevel).label}\n\nTÓM TẮT TRỌNG TÂM:\n${law.summary}\n\nĐIỂM ĐÁNG CHÚ Ý & CĂN CỨ NGUỒN:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})${k.citation ? `\n   Căn cứ: “${k.citation}”` : ""}`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG:\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
 
   navigator.clipboard.writeText(text).then(() => {
     isCopied.value = true;
@@ -708,7 +708,7 @@ async function runFullImpactScan() {
      const payload = await executeWorkflow("WF09", { lawId: law.id, triggerMode: "MANUAL_SCAN_ALL" }, 120000);
      const result = Array.isArray(payload) ? (payload[0]?.json || payload[0]) : (payload?.data || payload);
      if (result?.status !== "SUCCESS") {
-       throw new Error(result?.message || `WF09 thất bại khi quét ${law.code}.`);
+       throw new Error(result?.message || `Không thể quét tác động cho ${law.code}.`);
      }
      reports.push(result);
    }
@@ -739,10 +739,10 @@ async function runFullImpactScan() {
      })),
    };
    showToast(
-     `WF09 hoàn tất: đã lưu kết quả quét ${reports.length} văn bản trong PostgreSQL.`,
+     `Đã hoàn tất rà soát và lưu kết quả tác động cho ${reports.length} văn bản.`,
    );
  } catch (error) {
-   showToast(`WF09 chưa hoàn tất: ${error.message}`);
+   showToast(`Chưa hoàn tất rà soát tác động: ${error.message}`);
  } finally {
    isScanning.value = false;
  }
@@ -760,11 +760,11 @@ async function runFullImpactScan() {
             <h3>Văn bản & tác động</h3>
           </div>
           <p>
-            <span>WF07 Thu thập</span>
+            <span>Thu thập văn bản</span>
             <span class="workflow-divider">·</span>
-            <span>WF08 Tóm tắt</span>
+            <span>Tóm tắt AI</span>
             <span class="workflow-divider">·</span>
-            <span>WF09 Tác động</span>
+            <span>Đánh giá tác động</span>
           </p>
         </div>
       </div>
@@ -817,7 +817,7 @@ async function runFullImpactScan() {
           <div class="scan-stat-card success">
             <span>LƯU TRỮ</span>
             <strong>Đã lưu</strong>
-            <small>{{ scanResults.wf12Dispatched ? "Đã gửi cảnh báo WF12" : "WF12 chưa kết nối" }}</small>
+            <small>{{ scanResults.wf12Dispatched ? "Đã tạo cảnh báo tự động" : "Đã cập nhật dữ liệu" }}</small>
           </div>
         </div>
       </div>
@@ -873,7 +873,7 @@ async function runFullImpactScan() {
             class="button secondary"
             :disabled="isLoadingLaws"
             @click="loadLaws"
-            title="Tải lại danh sách từ PostgreSQL"
+            title="Làm mới danh sách văn bản"
           >
             <RefreshCw :size="14" :class="{ 'spin-icon': isLoadingLaws }" />
             Tải lại
@@ -999,7 +999,7 @@ async function runFullImpactScan() {
         </table>
 
         <p v-if="isLoadingLaws" class="empty" role="status">
-          Đang tải danh sách văn bản từ PostgreSQL…
+          Đang tải danh sách văn bản pháp luật…
         </p>
         <div v-else-if="!lawsError && !filteredLaws.length" class="empty-laws-state">
           <BookOpen :size="32" style="margin: 0 auto 8px; opacity: 0.5; display: block;" />
@@ -1208,7 +1208,7 @@ async function runFullImpactScan() {
           <div class="impact-results-heading">
             <div class="section-title" style="color: #bd7270">
               <AlertTriangle :size="17" />
-              <b>Kết quả WF09 đã lưu</b>
+              <b>Kết quả đánh giá tác động</b>
             </div>
             <div class="impact-result-actions">
               <button
@@ -1238,10 +1238,10 @@ async function runFullImpactScan() {
             <button class="text-button" @click="loadLawImpactResults(selectedLaw.id)">Thử lại</button>
           </p>
           <div v-else-if="isLoadingLawImpacts" class="empty" role="status">
-            Đang tải kết quả quét WF09…
+            Đang tải kết quả đánh giá tác động…
           </div>
           <div v-else-if="!lawImpactScan" class="empty impact-empty">
-            Chưa có kết quả WF09 đã lưu cho văn bản này. Chạy quét để đối chiếu với các hợp đồng trong hệ thống.
+            Chưa có kết quả đánh giá tác động cho văn bản này. Bấm "Quét lại văn bản này" để đối chiếu với các hợp đồng của bạn.
           </div>
           <div v-else>
             <div class="impact-scan-meta">
@@ -1334,7 +1334,7 @@ async function runFullImpactScan() {
         <div class="section-head">
           <div>
             <span class="eyebrow" style="color: #10b981">
-              {{ editingLawId ? "CHỈNH SỬA VĂN BẢN (WF07)" : "QUẢN LÝ VĂN BẢN (WF07)" }}
+              {{ editingLawId ? "CHỈNH SỬA VĂN BẢN" : "QUẢN LÝ VĂN BẢN PHÁP LUẬT" }}
             </span>
             <h2>
               {{ editingLawId ? "Chỉnh sửa văn bản pháp luật" : (modalTab === 'create' ? "Tạo & Nhập văn bản pháp luật mới" : "Tìm kiếm & Thu thập từ API pháp luật") }}
@@ -1375,7 +1375,7 @@ async function runFullImpactScan() {
               <b>{{ editingLawId ? "Thông tin văn bản đã thu thập" : "Nhập thông tin văn bản pháp luật mới" }}</b>
               <p>
                 {{ editingLawId
-                  ? "Chỉnh sửa metadata hoặc nội dung đã lưu. Hệ thống sẽ tự động đồng bộ sang WF08 (Tóm tắt) & WF09 (Tác động)."
+                  ? "Chỉnh sửa thông tin hoặc nội dung văn bản để làm mới phần tóm tắt AI và đánh giá tác động."
                   : "Nhập thông tin văn bản quy phạm pháp luật, nghị định, thông tư hoặc quy định nội bộ. Bạn có thể tự soạn thảo hoặc nạp nhanh file TXT, DOCX, PDF." }}
               </p>
             </div>
@@ -1490,11 +1490,11 @@ async function runFullImpactScan() {
           <div class="edit-form-section">
             <h3>Nội dung văn bản</h3>
             <label style="margin-bottom: 12px;">
-              <span>Tóm tắt sơ bộ (WF08 sẽ tự động tối ưu qua AI)</span>
+              <span>Tóm tắt sơ bộ (có thể để trống để AI tự tóm tắt sau)</span>
               <textarea
                 v-model="manualForm.summary"
                 rows="3"
-                placeholder="Tóm tắt ngắn gọn các điểm chính của văn bản hoặc để trống để AI WF08 tóm tắt..."
+                placeholder="Tóm tắt ngắn gọn các điểm chính của văn bản hoặc để trống để AI tạo..."
               />
             </label>
             <label>
@@ -1514,7 +1514,7 @@ async function runFullImpactScan() {
             <button class="button primary" :disabled="isSavingLaw" @click="handleManualAdd">
               <RefreshCw v-if="isSavingLaw" :size="15" class="spin-icon" />
               <CheckCircle2 v-else :size="15" />
-              {{ isSavingLaw ? "Đang lưu…" : (editingLawId ? "Lưu thay đổi" : "Lưu văn bản vào kho (WF07)") }}
+              {{ isSavingLaw ? "Đang lưu…" : (editingLawId ? "Lưu thay đổi" : "Lưu văn bản vào kho") }}
             </button>
           </div>
         </div>
@@ -1522,10 +1522,7 @@ async function runFullImpactScan() {
         <!-- Chế độ 2: Tìm kiếm trực tiếp từ API dulieuphapluat.vn -->
         <div v-else-if="modalTab === 'search'">
           <p class="muted" style="font-size: 11px; margin-bottom: 14px">
-            Nhập từ khóa tìm kiếm để truy vấn trực tiếp cơ sở dữ liệu văn bản
-            quy phạm pháp luật Việt Nam qua
-            <b>api.dulieuphapluat.vn</b>. Chọn từng kết quả muốn lưu vào
-            PostgreSQL; không có dữ liệu mẫu tự động.
+            Nhập từ khóa để tìm kiếm văn bản quy phạm pháp luật trực tuyến và chọn văn bản cần lưu vào kho theo dõi của bạn.
           </p>
 
           <div style="display: flex; gap: 8px; align-items: flex-end">
@@ -1682,7 +1679,7 @@ async function runFullImpactScan() {
                   ? "Đang thu thập..."
                   : apiSearchResults[apiSelectedIndex]?.isStored
                   ? "Văn bản đã có trong kho"
-                  : "Thu thập & Nạp vào kho (WF07)"
+                  : "Thu thập & Lưu vào kho"
               }}
             </button>
           </div>
@@ -1694,7 +1691,7 @@ async function runFullImpactScan() {
     <ConfirmModal
       :open="confirmDeleteState.open"
       title="Xóa văn bản pháp luật?"
-      :message="confirmDeleteState.law ? `Xóa văn bản ${confirmDeleteState.law.code} — ${confirmDeleteState.law.title} khỏi PostgreSQL?` : ''"
+      :message="confirmDeleteState.law ? `Bạn có chắc muốn xóa văn bản ${confirmDeleteState.law.code} — ${confirmDeleteState.law.title}?` : ''"
       confirm-text="Xóa văn bản"
       :loading="confirmDeleteState.loading"
       @cancel="confirmDeleteState.open = false"

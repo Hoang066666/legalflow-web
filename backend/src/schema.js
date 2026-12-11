@@ -353,7 +353,21 @@ async function seedDemoDeclarations(overwrite = false, userId = null) {
 
 async function seedDefaultUsers() {
   const { rows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
-  if (rows[0]?.cnt > 0) return;
+  if (rows[0]?.cnt > 0) {
+    if (process.env.NODE_ENV !== 'production') {
+      const existingUser = await pool.query("SELECT 1 FROM users WHERE username = 'user' LIMIT 1");
+      if (!existingUser.rows.length) {
+        const devUserPw = process.env.DEFAULT_USER_PASSWORD?.trim() || 'User@123456';
+        await pool.query(
+          `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
+           VALUES ('usr-user', 'user', 'user@legalflow.local', 'Người dùng Pháp lý', 'user', 'Cá nhân', $1, true)
+           ON CONFLICT (username) DO NOTHING`,
+          [hashPassword(devUserPw)],
+        );
+      }
+    }
+    return;
+  }
 
   const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD?.trim();
   if (process.env.NODE_ENV === 'production' && (!adminPassword || adminPassword.length < 12)) {
@@ -373,37 +387,19 @@ async function seedDefaultUsers() {
       id: 'usr-admin',
       username: 'admin',
       email: 'admin@legalflow.local',
-      fullName: 'Đạt · Quản trị viên Hệ thống',
+      fullName: 'Quản trị viên Hệ thống',
       role: 'admin',
-      department: 'Ban Điều hành & Công nghệ',
-      password: adminPassword,
+      department: 'Quản trị hệ thống',
+      password: adminPassword || 'Admin@123456',
     },
     {
-      id: 'usr-legal',
-      username: 'phapche',
-      email: 'phapche@legalflow.local',
-      fullName: 'Sang · Chuyên viên Pháp chế',
-      role: 'legal',
-      department: 'Phòng Pháp chế & Hợp đồng',
-      password: process.env.DEFAULT_LEGAL_PASSWORD?.trim() || 'Legal@123456',
-    },
-    {
-      id: 'usr-finance',
-      username: 'ketoan',
-      email: 'ketoan@legalflow.local',
-      fullName: 'Hoàng · Tuân thủ & Kê khai',
-      role: 'finance',
-      department: 'Phòng Kế toán & Tuân thủ',
-      password: process.env.DEFAULT_FINANCE_PASSWORD?.trim() || 'Finance@123456',
-    },
-    {
-      id: 'usr-viewer',
-      username: 'viewer',
-      email: 'giamdoc@legalflow.local',
-      fullName: 'Ban Giám đốc (Chỉ xem)',
-      role: 'viewer',
-      department: 'Ban Giám đốc',
-      password: process.env.DEFAULT_VIEWER_PASSWORD?.trim() || 'Viewer@123456',
+      id: 'usr-user',
+      username: 'user',
+      email: 'user@legalflow.local',
+      fullName: 'Người dùng Pháp lý',
+      role: 'user',
+      department: 'Cá nhân',
+      password: process.env.DEFAULT_USER_PASSWORD?.trim() || 'User@123456',
     },
   ];
 
@@ -483,14 +479,19 @@ async function ensureSchema() {
       username VARCHAR(80) UNIQUE NOT NULL,
       email VARCHAR(255) UNIQUE NOT NULL,
       full_name VARCHAR(255) NOT NULL,
-      role VARCHAR(30) NOT NULL DEFAULT 'legal' CHECK (role IN ('admin', 'legal', 'finance', 'viewer')),
-      department VARCHAR(150) DEFAULT 'Phòng Pháp chế',
+      role VARCHAR(30) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+      department VARCHAR(150) DEFAULT 'Cá nhân',
       password_hash TEXT NOT NULL,
       is_active BOOLEAN NOT NULL DEFAULT true,
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+  await pool.query("UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user')");
+  await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'))");
+  await pool.query("ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user'");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (
@@ -790,7 +791,7 @@ async function ensureSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_alerts (
       id SERIAL PRIMARY KEY,
-      alert_id VARCHAR(64) UNIQUE NOT NULL,
+      alert_id VARCHAR(64) NOT NULL,
       user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
       source VARCHAR(50) NOT NULL,
@@ -811,6 +812,8 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       ADD COLUMN IF NOT EXISTS description TEXT
   `);
+  await pool.query('ALTER TABLE contract_alerts DROP CONSTRAINT IF EXISTS contract_alerts_alert_id_key');
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_contract_alerts_user_alert_id ON contract_alerts (COALESCE(user_id, ''), alert_id)");
   await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_alerts_user_id ON contract_alerts(user_id)');
 
   await pool.query(`

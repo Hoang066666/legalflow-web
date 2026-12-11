@@ -26,7 +26,7 @@ const pwdBusy = ref(false);
 const users = ref([]);
 const usersLoading = ref(false);
 const showCreateUser = ref(false);
-const newUser = ref({ username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'legal', password: '' });
+const newUser = ref({ username: '', email: '', fullName: '', department: 'Cá nhân', role: 'user', password: '' });
 const adminMsg = ref('');
 const adminErr = ref('');
 
@@ -40,22 +40,22 @@ const restoreInput = ref(null);
 
 const RESTORE_TABLE_LABELS = {
   contracts: 'Hợp đồng',
-  contract_documents: 'Tài liệu đính kèm hợp đồng (WF01)',
-  contract_clauses: 'Điều khoản trích xuất (WF02)',
-  contract_risk_reviews: 'Kết quả rà soát rủi ro (WF03)',
+  contract_documents: 'Tài liệu đính kèm hợp đồng',
+  contract_clauses: 'Điều khoản trích xuất',
+  contract_risk_reviews: 'Kết quả rà soát rủi ro AI',
   contract_versions: 'Lịch sử phiên bản hợp đồng',
-  contract_templates: 'Mẫu hợp đồng chuẩn (WF04)',
-  contract_drafts: 'Bản nháp hợp đồng (WF04)',
-  contract_summaries: 'Tóm tắt hợp đồng AI (WF05)',
-  contract_comparisons: 'So sánh phiên bản (WF06)',
-  laws: 'Văn bản pháp luật (WF07–WF08)',
-  contract_law_impacts: 'Tác động pháp luật (WF09)',
-  compliance_criteria: 'Bộ tiêu chí tuân thủ (WF10)',
-  contract_compliance_checks: 'Kết quả checklist tuân thủ (WF10)',
+  contract_templates: 'Mẫu hợp đồng chuẩn',
+  contract_drafts: 'Bản nháp hợp đồng',
+  contract_summaries: 'Tóm tắt hợp đồng AI',
+  contract_comparisons: 'So sánh phiên bản',
+  laws: 'Văn bản pháp luật',
+  contract_law_impacts: 'Đánh giá tác động pháp luật',
+  compliance_criteria: 'Bộ tiêu chí tuân thủ',
+  contract_compliance_checks: 'Kết quả kiểm tra tuân thủ',
   contract_compliance_meta: 'Ghi chú tuân thủ hợp đồng',
-  contract_obligations: 'Nghĩa vụ & thời hạn (WF11)',
-  contract_alerts: 'Cảnh báo rủi ro (WF12)',
-  mandatory_declarations: 'Tờ khai bắt buộc (WF14)',
+  contract_obligations: 'Nghĩa vụ & thời hạn',
+  contract_alerts: 'Cảnh báo rủi ro',
+  mandatory_declarations: 'Tờ khai bắt buộc',
   declaration_attachments: 'Tài liệu đính kèm kê khai',
 };
 
@@ -119,10 +119,10 @@ async function createUser() {
   adminMsg.value = '';
   try {
     await apiRequest('/api/users', { method: 'POST', body: newUser.value });
-    newUser.value = { username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'legal', password: '' };
+    newUser.value = { username: '', email: '', fullName: '', department: 'Cá nhân', role: 'user', password: '' };
     showCreateUser.value = false;
     await loadUsers();
-    adminMsg.value = 'Đã tạo tài khoản người dùng mới trên PostgreSQL.';
+    adminMsg.value = 'Đã tạo tài khoản mới thành công.';
   } catch (err) {
     adminErr.value = err.message;
   }
@@ -146,9 +146,9 @@ async function exportDatabaseBackup() {
     const snapshot = await apiRequest('/api/admin/backup', { timeoutMs: 60000 });
     const filename = `legalflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
     downloadTextFile(filename, JSON.stringify(snapshot, null, 2), 'application/json;charset=utf-8');
-    adminMsg.value = `Đã xuất file sao lưu toàn bộ CSDL (${filename}).`;
+    adminMsg.value = `Đã xuất file sao lưu dữ liệu (${filename}).`;
   } catch (err) {
-    adminErr.value = `Lỗi sao lưu CSDL: ${err.message}`;
+    adminErr.value = `Lỗi sao lưu dữ liệu: ${err.message}`;
   } finally {
     backupBusy.value = false;
   }
@@ -190,7 +190,7 @@ async function confirmRestoreDatabase() {
     adminMsg.value = `Khôi phục dữ liệu thành công! (${JSON.stringify(res.restoredCounts)})`;
     emit('refresh');
   } catch (err) {
-    adminErr.value = `Lỗi khôi phục CSDL: ${err.message}`;
+    adminErr.value = `Lỗi khôi phục dữ liệu: ${err.message}`;
     confirmRestoreOpen.value = false;
   } finally {
     restoreBusy.value = false;
@@ -200,72 +200,29 @@ async function confirmRestoreDatabase() {
 
 <template>
   <div class="view-animate" style="display: grid; gap: 20px;">
-    <!-- 1. System Connections -->
-    <section class="panel settings-panel">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">HỆ THỐNG ĐỒNG BỘ DỮ LIỆU POSTGRESQL</span>
-          <h2>Trạng thái hạ tầng & Kết nối dịch vụ</h2>
-          <p class="muted">Dữ liệu đồng bộ tập trung trên PostgreSQL (đọc lại định kỳ mỗi 8 giây).</p>
-        </div>
-        <button class="button secondary" @click="emit('refresh')">
-          <RefreshCw :size="15" /> Kiểm tra kết nối
-        </button>
-      </div>
-
-      <div style="display: grid; gap: 10px; margin-top: 16px;">
-        <div class="setting-row">
-          <span style="display: flex; align-items: center; gap: 10px;">
-            <Database :size="17" /> Cơ sở dữ liệu PostgreSQL 16
-          </span>
-          <StatusBadge :tone="health.db ? 'success' : 'danger'">
-            {{ health.db ? 'Đã kết nối' : 'Mất kết nối' }}
-          </StatusBadge>
-        </div>
-        <div class="setting-row">
-          <span style="display: flex; align-items: center; gap: 10px;">
-            <Server :size="17" /> Backend REST API (Express Gateway)
-          </span>
-          <StatusBadge :tone="health.api ? 'success' : 'danger'">
-            {{ health.api ? 'Trực tuyến' : 'Mất kết nối' }}
-          </StatusBadge>
-        </div>
-        <div class="setting-row">
-          <span style="display: flex; align-items: center; gap: 10px;">
-            <Cpu :size="17" /> n8n Automation Engine
-          </span>
-          <StatusBadge :tone="health.n8n ? 'success' : 'danger'">
-            {{ health.n8n ? 'Trực tuyến (WF01–WF12, WF14)' : 'Chưa kết nối' }}
-          </StatusBadge>
-        </div>
-        <div class="setting-row">
-          <span style="display: flex; align-items: center; gap: 10px;">
-            <ShieldCheck :size="17" /> Tổng số hợp đồng hiện lưu trên PostgreSQL
-          </span>
-          <b>{{ contractCount }} hợp đồng</b>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. Account Security (Change Password) -->
+    <!-- 1. Personal Profile & Account Security -->
     <section class="panel">
       <div class="section-head">
         <div>
-          <h3>Bảo mật tài khoản cá nhân</h3>
-          <p class="muted">Tài khoản: <b>{{ authState.user?.username }}</b> ({{ authState.user?.role }})</p>
+          <span class="eyebrow">TÀI KHOẢN CÁ NHÂN</span>
+          <h2>Thông tin & Bảo mật tài khoản</h2>
+          <p class="muted">
+            Tài khoản: <b>{{ authState.user?.username }}</b> ·
+            Vai trò: <b>{{ authState.user?.role === 'admin' ? 'Quản trị viên' : 'Người dùng' }}</b>
+          </p>
         </div>
       </div>
 
       <form class="form-grid" style="align-items: end; margin-top: 12px;" @submit.prevent="changePassword">
         <label>
           <span>Mật khẩu hiện tại</span>
-          <input v-model="currentPassword" type="password" required />
+          <input v-model="currentPassword" type="password" required placeholder="Nhập mật khẩu hiện tại" />
         </label>
         <label>
           <span>Mật khẩu mới (tối thiểu 8 ký tự)</span>
-          <input v-model="newPassword" type="password" minlength="8" required />
+          <input v-model="newPassword" type="password" minlength="8" required placeholder="Nhập mật khẩu mới" />
         </label>
-        <div>
+        <div style="grid-column: 1 / -1;">
           <button type="submit" class="button primary" :disabled="pwdBusy">
             <KeyRound :size="15" /> {{ pwdBusy ? 'Đang cập nhật...' : 'Đổi mật khẩu' }}
           </button>
@@ -275,13 +232,59 @@ async function confirmRestoreDatabase() {
       <p v-if="pwdErr" class="form-error" style="margin-top: 10px;">{{ pwdErr }}</p>
     </section>
 
-    <!-- 3. Admin Only: RBAC Users + DB Backup & Restore -->
+    <!-- 2. Admin Only: System Health, Users (Admin/User) & Data Backup -->
     <template v-if="isAdmin">
+      <section class="panel settings-panel">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">HỆ THỐNG & VẬN HÀNH</span>
+            <h2>Tình trạng dịch vụ máy chủ</h2>
+            <p class="muted">Kiểm tra kết nối cơ sở dữ liệu, máy chủ ứng dụng và dịch vụ xử lý tự động.</p>
+          </div>
+          <button class="button secondary" @click="emit('refresh')">
+            <RefreshCw :size="15" /> Kiểm tra kết nối
+          </button>
+        </div>
+
+        <div style="display: grid; gap: 10px; margin-top: 16px;">
+          <div class="setting-row">
+            <span style="display: flex; align-items: center; gap: 10px;">
+              <Database :size="17" /> Cơ sở dữ liệu hệ thống
+            </span>
+            <StatusBadge :tone="health.db ? 'success' : 'danger'">
+              {{ health.db ? 'Đã kết nối' : 'Mất kết nối' }}
+            </StatusBadge>
+          </div>
+          <div class="setting-row">
+            <span style="display: flex; align-items: center; gap: 10px;">
+              <Server :size="17" /> Máy chủ ứng dụng (API)
+            </span>
+            <StatusBadge :tone="health.api ? 'success' : 'danger'">
+              {{ health.api ? 'Trực tuyến' : 'Mất kết nối' }}
+            </StatusBadge>
+          </div>
+          <div class="setting-row">
+            <span style="display: flex; align-items: center; gap: 10px;">
+              <Cpu :size="17" /> Dịch vụ xử lý tự động & AI
+            </span>
+            <StatusBadge :tone="health.n8n ? 'success' : 'danger'">
+              {{ health.n8n ? 'Sẵn sàng' : 'Chưa kết nối' }}
+            </StatusBadge>
+          </div>
+          <div class="setting-row">
+            <span style="display: flex; align-items: center; gap: 10px;">
+              <ShieldCheck :size="17" /> Tổng số hợp đồng của bạn
+            </span>
+            <b>{{ contractCount }} hợp đồng</b>
+          </div>
+        </div>
+      </section>
+
       <section class="panel">
         <div class="section-head">
           <div>
-            <h3>Quản lý tài khoản & Phân quyền (Admin)</h3>
-            <p class="muted">Quản trị viên có thể tạo mới, phân vai trò (Admin / Pháp chế / Kế toán / Chỉ xem) hoặc khóa tài khoản.</p>
+            <h3>Quản lý tài khoản & Phân quyền</h3>
+            <p class="muted">Quản trị viên có thể tạo tài khoản mới, chuyển đổi quyền (Quản trị viên / Người dùng) hoặc khóa tài khoản.</p>
           </div>
           <button class="button primary" @click="showCreateUser = !showCreateUser">
             <UserPlus :size="15" /> Tạo tài khoản
@@ -290,19 +293,35 @@ async function confirmRestoreDatabase() {
 
         <form v-if="showCreateUser" class="sub-form" style="margin-top: 14px;" @submit.prevent="createUser">
           <div class="form-grid">
-            <input v-model="newUser.username" required placeholder="Tên đăng nhập (vd: phapche2)" />
-            <input v-model="newUser.fullName" required placeholder="Họ và tên" />
-            <input v-model="newUser.email" type="email" required placeholder="Email công việc" />
-            <input v-model="newUser.department" placeholder="Phòng ban" />
-            <select v-model="newUser.role">
-              <option value="admin">Admin</option>
-              <option value="legal">Pháp chế (legal)</option>
-              <option value="finance">Kế toán & Kê khai (finance)</option>
-              <option value="viewer">Chỉ xem (viewer)</option>
-            </select>
-            <input v-model="newUser.password" type="password" minlength="8" required placeholder="Mật khẩu (>= 8 ký tự)" />
+            <label>
+              <span>Tên đăng nhập *</span>
+              <input v-model="newUser.username" required placeholder="Ví dụ: nguyenvana" />
+            </label>
+            <label>
+              <span>Họ và tên *</span>
+              <input v-model="newUser.fullName" required placeholder="Nguyễn Văn A" />
+            </label>
+            <label>
+              <span>Email *</span>
+              <input v-model="newUser.email" type="email" required placeholder="ten@example.com" />
+            </label>
+            <label>
+              <span>Đơn vị / Cá nhân</span>
+              <input v-model="newUser.department" placeholder="Cá nhân hoặc tên công ty" />
+            </label>
+            <label>
+              <span>Vai trò</span>
+              <select v-model="newUser.role">
+                <option value="user">Người dùng</option>
+                <option value="admin">Quản trị viên</option>
+              </select>
+            </label>
+            <label>
+              <span>Mật khẩu *</span>
+              <input v-model="newUser.password" type="password" minlength="8" required placeholder="Tối thiểu 8 ký tự" />
+            </label>
           </div>
-          <div style="display: flex; gap: 8px;">
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
             <button type="submit" class="button primary">Lưu tài khoản</button>
             <button type="button" class="button secondary" @click="showCreateUser = false">Đóng</button>
           </div>
@@ -316,7 +335,7 @@ async function confirmRestoreDatabase() {
             <thead>
               <tr>
                 <th>TÀI KHOẢN</th>
-                <th>HỌ TÊN & PHÒNG BAN</th>
+                <th>HỌ TÊN & ĐƠN VỊ</th>
                 <th>VAI TRÒ</th>
                 <th>TRẠNG THÁI</th>
               </tr>
@@ -324,17 +343,15 @@ async function confirmRestoreDatabase() {
             <tbody>
               <tr v-for="u in users" :key="u.id">
                 <td><code>{{ u.username }}</code><small>{{ u.email }}</small></td>
-                <td><b>{{ u.fullName }}</b><small>{{ u.department }}</small></td>
+                <td><b>{{ u.fullName }}</b><small>{{ u.department || 'Cá nhân' }}</small></td>
                 <td>
                   <select
-                    :value="u.role"
+                    :value="u.role === 'admin' ? 'admin' : 'user'"
                     :disabled="u.id === authState.user?.id"
                     @change="updateUserField(u, { role: $event.target.value })"
                   >
-                    <option value="admin">admin</option>
-                    <option value="legal">legal</option>
-                    <option value="finance">finance</option>
-                    <option value="viewer">viewer</option>
+                    <option value="user">Người dùng</option>
+                    <option value="admin">Quản trị viên</option>
                   </select>
                 </td>
                 <td>
@@ -357,14 +374,14 @@ async function confirmRestoreDatabase() {
       <section class="panel">
         <div class="section-head">
           <div>
-            <h3>Sao lưu & Khôi phục Cơ sở dữ liệu (PostgreSQL Backup)</h3>
-            <p class="muted">Xuất toàn bộ bảng nghiệp vụ thành file JSON có kiểm tra toàn vẹn hoặc khôi phục trong một giao dịch (Transaction).</p>
+            <h3>Sao lưu & Khôi phục dữ liệu</h3>
+            <p class="muted">Xuất toàn bộ dữ liệu ra file JSON để lưu trữ dự phòng hoặc khôi phục lại khi cần.</p>
           </div>
         </div>
 
         <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
           <button class="button primary" :disabled="backupBusy" @click="exportDatabaseBackup">
-            <Download :size="15" /> {{ backupBusy ? 'Đang xuất dữ liệu...' : 'Tải bản sao lưu JSON (Backup DB)' }}
+            <Download :size="15" /> {{ backupBusy ? 'Đang xuất dữ liệu...' : 'Tải bản sao lưu (.json)' }}
           </button>
 
           <label class="button secondary" style="cursor: pointer;">
@@ -373,7 +390,7 @@ async function confirmRestoreDatabase() {
           </label>
 
           <button class="button secondary" style="color: var(--color-accent-rose);" @click="emit('reset')">
-            Khôi phục 3 hợp đồng mẫu
+            Nạp 3 hợp đồng mẫu
           </button>
         </div>
       </section>

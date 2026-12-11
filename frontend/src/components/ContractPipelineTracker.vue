@@ -4,6 +4,7 @@ import {
   FileText, Layers, ShieldAlert, Sparkles, ClipboardCheck, ListChecks,
   CheckCircle2, Play, ArrowRight
 } from 'lucide-vue-next';
+import { riskLabel } from '../utils/contracts.js';
 
 const props = defineProps({
   workspace: { type: Object, required: true },
@@ -26,7 +27,7 @@ const steps = computed(() => {
   return [
     {
       id: 'content',
-      wf: 'WF01',
+      stepNum: 'B1',
       title: 'Nội dung',
       icon: FileText,
       done: hasContent,
@@ -36,37 +37,37 @@ const steps = computed(() => {
     },
     {
       id: 'clauses',
-      wf: 'WF02',
+      stepNum: 'B2',
       title: 'Điều khoản',
       icon: Layers,
       done: clauseCount > 0,
-      metric: clauseCount > 0 ? `${clauseCount} điều khoản` : 'Chưa bóc',
+      metric: clauseCount > 0 ? `${clauseCount} mục` : 'Chưa tách',
       tab: 'clauses',
       action: hasContent ? 'wf02' : null,
     },
     {
       id: 'risks',
-      wf: 'WF03',
+      stepNum: 'B3',
       title: 'Rủi ro AI',
       icon: ShieldAlert,
       done: riskCount > 0,
-      metric: riskCount > 0 ? `${ws.contract?.riskLevel || 'LOW'}` : 'Chưa quét',
+      metric: riskCount > 0 ? riskLabel(ws.contract?.riskLevel) : 'Chưa quét',
       tab: 'risks',
       action: hasContent ? 'wf03' : null,
     },
     {
       id: 'ai_summary',
-      wf: 'WF05',
+      stepNum: 'B4',
       title: 'Tóm tắt AI',
       icon: Sparkles,
       done: summaryCount > 0,
-      metric: summaryCount > 0 ? `${summaryCount} bản tóm tắt` : 'Chưa tóm tắt',
+      metric: summaryCount > 0 ? `${summaryCount} bản` : 'Chưa tóm tắt',
       tab: 'ai_summary',
       action: hasContent ? 'wf05' : null,
     },
     {
       id: 'compliance',
-      wf: 'WF10',
+      stepNum: 'B5',
       title: 'Tuân thủ',
       icon: ClipboardCheck,
       done: hasCompliance,
@@ -76,7 +77,7 @@ const steps = computed(() => {
     },
     {
       id: 'obligations',
-      wf: 'WF11',
+      stepNum: 'B6',
       title: 'Nghĩa vụ',
       icon: ListChecks,
       done: oblCount > 0,
@@ -93,154 +94,149 @@ const nextStep = computed(() => steps.value.find((step) => !step.done) || null);
 
 <template>
   <div class="pipeline-tracker-box">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span class="eyebrow" style="margin: 0;">TIẾN ĐỘ VÒNG ĐỜI HỢP ĐỒNG</span>
-        <span class="pill-tag">{{ completedCount }}/6 phân hệ có dữ liệu</span>
+    <div class="pipeline-top-bar">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span class="eyebrow" style="margin: 0;">TIẾN ĐỘ RÀ SOÁT</span>
+        <span class="pill-tag">{{ completedCount }}/6 hoàn tất</span>
+        <span v-if="!nextStep" class="pipeline-done-note">Đã rà soát đầy đủ toàn bộ quy trình</span>
       </div>
-      <small class="muted">Tiến độ dựa trên dữ liệu đã lưu; không đồng nghĩa workflow đã chạy thành công.</small>
-    </div>
-    <div v-if="nextStep" class="pipeline-next-step">
-      <span>Bước nên làm tiếp</span>
-      <b>{{ nextStep.wf }} · {{ nextStep.title }}</b>
-      <button class="text-button" @click="emit('select-tab', nextStep.tab)">Mở bước này <ArrowRight :size="13" /></button>
+      <div v-if="nextStep" class="pipeline-next-cta">
+        <span class="muted">Tiếp theo:</span>
+        <b>{{ nextStep.title }}</b>
+        <button
+          v-if="nextStep.action && canEditLegal"
+          type="button"
+          class="button primary pipeline-run-btn"
+          :disabled="Boolean(busyAction)"
+          @click="emit('run-step', nextStep.action)"
+        >
+          <Play :size="12" /> {{ busyAction === nextStep.action ? 'Đang chạy...' : `Chạy ${nextStep.title}` }}
+        </button>
+        <button type="button" class="text-button" @click="emit('select-tab', nextStep.tab)">
+          Mở tab <ArrowRight :size="13" />
+        </button>
+      </div>
     </div>
 
     <div class="pipeline-steps-row">
-      <article
-        v-for="(st, idx) in steps"
+      <button
+        v-for="st in steps"
         :key="st.id"
-        class="pipeline-step-card"
+        type="button"
+        class="pipeline-step-pill"
         :class="{ done: st.done, current: nextStep?.id === st.id }"
+        :aria-current="nextStep?.id === st.id ? 'step' : undefined"
+        @click="emit('select-tab', st.tab)"
       >
-        <button
-          type="button"
-          class="pipeline-step-open"
-          :aria-current="nextStep?.id === st.id ? 'step' : undefined"
-          @click="emit('select-tab', st.tab)"
-        >
-          <span class="pipeline-step-topline">
-            <span class="eyebrow" style="font-size: 10.5px;">{{ st.wf }}</span>
-            <CheckCircle2 v-if="st.done" :size="14" style="color: #16a34a;" />
-            <component :is="st.icon" v-else :size="14" class="muted" />
-          </span>
-          <b class="pipeline-step-title">{{ st.title }}</b>
-          <small :class="{ 'pipeline-step-metric-done': st.done }">{{ st.metric }}</small>
-        </button>
-
-        <button
-          v-if="!st.done && st.action && canEditLegal"
-          type="button"
-          class="button secondary"
-          style="margin-top: 6px; padding: 3px 8px; font-size: 11px; width: 100%; justify-content: center;"
-          :disabled="Boolean(busyAction)"
-          @click.stop="emit('run-step', st.action)"
-        >
-          <Play :size="11" /> {{ busyAction === st.action ? 'Đang chạy...' : 'Chạy bước này' }}
-        </button>
-
-        <ArrowRight v-if="idx < steps.length - 1" :size="14" class="step-connector-arrow" />
-      </article>
+        <span class="pipeline-step-head">
+          <CheckCircle2 v-if="st.done" :size="14" style="color: #22c55e; flex-shrink: 0;" />
+          <component :is="st.icon" v-else :size="14" class="muted" style="flex-shrink: 0;" />
+          <b>{{ st.title }}</b>
+        </span>
+        <small :class="{ 'pipeline-step-metric-done': st.done }">{{ st.metric }}</small>
+      </button>
     </div>
-    <div v-if="!nextStep" class="pipeline-all-done">Đã có dữ liệu cho toàn bộ các phân hệ đang theo dõi.</div>
   </div>
 </template>
 
 <style scoped>
 .pipeline-tracker-box {
-  margin-top: 14px;
-  padding: 12px 14px;
+  margin-top: 12px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle, rgba(148, 163, 184, 0.06));
+  background: var(--color-surface-subtle, rgba(148, 163, 184, 0.05));
 }
-.pipeline-next-step {
+
+.pipeline-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pipeline-done-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: #22c55e;
+}
+
+.pipeline-next-cta {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(215, 151, 66, 0.1);
-  color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: 12.5px;
 }
-.pipeline-next-step b { color: var(--color-text-main); }
-.pipeline-next-step .text-button { margin-left: auto; font-size: 10px; }
-.pipeline-all-done {
-  margin-top: 10px;
-  color: #15803d;
-  font-size: 10px;
-  font-weight: 600;
+
+.pipeline-run-btn {
+  padding: 5px 11px;
+  min-height: 30px;
+  font-size: 12px;
 }
+
 .pipeline-steps-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
 }
-.pipeline-step-card {
-  position: relative;
-  padding: 9px 11px;
+
+.pipeline-step-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface, #fff);
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-.pipeline-step-card:hover {
-  border-color: var(--color-primary, #2563eb);
-  transform: translateY(-1px);
-}
-.pipeline-step-card.current {
-  border-color: var(--color-primary, #2563eb);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary, #2563eb) 25%, transparent);
-}
-.pipeline-step-card.done {
-  border-color: rgba(22, 163, 74, 0.45);
-  background: rgba(22, 163, 74, 0.06);
-}
-.pipeline-step-open {
-  display: grid;
-  width: 100%;
-  padding: 0;
-  gap: 3px;
-  background: transparent;
+  background: var(--color-surface);
   color: inherit;
   text-align: left;
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.pipeline-step-open:focus-visible {
-  outline: 2px solid var(--color-primary, #2563eb);
-  outline-offset: 3px;
+
+.pipeline-step-pill:hover {
+  border-color: var(--color-primary);
 }
-.pipeline-step-topline {
+
+.pipeline-step-pill.current {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.pipeline-step-pill.done {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.pipeline-step-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 6px;
+  font-size: 12.5px;
 }
-.pipeline-step-title {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-text-main);
-  font-size: 13px;
+
+.pipeline-step-pill small {
+  font-size: 11px;
+  color: var(--color-text-muted);
 }
+
 .pipeline-step-metric-done {
-  color: #15803d;
+  color: #34d399 !important;
   font-weight: 600;
 }
-.step-connector-arrow {
-  display: none;
+
+@media (max-width: 1024px) {
+  .pipeline-steps-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
-@media (min-width: 1180px) {
-  .step-connector-arrow {
-    display: block;
-    position: absolute;
-    right: -8px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-text-muted);
-    z-index: 2;
+
+@media (max-width: 640px) {
+  .pipeline-steps-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

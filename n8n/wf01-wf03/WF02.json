@@ -28,7 +28,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body; if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\");\n  const contractId = b.contractId || b.id || b.contract_id;\n  if (contractId) d.contractId = String(contractId).trim();\n  for(const k of [\"fileName\",\"text\",\"lines\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k];\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
+        "jsCode": "if ($json._lfError) return {json:$json};\ntry {\n  const d = $json;\n  const b = d.body; if(!b || typeof b!==\"object\" || Array.isArray(b)) throw Error(\"Cần body JSON\");\n  const contractId = b.contractId || b.id || b.contract_id;\n  const userId = String(b.userId || b.user_id || d.headers?.['x-legalflow-user-id'] || '').trim();\n  if (contractId) d.contractId = String(contractId).trim();\n  if (userId) d.userId = userId;\n  for(const k of [\"fileName\",\"text\",\"lines\"]) if(Object.prototype.hasOwnProperty.call(b,k)) d[k]=b[k];\n  delete d.body; delete d.headers; delete d.query; delete d.params;\n  return {json:d};\n} catch (e) { return {json:{_lfError:{ok:false,code:\"INVALID_BODY\",message:String(e.message),status:400}}}; }"
       }
     },
     {
@@ -284,7 +284,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const d = $json;\nconst base = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst {fileName,clauses,preamble,warnings} = d;\nreturn {json:{\n  contractId: d.contractId || base.contractId || null,\n  fileName,\n  clauseCount: clauses.length,\n  preamble,\n  clauses,\n  warnings,\n  lines: d.lines\n}};"
+        "jsCode": "const d = $json;\nconst base = $(\"2. Đọc JSON đầu vào\").first()?.json || {};\nconst {fileName,clauses,preamble,warnings} = d;\nreturn {json:{\n  userId: d.userId || base.userId || null,\n  contractId: d.contractId || base.contractId || null,\n  fileName,\n  clauseCount: clauses.length,\n  preamble,\n  clauses,\n  warnings,\n  lines: d.lines\n}};"
       }
     },
     {
@@ -426,7 +426,7 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3001/api/contracts/' + encodeURIComponent($json.contractId) + '/clauses' }}",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/contracts/' + encodeURIComponent($json.contractId) + '/clauses' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -441,6 +441,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
         },
@@ -467,8 +471,8 @@
         180
       ],
       "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveOut = $input.first()?.json || {};\nconst persistedToDb = Array.isArray(saveOut) || (Array.isArray($input.all()) && Boolean($input.all()[0]?.json?.id));\nreturn { json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } };"
+        "mode": "runOnceForAllItems",
+        "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveItems = $input.all();\nconst saveOut = saveItems[0]?.json || {};\nconst persistedToDb = Boolean(saveOut.id || saveOut.ok || (Array.isArray(saveOut.clauses) && saveOut.clauses.length > 0));\nreturn [{ json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } }];"
       }
     }
   ],
@@ -722,7 +726,7 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1"
   },
