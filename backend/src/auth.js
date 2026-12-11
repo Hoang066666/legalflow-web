@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { pool, HttpError, asyncRoute, writeAuditLog } = require('./db');
 const { hashPassword, verifyPassword } = require('./schema');
+const { normalizeRole, hasRoleAccess } = require('./roles');
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000 * 7; // 7 days
 
@@ -91,7 +92,7 @@ function mapUser(row) {
     username: row.username,
     email: row.email,
     fullName: row.full_name,
-    role: row.role,
+    role: normalizeRole(row.role) || 'user',
     department: row.department || '',
     isActive: Boolean(row.is_active),
     createdAt: row.created_at,
@@ -167,7 +168,7 @@ function requireRole(...roles) {
     if (!req.user) {
       return next(new HttpError(401, 'Vui lòng đăng nhập để thực hiện thao tác.', 'AUTH_REQUIRED'));
     }
-    if (!roles.includes(req.user.role)) {
+    if (!hasRoleAccess(req.user.role, roles)) {
       return next(
         new HttpError(
           403,
@@ -253,28 +254,22 @@ function createAuthRouter() {
     }
 
     const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
-    const { rows } = await pool.query(
-      `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ($1, $2, $3, $4, 'legal', $5, $6, true)
-       RETURNING *`,
-      [id, username, email, fullName, department || 'Cá nhân', hashPassword(password)],
-    );
+    let rows;
+    try {
+      ({ rows } = await pool.query(
+        `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
+         VALUES ($1, $2, $3, $4, 'user', $5, $6, true)
+         RETURNING *`,
+        [id, username, email, fullName, department || 'Phòng Pháp chế', hashPassword(password)],
+      ));
+    } catch (err) {
+      if (err.code === '23505') {
+        throw new HttpError(409, 'Tên đăng nhập hoặc email đã được sử dụng.', 'ACCOUNT_EXISTS');
+      }
+      throw err;
+    }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = hashSessionToken(rawToken);
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-
-    await pool.query(
-      `INSERT INTO user_sessions (token_hash, user_id, expires_at, user_agent)
-       VALUES ($1, $2, $3, $4)`,
-      [tokenHash, id, expiresAt, String(req.get('user-agent') || '').slice(0, 255)],
-    );
-
-    res.status(201).json({
-      token: rawToken,
-      expiresAt: expiresAt.toISOString(),
-      user: mapUser(rows[0]),
-    });
+    res.status(201).json({ user: mapUser(rows[0]) });
   }));
 
   router.get('/api/auth/me', requireAuth, asyncRoute(async (req, res) => {
@@ -320,7 +315,7 @@ function createAuthRouter() {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const fullName = String(req.body?.fullName || '').trim();
-    const role = ['admin', 'legal', 'finance', 'viewer'].includes(req.body?.role) ? req.body.role : 'viewer';
+    const role = req.body?.role === 'admin' ? 'admin' : 'user';
     const department = String(req.body?.department || 'Phòng Pháp chế').trim();
     const password = String(req.body?.password || '');
 
@@ -329,12 +324,20 @@ function createAuthRouter() {
     }
 
     const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
-    const { rows } = await pool.query(
-      `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-       RETURNING *`,
-      [id, username, email, fullName, role, department, hashPassword(password)],
-    );
+    let rows;
+    try {
+      ({ rows } = await pool.query(
+        `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+         RETURNING *`,
+        [id, username, email, fullName, role, department, hashPassword(password)],
+      ));
+    } catch (err) {
+      if (err.code === '23505') {
+        throw new HttpError(409, 'Tên đăng nhập hoặc email đã được sử dụng.', 'ACCOUNT_EXISTS');
+      }
+      throw err;
+    }
     await writeAuditLog(pool, 'ADMIN', 'USER_CREATED', 'SUCCESS', `Admin tạo tài khoản ${username} (${role})`, {
       createdBy: req.user.username,
       targetUser: username,
@@ -352,11 +355,17 @@ function createAuthRouter() {
       params.push(fullName.trim());
       updates.push(`full_name = $${params.length}`);
     }
-    if (role && ['admin', 'legal', 'finance', 'viewer'].includes(role)) {
-      if (id === req.user.id && role !== 'admin') {
+    if (role) {
+      const normalizedRole = role === 'admin'
+        ? 'admin'
+        : ['user', 'legal', 'finance', 'viewer'].includes(role) ? 'user' : null;
+      if (!normalizedRole) {
+        throw new HttpError(400, 'Vai trò chỉ được là Admin hoặc Người dùng.', 'INVALID_ROLE');
+      }
+      if (id === req.user.id && normalizedRole !== 'admin') {
         throw new HttpError(400, 'Không thể tự hạ quyền Admin của chính mình.', 'CANNOT_DEMOTE_SELF');
       }
-      params.push(role);
+      params.push(normalizedRole);
       updates.push(`role = $${params.length}`);
     }
     if (typeof department === 'string') {

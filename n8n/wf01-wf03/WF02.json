@@ -467,7 +467,7 @@
         180
       ],
       "parameters": {
-        "mode": "runOnceForEachItem",
+        "mode": "runOnceForAllItems",
         "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveOut = $input.first()?.json || {};\nconst persistedToDb = Array.isArray(saveOut) || (Array.isArray($input.all()) && Boolean($input.all()[0]?.json?.id));\nreturn { json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } };"
       }
     }

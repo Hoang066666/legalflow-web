@@ -74,7 +74,7 @@ app.get('/api/auth/verify-proxy', (req, res) => {
   if (!req.user) {
     return res.status(401).json({ code: 'AUTH_REQUIRED', message: 'Authentication required' });
   }
-  if (!['admin', 'legal', 'finance'].includes(req.user.role)) {
+  if (!['admin', 'user'].includes(req.user.role)) {
     return res.status(403).json({ code: 'FORBIDDEN_ROLE', message: 'Insufficient role permissions' });
   }
   return res.status(204).end();

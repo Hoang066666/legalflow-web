@@ -46,7 +46,7 @@ function createStudioRouter() {
     })));
   }));
 
-  router.post('/api/drafts', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/drafts', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const body = req.body ?? {};
     const title = String(body.title || '').trim();
     const previewContent = String(body.previewContent || body.draftText || '').trim();
@@ -102,7 +102,7 @@ function createStudioRouter() {
     });
   }));
 
-  router.patch('/api/drafts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.patch('/api/drafts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const { title, previewContent, status } = req.body ?? {};
     const updates = [];
@@ -139,7 +139,7 @@ function createStudioRouter() {
     res.json(rows[0]);
   }));
 
-  router.post('/api/drafts/:id/promote', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/drafts/:id/promote', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const userId = getScopeUserId(req);
     const client = await pool.connect();
@@ -190,7 +190,7 @@ function createStudioRouter() {
     }
   }));
 
-  router.delete('/api/drafts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/drafts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       'DELETE FROM contract_drafts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',
@@ -221,7 +221,7 @@ function createStudioRouter() {
     })));
   }));
 
-  router.patch('/api/summaries/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.patch('/api/summaries/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const { summary, classification, tags, riskLevel, keyPoints } = req.body ?? {};
     const updates = [];
@@ -271,7 +271,7 @@ function createStudioRouter() {
     });
   }));
 
-  router.delete('/api/summaries/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/summaries/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       'DELETE FROM contract_summaries WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',
@@ -306,7 +306,7 @@ function createStudioRouter() {
     })));
   }));
 
-  router.patch('/api/comparisons/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.patch('/api/comparisons/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const { summaryChanges, riskImpact, addedClauses, removedClauses, modifiedClauses } = req.body ?? {};
     const updates = [];
@@ -356,7 +356,7 @@ function createStudioRouter() {
     });
   }));
 
-  router.delete('/api/comparisons/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/comparisons/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       'DELETE FROM contract_comparisons WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)',

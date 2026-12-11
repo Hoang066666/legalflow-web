@@ -205,7 +205,7 @@ function createContractsRouter() {
     })));
   }));
 
-  router.post('/api/contracts', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const parsed = validateContractPayload(req.body, { partial: false });
     const reqId = typeof req.body?.id === 'string' && req.body.id.trim() ? req.body.id.trim() : null;
     const id = reqId || randomUUID();
@@ -354,10 +354,10 @@ function createContractsRouter() {
     }
   }
 
-  router.put('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(handleContractUpdate));
-  router.patch('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(handleContractUpdate));
+  router.put('/api/contracts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleContractUpdate));
+  router.patch('/api/contracts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleContractUpdate));
 
-  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req) || req.user.id;
     const client = await pool.connect();
     try {
@@ -400,7 +400,7 @@ function createContractsRouter() {
     res.json(mapContract(rows[0]));
   }));
 
-  router.delete('/api/contracts/:id', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/contracts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rows } = await pool.query(
       'DELETE FROM contracts WHERE id = $1 AND ($2::text IS NULL OR user_id = $2) RETURNING id, title, user_id',
@@ -432,7 +432,7 @@ function createContractsRouter() {
     res.json(rows);
   }));
 
-  router.post('/api/contracts/:id/documents', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/:id/documents', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id: contractId } = req.params;
     const { fileName, fileExt, mimeType, fileSize, lineCount, extractedText } = req.body ?? {};
     if (!fileName || typeof extractedText !== 'string' || !extractedText.trim()) {
@@ -491,7 +491,7 @@ function createContractsRouter() {
     res.json(rows);
   }));
 
-  router.post('/api/contracts/:id/clauses', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/:id/clauses', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id: contractId } = req.params;
     const { clauses, replaceAll = false } = req.body ?? {};
     const list = Array.isArray(clauses) ? clauses : [req.body];
@@ -553,7 +553,7 @@ function createContractsRouter() {
     }
   }));
 
-  router.delete('/api/contracts/:id/clauses/:clauseId', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.delete('/api/contracts/:id/clauses/:clauseId', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const { rowCount } = await pool.query(
       `DELETE FROM contract_clauses cc
@@ -583,7 +583,7 @@ function createContractsRouter() {
     res.json(rows);
   }));
 
-  router.post('/api/contracts/:id/versions', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/:id/versions', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
     const userId = getScopeUserId(req);
     const client = await pool.connect();
@@ -633,7 +633,7 @@ function createContractsRouter() {
     })));
   }));
 
-  router.post('/api/contracts/:id/risk-reviews', requireAuth, requireRole('admin', 'legal'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/:id/risk-reviews', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id: contractId } = req.params;
     const issues = Array.isArray(req.body?.issues) ? req.body.issues : [];
     const summary = req.body?.summary && typeof req.body.summary === 'object' ? req.body.summary : {

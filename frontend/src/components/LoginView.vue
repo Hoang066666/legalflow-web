@@ -1,41 +1,44 @@
 <script setup>
-import { ref } from 'vue';
-import { Scale, Lock, User, Mail, Building2, LogIn, UserPlus, ShieldCheck } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import { Scale, Lock, User, Mail, Building2, LogIn, UserPlus, ShieldCheck, Eye, EyeOff } from 'lucide-vue-next';
 import { apiRequest, setSession } from '../utils/apiClient.js';
 
 const emit = defineEmits(['authenticated']);
 
-const mode = ref('login'); // 'login' | 'register'
+const mode = ref('login');
 const username = ref('');
 const password = ref('');
+const confirmPassword = ref('');
 const email = ref('');
 const fullName = ref('');
-const department = ref('Cá nhân');
+const department = ref('');
+const showPassword = ref(false);
 const loading = ref(false);
 const errorMsg = ref('');
 const successMsg = ref('');
-const quickAccounts = import.meta.env.DEV ? [
-  { label: 'Admin', user: 'admin', pass: 'Admin@123456', roleDesc: 'Toàn quyền hệ thống' },
-  { label: 'Pháp chế', user: 'phapche', pass: 'Legal@123456', roleDesc: 'Hợp đồng, Luật, Tuân thủ' },
-  { label: 'Kế toán', user: 'ketoan', pass: 'Finance@123456', roleDesc: 'Thời hạn, Kê khai, Cảnh báo' },
-  { label: 'Giám đốc', user: 'viewer', pass: 'Viewer@123456', roleDesc: 'Chỉ xem báo cáo' },
-] : [];
+const isRegister = computed(() => mode.value === 'register');
 
-function fillDemo(acc) {
-  mode.value = 'login';
-  username.value = acc.user;
-  password.value = acc.pass;
+function switchMode(nextMode) {
+  mode.value = nextMode;
   errorMsg.value = '';
   successMsg.value = '';
+  password.value = '';
+  confirmPassword.value = '';
+  showPassword.value = false;
 }
 
 async function handleSubmit() {
   errorMsg.value = '';
   successMsg.value = '';
-  loading.value = true;
 
+  if (isRegister.value && password.value !== confirmPassword.value) {
+    errorMsg.value = 'Mật khẩu xác nhận chưa khớp.';
+    return;
+  }
+
+  loading.value = true;
   try {
-    if (mode.value === 'login') {
+    if (!isRegister.value) {
       const res = await apiRequest('/api/auth/login', {
         method: 'POST',
         skipAuth: true,
@@ -43,26 +46,24 @@ async function handleSubmit() {
       });
       setSession(res.token, res.user);
       emit('authenticated', res.user);
-    } else {
-      const res = await apiRequest('/api/auth/register', {
-        method: 'POST',
-        skipAuth: true,
-        body: {
-          username: username.value.trim(),
-          email: email.value.trim(),
-          fullName: fullName.value.trim(),
-          department: department.value.trim() || 'Cá nhân',
-          password: password.value,
-        },
-      });
-      if (res?.token && res?.user) {
-        setSession(res.token, res.user);
-        emit('authenticated', res.user);
-      } else {
-        mode.value = 'login';
-        successMsg.value = 'Đăng ký thành công! Vui lòng đăng nhập để bắt đầu sử dụng.';
-      }
+      return;
     }
+
+    await apiRequest('/api/auth/register', {
+      method: 'POST',
+      skipAuth: true,
+      body: {
+        username: username.value.trim(),
+        email: email.value.trim(),
+        fullName: fullName.value.trim(),
+        department: department.value.trim(),
+        password: password.value,
+      },
+    });
+    mode.value = 'login';
+    password.value = '';
+    confirmPassword.value = '';
+    successMsg.value = 'Tạo tài khoản thành công. Bạn có thể đăng nhập ngay.';
   } catch (err) {
     errorMsg.value = err.message || 'Không thể xác thực tài khoản.';
   } finally {
@@ -79,57 +80,60 @@ async function handleSubmit() {
           <Scale :size="26" />
         </div>
         <div>
-          <span class="eyebrow">PERSONAL & TEAM LEGAL WORKSPACE</span>
+          <span class="eyebrow">ENTERPRISE LEGAL OPS PLATFORM</span>
           <h1 style="margin: 2px 0 0; font-size: 24px;">LegalFlow</h1>
         </div>
       </div>
 
       <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px;">
-        Đăng nhập hoặc tạo tài khoản mới để sử dụng không gian quản lý hợp đồng, tra cứu văn bản pháp luật và kiểm tra tuân thủ độc lập của riêng bạn.
+        Đăng nhập để quản lý hợp đồng, tuân thủ và quy trình tự động của doanh nghiệp.
       </p>
 
       <div class="tabs" style="margin-bottom: 18px;">
-        <button type="button" :class="{ selected: mode === 'login' }" @click="mode = 'login'; errorMsg = ''; successMsg = ''">
+        <button type="button" :class="{ selected: mode === 'login' }" @click="switchMode('login')">
           <LogIn :size="15" /> Đăng nhập
         </button>
-        <button type="button" :class="{ selected: mode === 'register' }" @click="mode = 'register'; errorMsg = ''; successMsg = ''">
-          <UserPlus :size="15" /> Đăng ký tài khoản
+        <button type="button" :class="{ selected: isRegister }" @click="switchMode('register')">
+          <UserPlus :size="15" /> Đăng ký
         </button>
       </div>
 
       <form class="login-form" @submit.prevent="handleSubmit">
         <label>
-          <span>Tên đăng nhập {{ mode === 'login' ? 'hoặc Email' : '' }}</span>
+          <span>{{ isRegister ? 'Tên đăng nhập' : 'Tên đăng nhập hoặc email' }}</span>
           <div class="input-with-icon">
             <User :size="16" />
             <input
               v-model="username"
               type="text"
               required
-              maxlength="50"
+              :minlength="isRegister ? 3 : 3"
+              :maxlength="isRegister ? 50 : 255"
+              :pattern="isRegister ? '[A-Za-z0-9._-]{3,50}' : undefined"
               autocomplete="username"
-              placeholder="Nhập tên đăng nhập..."
+              :placeholder="isRegister ? 'Ví dụ: nguyenvana' : 'Nhập tên đăng nhập hoặc email'"
+              :title="isRegister ? 'Dùng 3–50 ký tự chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.' : ''"
             />
           </div>
         </label>
 
-        <template v-if="mode === 'register'">
+        <template v-if="isRegister">
           <label>
             <span>Họ và tên</span>
-            <input v-model="fullName" type="text" required minlength="2" maxlength="255" placeholder="Nguyễn Văn A" />
+            <input v-model="fullName" type="text" required minlength="2" maxlength="120" autocomplete="name" placeholder="Nguyễn Văn A" />
           </label>
           <label>
             <span>Email</span>
             <div class="input-with-icon">
               <Mail :size="16" />
-              <input v-model="email" type="email" required maxlength="255" autocomplete="email" placeholder="ten@example.com" />
+              <input v-model="email" type="email" required maxlength="255" autocomplete="email" placeholder="ten@congty.vn" />
             </div>
           </label>
           <label>
-            <span>Tổ chức / Cá nhân (tùy chọn)</span>
+            <span>Phòng ban <small class="muted">(không bắt buộc)</small></span>
             <div class="input-with-icon">
               <Building2 :size="16" />
-              <input v-model="department" type="text" maxlength="150" placeholder="Cá nhân hoặc tên tổ chức" />
+              <input v-model="department" type="text" maxlength="150" autocomplete="organization-title" placeholder="Phòng ban của bạn" />
             </div>
           </label>
         </template>
@@ -140,42 +144,39 @@ async function handleSubmit() {
             <Lock :size="16" />
             <input
               v-model="password"
-              type="password"
+              :type="showPassword ? 'text' : 'password'"
               required
-              :minlength="mode === 'register' ? 8 : undefined"
+              minlength="8"
               maxlength="128"
-              :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
-              :placeholder="mode === 'register' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu...'"
+              :autocomplete="isRegister ? 'new-password' : 'current-password'"
+              placeholder="Ít nhất 8 ký tự"
             />
+            <button class="icon-button" type="button" :aria-label="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'" @click="showPassword = !showPassword">
+              <EyeOff v-if="showPassword" :size="16" />
+              <Eye v-else :size="16" />
+            </button>
           </div>
         </label>
 
+        <label v-if="isRegister">
+          <span>Xác nhận mật khẩu</span>
+          <div class="input-with-icon">
+            <Lock :size="16" />
+            <input v-model="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Nhập lại mật khẩu" />
+          </div>
+        </label>
+
+        <p v-if="isRegister" class="muted" style="margin: -2px 0 0; font-size: 12px;">
+          Tài khoản đăng ký mới có quyền <b>Người dùng</b>. Chỉ Admin được cấp quyền quản trị.
+        </p>
         <p v-if="errorMsg" class="form-error" role="alert">{{ errorMsg }}</p>
         <p v-if="successMsg" class="form-success" role="status">{{ successMsg }}</p>
 
         <button type="submit" class="button primary" style="width: 100%; justify-content: center;" :disabled="loading">
           <ShieldCheck :size="17" />
-          {{ loading ? 'Đang xác thực...' : (mode === 'login' ? 'Đăng nhập hệ thống' : 'Tạo tài khoản mới') }}
+          {{ loading ? 'Đang xử lý...' : (isRegister ? 'Tạo tài khoản Người dùng' : 'Đăng nhập') }}
         </button>
       </form>
-
-      <div v-if="mode === 'login' && quickAccounts.length" class="quick-accounts">
-        <small class="muted" style="display: block; margin-bottom: 8px; font-weight: 600;">
-          Tài khoản phân quyền mẫu (xác thực thực tế trên PostgreSQL):
-        </small>
-        <div class="quick-accounts-grid">
-          <button
-            v-for="acc in quickAccounts"
-            :key="acc.user"
-            type="button"
-            class="quick-acc-btn"
-            @click="fillDemo(acc)"
-          >
-            <b>{{ acc.label }} (<code>{{ acc.user }}</code>)</b>
-            <small>{{ acc.roleDesc }}</small>
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 </template>

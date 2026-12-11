@@ -93,9 +93,10 @@ const current = computed(() => {
 const roleLabel = computed(() => {
   const map = {
     admin: 'Quản trị viên (Admin)',
-    legal: 'Chuyên viên Pháp chế',
-    finance: 'Kế toán & Tuân thủ',
-    viewer: 'Chỉ xem (Viewer)',
+    user: 'Người dùng',
+    legal: 'Người dùng',
+    finance: 'Người dùng',
+    viewer: 'Người dùng',
   };
   return map[authState.user?.role] || authState.user?.role || '';
 });
