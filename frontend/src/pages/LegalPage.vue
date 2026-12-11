@@ -495,7 +495,11 @@ async function confirmDeleteLaw() {
 }
 
 function getResearchWordCount(law) {
-  return String(law?.researchContent || "").trim().split(/\s+/).filter(Boolean).length;
+  return getLawSourceContent(law).trim().split(/\s+/).filter(Boolean).length;
+}
+
+function getLawSourceContent(law) {
+  return String(law?.researchContent || law?.content || "").trim();
 }
 
 function formatLawDate(value) {
@@ -686,6 +690,8 @@ async function handleManualAdd() {
     impactLevel: manualForm.value.impactLevel || "medium",
     actionRequired: manualForm.value.actionRequired || "",
     content: manualForm.value.content || "",
+    researchContent: manualForm.value.content || "",
+    researchSources: [],
     source: editingLawId.value ? (existingLaw?.source || "Nhập thủ công") : "Nhập thủ công / Tải file",
   });
 
@@ -1144,9 +1150,9 @@ async function runFullImpactScan() {
               <Search :size="16" />
               <b>Nội dung nguồn</b>
             </div>
-            <span class="badge" :class="selectedLaw.researchContent ? 'success' : 'neutral'">
+            <span class="badge" :class="getLawSourceContent(selectedLaw) ? 'success' : 'neutral'">
               {{
-                selectedLaw.researchContent
+                getLawSourceContent(selectedLaw)
                   ? `${getResearchWordCount(selectedLaw).toLocaleString("vi-VN")} từ`
                   : "Chưa có nội dung"
               }}
@@ -1172,9 +1178,9 @@ async function runFullImpactScan() {
                 </a>
               </li>
             </ul>
-            <details v-if="selectedLaw.researchContent" class="research-excerpts">
+            <details v-if="getLawSourceContent(selectedLaw)" class="research-excerpts">
               <summary>Xem nội dung đã lưu</summary>
-              <pre>{{ selectedLaw.researchContent }}</pre>
+              <pre>{{ getLawSourceContent(selectedLaw) }}</pre>
             </details>
           </section>
         </div>
