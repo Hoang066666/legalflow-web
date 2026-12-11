@@ -12,9 +12,16 @@ const { checkN8nHealth, createWorkflowsRouter } = require('./src/routes/workflow
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const vercelOrigins = [
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+  process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+];
+
 const rawAllowedOrigins = [
   process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'),
   process.env.FRONTEND_URL || '',
+  ...vercelOrigins,
 ].join(',');
 
 const allowedOrigins = new Set(
