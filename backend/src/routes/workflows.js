@@ -229,6 +229,24 @@ const WORKFLOW_CATALOG = [
 
 const WORKFLOW_MAP = new Map(WORKFLOW_CATALOG.map((w) => [w.code, w]));
 
+function toByteStringHeader(value) {
+  const str = String(value ?? '');
+  return /^[\x00-\xff]*$/.test(str) ? str : encodeURIComponent(str);
+}
+
+function getValidatedHeaderSecret(envName) {
+  const value = process.env[envName]?.trim();
+  if (!value) return '';
+  if (!/^[\x00-\xff]+$/.test(value)) {
+    throw new HttpError(
+      500,
+      `Biến môi trường ${envName} trên máy chủ chứa ký tự không hợp lệ (có dấu tiếng Việt hoặc Unicode). Vui lòng kiểm tra và nhập lại đúng giá trị trên Vercel.`,
+      'INVALID_SERVER_CONFIG',
+    );
+  }
+  return value;
+}
+
 function getN8nBaseUrl() {
   return (process.env.N8N_URL || process.env.N8N_INTERNAL_URL || 'http://n8n:5678').replace(/\/+$/, '');
 }
@@ -424,14 +442,16 @@ function createWorkflowsRouter() {
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'x-legalflow-triggered-by': req.user.username,
-      ...(userId ? { 'x-legalflow-user-id': userId } : {}),
+      'x-legalflow-triggered-by': toByteStringHeader(req.user.username),
+      ...(userId ? { 'x-legalflow-user-id': toByteStringHeader(userId) } : {}),
     };
-    if (process.env.N8N_WEBHOOK_SECRET?.trim()) {
-      headers['x-n8n-webhook-secret'] = process.env.N8N_WEBHOOK_SECRET.trim();
+    const webhookSecret = getValidatedHeaderSecret('N8N_WEBHOOK_SECRET');
+    if (webhookSecret) {
+      headers['x-n8n-webhook-secret'] = webhookSecret;
     }
-    if (process.env.INTERNAL_API_SECRET?.trim()) {
-      headers['x-legalflow-internal-key'] = process.env.INTERNAL_API_SECRET.trim();
+    const internalSecret = getValidatedHeaderSecret('INTERNAL_API_SECRET');
+    if (internalSecret) {
+      headers['x-legalflow-internal-key'] = internalSecret;
     }
 
     let n8nResp;
