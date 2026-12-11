@@ -540,6 +540,29 @@ const stats = computed(() => {
   };
 });
 
+const legalPipeline = computed(() => {
+  const sourceReady = (law) => String(law.researchContent || '').trim().length >= 300;
+  return {
+    collected: laws.value.filter(sourceReady).length,
+    summarized: laws.value.filter((law) => law.summaryStatus === 'SUMMARIZED').length,
+    scanned: laws.value.filter((law) => Boolean(law.impactScannedAt)).length,
+    nextSummary: laws.value.find((law) => sourceReady(law) && law.summaryStatus !== 'SUMMARIZED') || null,
+  };
+});
+
+function runNextLegalStep(step) {
+  if (step === 'collect') {
+    openSearchLawModal();
+    return;
+  }
+  if (step === 'summarize') {
+    if (legalPipeline.value.nextSummary) runWf08Summary(legalPipeline.value.nextSummary);
+    else showToast('Chưa có văn bản đủ nội dung nguồn để chạy WF08. Hãy thu thập nội dung bằng WF07 trước.');
+    return;
+  }
+  runFullImpactScan();
+}
+
 function getImpactBadge(level) {
   switch (level) {
     case "high":
@@ -784,6 +807,33 @@ async function runFullImpactScan() {
       </div>
     </section>
 
+    <section class="legal-flow-panel panel" aria-label="Tiến độ Radar Pháp luật WF07 đến WF09">
+      <div class="legal-flow-heading">
+        <div>
+          <span class="eyebrow">LUỒNG 3 · RADAR PHÁP LUẬT</span>
+          <h3>Thu thập → Tóm tắt → Quét tác động</h3>
+          <p class="muted">Theo dõi tiến độ từng văn bản; nội dung nguồn được trích xuất qua WF07 trước khi WF08 phân tích.</p>
+        </div>
+      </div>
+      <div class="legal-flow-steps">
+        <article class="legal-flow-step">
+          <div class="legal-flow-step-top"><span class="legal-flow-code">WF07</span><span class="legal-flow-count">{{ legalPipeline.collected }}/{{ stats.total }} có nội dung nguồn</span></div>
+          <b>Thu thập văn bản</b>
+          <button class="button secondary" :disabled="!canEditLegal || isApiSearching || isApiIngesting" @click="runNextLegalStep('collect')">{{ isApiSearching || isApiIngesting ? 'Đang thu thập…' : 'Tìm văn bản mới' }}</button>
+        </article>
+        <article class="legal-flow-step">
+          <div class="legal-flow-step-top"><span class="legal-flow-code">WF08</span><span class="legal-flow-count">{{ legalPipeline.summarized }}/{{ stats.total }} đã tóm tắt</span></div>
+          <b>Tóm tắt có dẫn chứng</b>
+          <button class="button secondary" :disabled="!canEditLegal || isWf08Running || !legalPipeline.nextSummary" @click="runNextLegalStep('summarize')">{{ isWf08Running ? 'Đang tóm tắt…' : legalPipeline.nextSummary ? 'Tóm tắt ' + legalPipeline.nextSummary.code : 'Chưa có văn bản chờ' }}</button>
+        </article>
+        <article class="legal-flow-step">
+          <div class="legal-flow-step-top"><span class="legal-flow-code">WF09</span><span class="legal-flow-count">{{ legalPipeline.scanned }}/{{ stats.total }} đã quét</span></div>
+          <b>Quét tác động hợp đồng</b>
+          <button class="button secondary" :disabled="!canEditLegal || isScanning || !stats.total" @click="runNextLegalStep('impact')">{{ isScanning ? 'Đang quét…' : 'Quét các văn bản' }}</button>
+        </article>
+      </div>
+    </section>
+
     <transition name="fade">
       <div v-if="scanResults" class="panel scan-results-panel">
         <div class="section-head">
@@ -951,8 +1001,13 @@ async function runFullImpactScan() {
               </td>
               <td data-label="Tác động">
                 <span :class="['badge', getImpactBadge(getLawImpactLevel(law)).tone]">
-                    {{ getImpactBadge(getLawImpactLevel(law)).label }}
+                  {{ getImpactBadge(getLawImpactLevel(law)).label }}
                 </span>
+                <div class="legal-row-progress" aria-label="Tiến độ WF07 đến WF09">
+                  <span :class="{ done: String(law.researchContent || '').trim().length >= 300 }">WF07</span>
+                  <span :class="{ done: law.summaryStatus === 'SUMMARIZED' }">WF08</span>
+                  <span :class="{ done: Boolean(law.impactScannedAt) }">WF09</span>
+                </div>
               </td>
               <td data-label="Hợp đồng">
                 <div v-if="law.impactScannedAt && law.affectedContractCount">
@@ -2455,4 +2510,18 @@ async function runFullImpactScan() {
     justify-content: flex-start;
   }
 }
+.legal-flow-panel { margin: 14px 0; }
+.legal-flow-heading h3 { margin: 3px 0; }
+.legal-flow-heading p { margin: 0; font-size: 12px; }
+.legal-flow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.legal-flow-step { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 13px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.legal-flow-step-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.legal-flow-code { padding: 2px 7px; border-radius: 999px; color: var(--color-primary-hover); background: var(--color-primary-soft); font-size: 10px; font-weight: 800; }
+.legal-flow-count { color: var(--color-text-muted); font-size: 11px; }
+.legal-flow-step > b { font-size: 13px; }
+.legal-flow-step .button { align-self: flex-start; min-height: 32px; padding: 5px 10px; font-size: 11px; }
+.legal-row-progress { display: flex; gap: 4px; margin-top: 6px; }
+.legal-row-progress span { padding: 2px 5px; border: 1px solid var(--color-border); border-radius: 5px; color: var(--color-text-subtle); font-size: 9px; font-weight: 700; }
+.legal-row-progress span.done { color: var(--color-accent-emerald); border-color: rgba(52, 211, 153, .45); background: rgba(52, 211, 153, .08); }
+@media (max-width: 720px) { .legal-flow-steps { grid-template-columns: 1fr; } }
 </style>

@@ -1,3 +1,37 @@
+export function groupPdfTextRows(items) {
+  const rows = [];
+  const unpositioned = [];
+  for (const item of items) {
+    if (!('str' in item) || !item.str?.trim()) continue;
+    const x = Number(item.transform?.[4]);
+    const y = Number(item.transform?.[5]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      unpositioned.push(item.str);
+      continue;
+    }
+    let row = rows.find((candidate) => Math.abs(candidate.y - y) <= 2.5);
+    if (!row) {
+      row = { y, items: [] };
+      rows.push(row);
+    }
+    row.items.push({ x, text: item.str });
+  }
+
+  const lines = rows
+    .sort((a, b) => b.y - a.y)
+    .map((row) => row.items
+      .sort((a, b) => a.x - b.x)
+      .map((part) => part.text)
+      .join(' ')
+      .replace(/\s+([,.;:!?%])/g, '$1')
+      .replace(/([([{])\s+/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter(Boolean);
+  if (unpositioned.length) lines.push(unpositioned.join(' ').trim());
+  return lines;
+}
+
 export async function parseDocument(file) {
   const extension = file.name.split('.').pop().toLowerCase();
   const arrayBuffer = await file.arrayBuffer();
@@ -40,9 +74,7 @@ export async function parseDocument(file) {
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
           const page = await pdf.getPage(pageNum);
           const textContent = await page.getTextContent();
-          const pageString = textContent.items
-            .map((item) => ('str' in item ? item.str : ''))
-            .join(' ');
+          const pageString = groupPdfTextRows(textContent.items).join('\n');
           pageTexts.push(pageString.trim());
         }
 

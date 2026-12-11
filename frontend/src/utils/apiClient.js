@@ -22,10 +22,9 @@ export const authState = reactive({
 
 export const isAuthenticated = computed(() => Boolean(authState.token && authState.user));
 export const userRole = computed(() => authState.user?.role || '');
-export const canEditLegal = computed(() => ['admin', 'legal'].includes(userRole.value));
-export const canEditFinance = computed(() => ['admin', 'legal', 'finance'].includes(userRole.value));
+export const canEditLegal = computed(() => ['admin', 'user'].includes(userRole.value));
+export const canEditFinance = computed(() => ['admin', 'user'].includes(userRole.value));
 export const isAdmin = computed(() => userRole.value === 'admin');
-export const isViewerOnly = computed(() => userRole.value === 'viewer');
 
 export function setSession(token, user) {
   authState.token = token || '';

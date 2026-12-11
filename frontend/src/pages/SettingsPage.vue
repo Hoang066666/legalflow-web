@@ -26,7 +26,7 @@ const pwdBusy = ref(false);
 const users = ref([]);
 const usersLoading = ref(false);
 const showCreateUser = ref(false);
-const newUser = ref({ username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'legal', password: '' });
+const newUser = ref({ username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'user', password: '' });
 const adminMsg = ref('');
 const adminErr = ref('');
 
@@ -119,7 +119,7 @@ async function createUser() {
   adminMsg.value = '';
   try {
     await apiRequest('/api/users', { method: 'POST', body: newUser.value });
-    newUser.value = { username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'legal', password: '' };
+    newUser.value = { username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'user', password: '' };
     showCreateUser.value = false;
     await loadUsers();
     adminMsg.value = 'Đã tạo tài khoản người dùng mới trên PostgreSQL.';
@@ -281,7 +281,7 @@ async function confirmRestoreDatabase() {
         <div class="section-head">
           <div>
             <h3>Quản lý tài khoản & Phân quyền (Admin)</h3>
-            <p class="muted">Quản trị viên có thể tạo mới, phân vai trò (Admin / Pháp chế / Kế toán / Chỉ xem) hoặc khóa tài khoản.</p>
+            <p class="muted">Quản trị viên có thể tạo tài khoản, cấp quyền Admin / Người dùng hoặc khóa tài khoản.</p>
           </div>
           <button class="button primary" @click="showCreateUser = !showCreateUser">
             <UserPlus :size="15" /> Tạo tài khoản
@@ -295,10 +295,8 @@ async function confirmRestoreDatabase() {
             <input v-model="newUser.email" type="email" required placeholder="Email công việc" />
             <input v-model="newUser.department" placeholder="Phòng ban" />
             <select v-model="newUser.role">
+              <option value="user">Người dùng</option>
               <option value="admin">Admin</option>
-              <option value="legal">Pháp chế (legal)</option>
-              <option value="finance">Kế toán & Kê khai (finance)</option>
-              <option value="viewer">Chỉ xem (viewer)</option>
             </select>
             <input v-model="newUser.password" type="password" minlength="8" required placeholder="Mật khẩu (>= 8 ký tự)" />
           </div>
@@ -331,10 +329,8 @@ async function confirmRestoreDatabase() {
                     :disabled="u.id === authState.user?.id"
                     @change="updateUserField(u, { role: $event.target.value })"
                   >
-                    <option value="admin">admin</option>
-                    <option value="legal">legal</option>
-                    <option value="finance">finance</option>
-                    <option value="viewer">viewer</option>
+                    <option value="user">Người dùng</option>
+                    <option value="admin">Admin</option>
                   </select>
                 </td>
                 <td>

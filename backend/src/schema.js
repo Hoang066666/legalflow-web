@@ -356,65 +356,14 @@ async function seedDefaultUsers() {
   if (rows[0]?.cnt > 0) return;
 
   const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD?.trim();
-  if (process.env.NODE_ENV === 'production' && (!adminPassword || adminPassword.length < 12)) {
-    throw new Error('Production deployment requires DEFAULT_ADMIN_PASSWORD with at least 12 characters before creating the first admin user.');
+  if (!adminPassword || adminPassword.length < 12) {
+    throw new Error('Thiếu DEFAULT_ADMIN_PASSWORD đủ mạnh (ít nhất 12 ký tự) để tạo tài khoản Admin đầu tiên.');
   }
-  if (process.env.NODE_ENV === 'production') {
-    await pool.query(
-      `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ('usr-admin', 'admin', 'admin@legalflow.local', 'Quản trị viên Hệ thống', 'admin', 'Quản trị', $1, true)`,
-      [hashPassword(adminPassword)],
-    );
-    return;
-  }
-
-  const defaultUsers = [
-    {
-      id: 'usr-admin',
-      username: 'admin',
-      email: 'admin@legalflow.local',
-      fullName: 'Đạt · Quản trị viên Hệ thống',
-      role: 'admin',
-      department: 'Ban Điều hành & Công nghệ',
-      password: adminPassword,
-    },
-    {
-      id: 'usr-legal',
-      username: 'phapche',
-      email: 'phapche@legalflow.local',
-      fullName: 'Sang · Chuyên viên Pháp chế',
-      role: 'legal',
-      department: 'Phòng Pháp chế & Hợp đồng',
-      password: process.env.DEFAULT_LEGAL_PASSWORD?.trim() || 'Legal@123456',
-    },
-    {
-      id: 'usr-finance',
-      username: 'ketoan',
-      email: 'ketoan@legalflow.local',
-      fullName: 'Hoàng · Tuân thủ & Kê khai',
-      role: 'finance',
-      department: 'Phòng Kế toán & Tuân thủ',
-      password: process.env.DEFAULT_FINANCE_PASSWORD?.trim() || 'Finance@123456',
-    },
-    {
-      id: 'usr-viewer',
-      username: 'viewer',
-      email: 'giamdoc@legalflow.local',
-      fullName: 'Ban Giám đốc (Chỉ xem)',
-      role: 'viewer',
-      department: 'Ban Giám đốc',
-      password: process.env.DEFAULT_VIEWER_PASSWORD?.trim() || 'Viewer@123456',
-    },
-  ];
-
-  for (const user of defaultUsers) {
-    await pool.query(
-      `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-       ON CONFLICT (username) DO NOTHING`,
-      [user.id, user.username, user.email, user.fullName, user.role, user.department, hashPassword(user.password)],
-    );
-  }
+  await pool.query(
+    `INSERT INTO users (id, username, email, full_name, role, department, password_hash, is_active)
+     VALUES ('usr-admin', 'admin', 'admin@legalflow.local', 'Quản trị viên hệ thống', 'admin', 'Quản trị', $1, true)`,
+    [hashPassword(adminPassword)],
+  );
 }
 
 async function seedDefaultTemplates() {
@@ -483,7 +432,7 @@ async function ensureSchema() {
       username VARCHAR(80) UNIQUE NOT NULL,
       email VARCHAR(255) UNIQUE NOT NULL,
       full_name VARCHAR(255) NOT NULL,
-      role VARCHAR(30) NOT NULL DEFAULT 'legal' CHECK (role IN ('admin', 'legal', 'finance', 'viewer')),
+      role VARCHAR(30) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
       department VARCHAR(150) DEFAULT 'Phòng Pháp chế',
       password_hash TEXT NOT NULL,
       is_active BOOLEAN NOT NULL DEFAULT true,
@@ -491,6 +440,11 @@ async function ensureSchema() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // Migrate former department roles into the single standard user role.
+  await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+  await pool.query(`UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user')`);
+  await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'))`);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (

@@ -12,7 +12,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đạt · Nhóm trưởng',
     page: 'upload',
     webhookPath: 'legalflow-wf01-v3',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Nhận nội dung tài liệu (TXT/DOCX/PDF đã tách chữ), chuẩn hóa đánh số dòng và lưu tài liệu nguồn.',
     steps: [
       'Nhận tệp/văn bản qua Webhook',
@@ -29,7 +29,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đạt · Nhóm trưởng',
     page: 'upload',
     webhookPath: 'legalflow-wf02-v3',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Bóc tách văn bản hợp đồng thành cấu trúc Điều 1..N kèm số dòng bắt đầu/kết thúc và lưu vào bảng contract_clauses.',
     steps: [
       'Nhận danh sách dòng đã chuẩn hóa từ WF01',
@@ -46,7 +46,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đạt · Nhóm trưởng',
     page: 'contracts',
     webhookPath: 'legalflow-wf03-groq-v1',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Sử dụng AI Groq rà soát các điều khoản bất lợi, trần phạt vượt luật định hoặc thiếu điều khoản trọng yếu và lưu vào contract_risk_reviews.',
     steps: [
       'Nhận danh sách điều khoản hợp đồng',
@@ -63,7 +63,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đan Trường · Soạn thảo & Quản lý',
     page: 'studio',
     webhookPath: 'wf04-contract-draft-v2',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Nạp mẫu hợp đồng từ contract_templates, ánh xạ biến thông tin các bên và tạo bản nháp lưu vào contract_drafts.',
     steps: [
       'Đọc template từ public.contract_templates',
@@ -80,7 +80,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đan Trường · Soạn thảo & Quản lý',
     page: 'studio',
     webhookPath: 'legalflow-wf05-summary-v2',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Tóm tắt nội dung cốt lõi, trích xuất quyền/nghĩa vụ, đánh giá mức rủi ro sơ bộ và lưu vào contract_summaries.',
     steps: [
       'Nạp nội dung từ contractId/draftId hoặc văn bản nhập tay',
@@ -97,7 +97,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Đan Trường · Soạn thảo & Quản lý',
     page: 'studio',
     webhookPath: 'legalflow-wf06-compare',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Đối chiếu 2 phiên bản hợp đồng/bản nháp, liệt kê điều khoản thêm/xóa/sửa, đánh giá tác động rủi ro và lưu vào contract_comparisons.',
     steps: [
       'Tải nội dung V1 và V2 từ DB hoặc văn bản trực tiếp',
@@ -114,7 +114,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Sang · Theo dõi pháp luật',
     page: 'laws',
     webhookPath: 'wf07-legal-collection',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Đồng bộ chi tiết văn bản từ dulieuphapluat.vn, trích xuất nguồn chính thống qua Tavily và lưu vào bảng laws.',
     steps: [
       'Lấy chi tiết văn bản qua Backend API /api/legal-documents',
@@ -131,7 +131,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Sang · Theo dõi pháp luật',
     page: 'laws',
     webhookPath: 'wf08-law-summary',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Tóm tắt văn bản đã trích xuất bằng GroqCloud, đối chiếu trích dẫn nguyên văn từ nguồn Tavily và lưu vào bảng laws.',
     steps: [
       'Tải nội dung đã xác minh từ PostgreSQL',
@@ -148,7 +148,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Sang · Theo dõi pháp luật',
     page: 'laws',
     webhookPath: 'wf09-impact-analysis',
-    allowedRoles: ['admin', 'legal'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Quét danh mục hợp đồng đang hiệu lực đối chiếu văn bản luật mới, phân loại HIGH/MEDIUM/LOW và gửi cảnh báo rủi ro cao sang WF12.',
     steps: [
       'Lấy ngữ cảnh luật & danh sách hợp đồng đang hiệu lực',
@@ -165,7 +165,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Hoàng · Tuân thủ & Thời hạn',
     page: 'compliance',
     webhookPath: 'wf10-compliance-check',
-    allowedRoles: ['admin', 'legal', 'finance'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Kiểm tra hợp đồng theo bộ tiêu chí pháp lý (trần phạt 8%, VNĐ, thẩm quyền ký, NDA...) và lưu vào contract_compliance_checks.',
     steps: [
       'Nhận nội dung hợp đồng và bộ tiêu chí đánh giá',
@@ -182,7 +182,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Hoàng · Tuân thủ & Thời hạn',
     page: 'deadlines',
     webhookPath: 'wf11-deadlines-extract',
-    allowedRoles: ['admin', 'legal', 'finance'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Trích xuất mốc thanh toán, nghiệm thu, bảo hành, gia hạn và đồng bộ danh sách nghĩa vụ vào contract_obligations.',
     steps: [
       'Nhận nội dung hợp đồng hoặc yêu cầu đồng bộ',
@@ -199,7 +199,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Hoàng · Tuân thủ & Thời hạn',
     page: 'reports',
     webhookPath: 'wf12-alert-ingestion',
-    allowedRoles: ['admin', 'legal', 'finance'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Tổng hợp cảnh báo từ tuân thủ (WF10), thời hạn (WF11), tác động luật (WF09) và kê khai (WF14) vào contract_alerts và tạo báo cáo điều hành.',
     steps: [
       'Quét nghĩa vụ quá hạn/sắp hạn, vi phạm tuân thủ, tác động luật và kê khai',
@@ -216,7 +216,7 @@ const WORKFLOW_CATALOG = [
     owner: 'Hoàng · Tuân thủ & Thời hạn',
     page: 'declarations',
     webhookPath: 'wf14-declarations-check',
-    allowedRoles: ['admin', 'legal', 'finance'],
+      allowedRoles: ['admin', 'user'],
     purpose: 'Kiểm tra đủ tài liệu đính kèm của hồ sơ kê khai định kỳ, tính số ngày còn lại theo UTC+7 và đẩy cảnh báo quá hạn/sắp hạn.',
     steps: [
       'Đọc danh sách tờ khai từ mandatory_declarations',
@@ -346,7 +346,7 @@ function createWorkflowsRouter() {
   }));
 
   // Secured n8n workflow execution gateway
-  router.post('/api/workflows/:code/execute', requireAuth, requireRole('admin', 'legal', 'finance'), asyncRoute(async (req, res) => {
+  router.post('/api/workflows/:code/execute', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const wf = WORKFLOW_MAP.get(code);
     if (!wf) {
