@@ -9,6 +9,8 @@ const { createStudioRouter } = require('./src/routes/studio');
 const { createLawsRouter } = require('./src/routes/laws');
 const { createComplianceRouter } = require('./src/routes/compliance');
 const { checkN8nHealth, createWorkflowsRouter } = require('./src/routes/workflows');
+const { createAssistantRouter } = require('./src/routes/assistant');
+const { checkAiHealth, getAiWorkflowMode } = require('./src/aiClient');
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -55,27 +57,29 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '15mb' }));
 
-// Health endpoints remain public for container healthchecks & CI smoke checks
-app.get('/health', asyncRoute(async (_req, res) => {
+async function buildHealthPayload() {
   await pool.query('SELECT 1');
-  const n8n = await checkN8nHealth();
-  res.json({
+  const [n8n, ai] = await Promise.all([checkN8nHealth(), checkAiHealth()]);
+  const automationMode = getAiWorkflowMode();
+  return {
     ok: true,
     service: 'legalflow-api',
     database: 'postgresql',
     n8n: n8n.online,
-  });
+    aiEngine: ai.online,
+    aiModelVersion: ai.modelVersion,
+    automationMode,
+    automationReady: Boolean(n8n.online || (ai.online && automationMode !== 'n8n_only')),
+  };
+}
+
+// Health endpoints remain public for container healthchecks & CI smoke checks
+app.get('/health', asyncRoute(async (_req, res) => {
+  res.json(await buildHealthPayload());
 }));
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
-  await pool.query('SELECT 1');
-  const n8n = await checkN8nHealth();
-  res.json({
-    ok: true,
-    service: 'legalflow-api',
-    database: 'postgresql',
-    n8n: n8n.online,
-  });
+  res.json(await buildHealthPayload());
 }));
 
 // Authenticate Bearer sessions or trusted internal n8n calls
@@ -98,6 +102,7 @@ app.use(createStudioRouter());
 app.use(createLawsRouter());
 app.use(createComplianceRouter());
 app.use(createWorkflowsRouter());
+app.use(createAssistantRouter());
 
 // 404 fallback for unknown /api routes
 app.use('/api', (_req, _res, next) => {

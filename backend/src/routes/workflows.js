@@ -2,6 +2,9 @@ const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, writeAuditLog } = require('../db');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
+const { checkAiHealth, getAiWorkflowMode } = require('../aiClient');
+const { AI_WORKFLOW_CODES, executeAiWorkflow } = require('../aiWorkflows');
+const { ingestLawByApiDocId } = require('./laws');
 
 const WORKFLOW_CATALOG = [
   {
@@ -335,8 +338,9 @@ function createWorkflowsRouter() {
 
   router.get('/api/workflows/catalog', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
-    const [n8nHealth, latestRunsRes, recentRunsRes] = await Promise.all([
+    const [n8nHealth, aiHealth, latestRunsRes, recentRunsRes] = await Promise.all([
       checkN8nHealth(),
+      checkAiHealth(),
       pool.query(`
         SELECT DISTINCT ON (workflow_code)
           id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
@@ -366,12 +370,15 @@ function createWorkflowsRouter() {
     const latestByCode = new Map(latestRunsRes.rows.map((r) => [r.workflowCode, r]));
     const workflows = WORKFLOW_CATALOG.map((wf) => ({
       ...wf,
+      aiSupported: AI_WORKFLOW_CODES.has(wf.code),
       lastRun: latestByCode.get(wf.code) || null,
     }));
 
     res.json({
       n8n: n8nHealth,
-      note: 'Hệ thống định nghĩa 13 luồng nghiệp vụ từ WF01–WF12 và WF14 (mã WF13 không được sử dụng trong kiến trúc).',
+      aiEngine: aiHealth,
+      mode: getAiWorkflowMode(),
+      note: 'Hệ thống hỗ trợ 13 luồng nghiệp vụ WF01–WF12 và WF14 (tích hợp AI tự huấn luyện cục bộ thay/dự phòng cho Groq).',
       workflows,
       recentRuns: recentRunsRes.rows,
     });
@@ -437,6 +444,79 @@ function createWorkflowsRouter() {
       ],
     );
 
+    const mode = getAiWorkflowMode();
+    const canUseAi = AI_WORKFLOW_CODES.has(code) && mode !== 'n8n_only';
+    const hasConfiguredN8n = Boolean(String(process.env.N8N_URL || process.env.N8N_INTERNAL_URL || '').trim());
+
+    async function completeRunWithResult(resultData, engineName, logSummary) {
+      const durationMs = Date.now() - startedMs;
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'SUCCESS', output_summary = $2::jsonb, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, summarizeJsonForDb(resultData, 16000), durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTED', 'SUCCESS', `${logSummary} (${durationMs}ms)`, {
+        runId,
+        engine: engineName,
+        by: req.user.username,
+      }, userId);
+      return res.json({
+        ok: true,
+        runId,
+        workflowCode: code,
+        engine: engineName,
+        durationMs,
+        data: resultData,
+      });
+    }
+
+    async function completeWithAi() {
+      const aiResult = await executeAiWorkflow(code, payload, {
+        userId,
+        username: req.user.username,
+      });
+      return completeRunWithResult(aiResult, 'legalflow-ai', `Thực thi ${code} thành công qua AI tự huấn luyện`);
+    }
+
+    async function completeLocalWf07() {
+      const wf07Result = await ingestLawByApiDocId(payload.apiDocId, userId, req.user.username);
+      return completeRunWithResult(wf07Result, 'legalflow-backend', 'Thực thi WF07 thành công qua Backend Tavily/API');
+    }
+
+    async function failWorkflowRun(errMsg, outputSummary = null) {
+      const durationMs = Date.now() - startedMs;
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'FAILED', error_message = $2, output_summary = $3::jsonb, duration_ms = $4, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, errMsg, outputSummary ? summarizeJsonForDb(outputSummary, 16000) : null, durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
+    }
+
+    if (code === 'WF07' && mode !== 'n8n_only' && !hasConfiguredN8n) {
+      try {
+        return await completeLocalWf07();
+      } catch (wf07Err) {
+        await failWorkflowRun(wf07Err.message);
+        throw wf07Err;
+      }
+    }
+
+    if (canUseAi && mode === 'ai_primary') {
+      try {
+        return await completeWithAi();
+      } catch (aiErr) {
+        if (aiErr?.code === 'AI_SERVICE_UNREACHABLE' && hasConfiguredN8n) {
+          console.warn(`[${code}] AI Service unreachable, attempting n8n fallback:`, aiErr.message);
+        } else {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
+    }
+
     const n8nBaseUrl = getN8nBaseUrl();
     const targetUrl = `${n8nBaseUrl}/webhook/${wf.webhookPath}`;
     const headers = {
@@ -465,19 +545,28 @@ function createWorkflowsRouter() {
       });
       rawText = await n8nResp.text();
     } catch (err) {
-      const durationMs = Date.now() - startedMs;
+      if (code === 'WF07' && mode !== 'n8n_only') {
+        try {
+          return await completeLocalWf07();
+        } catch (wf07Err) {
+          await failWorkflowRun(wf07Err.message);
+          throw wf07Err;
+        }
+      }
+      if (canUseAi) {
+        try {
+          return await completeWithAi();
+        } catch (aiErr) {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
       const isTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
       const errMsg = isTimeout
         ? `Webhook ${code} quá thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
         : `Không kết nối được n8n Engine tại ${n8nBaseUrl} (${err.cause?.code || err.message}).`;
 
-      await pool.query(
-        `UPDATE workflow_runs
-         SET status = 'FAILED', error_message = $2, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [runId, errMsg, durationMs],
-      );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
+      await failWorkflowRun(errMsg);
       throw new HttpError(isTimeout ? 504 : 502, errMsg, 'N8N_UNREACHABLE');
     }
 
@@ -500,13 +589,16 @@ function createWorkflowsRouter() {
 
     if (isExplicitFailure) {
       const errMsg = extractWorkflowErrorMessage(parsedBody, n8nResp.status, code);
-      await pool.query(
-        `UPDATE workflow_runs
-         SET status = 'FAILED', error_message = $2, output_summary = $3::jsonb, duration_ms = $4, finished_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [runId, errMsg, summarizeJsonForDb(parsedBody, 16000), durationMs],
-      );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
+      const isAiUpstreamErr = n8nResp.status >= 500 || /groq|429|413|rate_limit|tpm|json/i.test(errMsg);
+      if (canUseAi && isAiUpstreamErr) {
+        try {
+          return await completeWithAi();
+        } catch (aiErr) {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
+      await failWorkflowRun(errMsg, parsedBody);
       throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, errMsg, 'N8N_WORKFLOW_FAILED');
     }
 

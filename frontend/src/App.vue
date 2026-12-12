@@ -20,6 +20,7 @@ import SettingsPage from './pages/SettingsPage.vue';
 import ContractForm from './components/ContractForm.vue';
 import ConfirmModal from './components/ConfirmModal.vue';
 import LoginView from './components/LoginView.vue';
+import LegalAssistantWidget from './components/LegalAssistantWidget.vue';
 import { todayVN } from './utils/contracts.js';
 import {
   authState, isAuthenticated, canEditLegal, isAdmin,
@@ -54,6 +55,8 @@ const health = ref({
   db: false,
   api: false,
   n8n: false,
+  aiEngine: false,
+  automationReady: false,
   checked: false,
 });
 
@@ -123,12 +126,16 @@ async function checkSystemHealth() {
     health.value.api = Boolean(resApi?.ok);
     health.value.db = Boolean(resApi?.database === 'postgresql');
     health.value.n8n = Boolean(resApi?.n8n);
+    health.value.aiEngine = Boolean(resApi?.aiEngine);
+    health.value.automationReady = Boolean(resApi?.automationReady ?? (resApi?.n8n || resApi?.aiEngine));
     health.value.checked = true;
     authState.online = health.value.api;
   } catch {
     health.value.api = false;
     health.value.db = false;
     health.value.n8n = false;
+    health.value.aiEngine = false;
+    health.value.automationReady = false;
     health.value.checked = true;
     authState.online = false;
   }
@@ -510,9 +517,9 @@ async function handleLogout() {
               <span class="tele-dot"></span>
               <Server :size="13" /> Máy chủ {{ health.checked ? (health.api ? 'OK' : 'Lỗi') : '...' }}
             </span>
-            <span class="tele-chip" :class="health.n8n ? 'live' : 'warn'" title="Trạng thái xử lý tự động">
+            <span class="tele-chip" :class="health.automationReady ? 'live' : 'warn'" title="Trạng thái xử lý tự động & AI">
               <span class="tele-dot"></span>
-              <Cpu :size="13" /> Tự động {{ health.checked ? (health.n8n ? 'OK' : 'Tắt') : '...' }}
+              <Cpu :size="13" /> AI & Tự động {{ health.checked ? (health.automationReady ? 'OK' : 'Tắt') : '...' }}
             </span>
           </div>
 
@@ -552,7 +559,7 @@ async function handleLogout() {
           </span>
           <button class="button secondary" style="margin-left: auto;" @click="initAfterAuth">Kết nối lại</button>
         </div>
-        <div v-else-if="isAdmin && health.checked && !health.n8n" class="warn-banner">
+        <div v-else-if="isAdmin && health.checked && !health.automationReady" class="warn-banner">
           <span>
             <b>Lưu ý vận hành:</b> Dịch vụ xử lý AI tự động hiện chưa kết nối — các thao tác quản lý dữ liệu vẫn hoạt động bình thường.
           </span>
@@ -674,5 +681,14 @@ async function handleLogout() {
     />
 
     <div v-if="toast" role="status" class="toast">{{ toast }}</div>
+
+    <LegalAssistantWidget
+      :contracts="contracts"
+      :active-view="view"
+      :active-view-label="current.name"
+      :workspace-contract-id="workspaceContractId"
+      :ai-online="health.aiEngine"
+      @navigate="navigate"
+    />
   </div>
 </template>

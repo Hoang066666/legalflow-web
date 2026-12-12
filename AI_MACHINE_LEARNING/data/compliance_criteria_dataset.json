@@ -1,0 +1,3122 @@
+[
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 05/06/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 8% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 2. Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Sau khi Đơn vị vận hành Hồng Hà bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 05 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đối tác Việt An theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Minh Phát sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 1: Hiệu lực hợp đồng bắt đầu kể từ ngày 01/03/2027 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 1: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Nhà cung cấp An Khang có thời hạn 15 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Quy định áp dụng chung: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 1: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 15 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Giải pháp Tân Tiến sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 2. Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 1: Hiệu lực hợp đồng bắt đầu kể từ ngày 05/06/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Người ký thay mặt Khách hàng Nam Á xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Thông tin pháp nhân của Đối tác Việt An bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 2. Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 3 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 36 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Quy định áp dụng chung: Tổng giá trị hợp đồng là 45 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Đối tác Việt An cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 1: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 1: Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Sao Việt sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 2. Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 31/12/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 2: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 20/11/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 20% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đối tác Việt An xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Khoản 2: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 15% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 1: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 8% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Quy định áp dụng chung: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 2: Nhà cung cấp An Khang cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Người ký thay mặt Khách hàng Nam Á xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 05 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 1: Công ty CP Minh Phát thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Điều 2. Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 1: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 45 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Quy định áp dụng chung: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 15 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 45 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 1: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Khách hàng Nam Á xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Sau khi Khách hàng Nam Á bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 2: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 2. Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Quy định áp dụng chung: Sau khi Đơn vị vận hành Hồng Hà bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 1: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 05 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Tổng giá trị hợp đồng là 45 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 2. Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Người ký thay mặt Đối tác Việt An xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 1: Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Công ty CP Minh Phát thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đối tác Việt An theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 1: Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 07 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 1: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Trong vòng 15 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đơn vị vận hành Hồng Hà.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 1: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 07 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Hiệu lực hợp đồng bắt đầu kể từ ngày 20/11/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Giải pháp Tân Tiến chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 15% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 5% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 2: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 2. Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Công nghệ Đông Á sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Quy định áp dụng chung: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 12 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 8% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 1: Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Giải pháp Tân Tiến xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Thông tin pháp nhân của Nhà cung cấp An Khang bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Minh Phát và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 2: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đối tác Việt An theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Giải pháp Tân Tiến sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 1: Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đối tác Việt An theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 2: Đối tác Việt An cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 2: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Giải pháp Tân Tiến xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 8% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Quy định áp dụng chung: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 15 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 05 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 30 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đối tác Việt An theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Sao Việt và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 2: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 2. Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Công ty TNHH Công nghệ Đông Á thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Khách hàng Nam Á theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Quy định áp dụng chung: Sau khi Khách hàng Nam Á bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 05 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 1: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 15% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 2: Tổng giá trị hợp đồng là 45 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 2: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Minh Phát và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đơn vị vận hành Hồng Hà xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 2: Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Giải pháp Tân Tiến xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 2. Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Sau khi Khách hàng Nam Á bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 05 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đơn vị vận hành Hồng Hà xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 24 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 2: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 1: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Khoản 1: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Công ty CP Minh Phát thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Tổng giá trị hợp đồng là 15.000.000 VNĐ và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 1: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đơn vị vận hành Hồng Hà xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 1: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Trong vòng 15 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đơn vị vận hành Hồng Hà.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Khách hàng Nam Á cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Sao Việt xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 1: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Người ký thay mặt Nhà cung cấp An Khang xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 1: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bên A là Công ty CP Minh Phát, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Đơn vị vận hành Hồng Hà.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Hiệu lực hợp đồng bắt đầu kể từ ngày 31/12/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 1: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 07 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Hiệu lực hợp đồng bắt đầu kể từ ngày 31/12/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Sao Việt chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Giải pháp Tân Tiến sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 05 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Quy định áp dụng chung: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Khách hàng Nam Á xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 30 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Đối tác Việt An cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 1: Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Người ký thay mặt Khách hàng Nam Á xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Quy định áp dụng chung: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Bên A là Công ty CP Minh Phát, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Minh Phát sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 15 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 1: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 30 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đối tác Việt An xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 1: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 2. Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Công nghệ Đông Á và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 24 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Hiệu lực hợp đồng bắt đầu kể từ ngày 01/03/2027 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Khách hàng Nam Á xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 36 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Tổng giá trị hợp đồng là 15.000.000 VNĐ và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 45 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 3 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 2. Hiệu lực hợp đồng bắt đầu kể từ ngày 20/11/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Nhà cung cấp An Khang có thời hạn 30 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 1: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Giải pháp Tân Tiến sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 2. Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Giải pháp Tân Tiến chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Đối tác Việt An cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 05 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 45 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 2: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên A là Công ty CP Minh Phát, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 2. Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Công nghệ Đông Á sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Trong vòng 45 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 1: Sau khi Đơn vị vận hành Hồng Hà bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 30 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 05 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Minh Phát xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Người ký thay mặt Khách hàng Nam Á xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Quy định áp dụng chung: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 15 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Hiệu lực hợp đồng bắt đầu kể từ ngày 20/11/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 1: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Thông tin pháp nhân của Nhà cung cấp An Khang bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 2. Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Khoản 2: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 2: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 30% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 05 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 2: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Sao Việt và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Khoản 2: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 2: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 05 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 05 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Hiệu lực hợp đồng bắt đầu kể từ ngày 31/12/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 1: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Tổng giá trị hợp đồng là 15.000.000 VNĐ và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 15 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 1: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 1: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 1: Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Giải pháp Tân Tiến sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 2. Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Giải pháp Tân Tiến và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trong vòng 05 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 12 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 3 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 2: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 07 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Đối tác Việt An xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 1: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 1: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 05/06/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Sau khi Đơn vị vận hành Hồng Hà bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Quy định áp dụng chung: Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 15 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Hiệu lực hợp đồng bắt đầu kể từ ngày 30/09/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Minh Phát xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 1: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 2. Hiệu lực hợp đồng bắt đầu kể từ ngày 30/09/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 07 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 2. Khách hàng Nam Á cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 2. Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Điều 2. Sau khi Đối tác Việt An bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 07 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 2: Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 1: Sau khi Nhà cung cấp An Khang bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 45 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 2. Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Thông tin pháp nhân của Nhà cung cấp An Khang bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Công nghệ Đông Á sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 2. Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 2: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hiệu lực hợp đồng bắt đầu kể từ ngày 20/11/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Sao Việt sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Sao Việt xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Khoản 1: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 2. Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Các công cụ nền tảng có sẵn từ trước vẫn thuộc bản quyền sở hữu trí tuệ của bên cung cấp; không tự động chuyển nhượng.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 1: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 3 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hiệu lực hợp đồng bắt đầu kể từ ngày 31/12/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Trong vòng 45 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Giải pháp Tân Tiến chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 2: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 15% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Thông tin pháp nhân của Khách hàng Nam Á bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trong vòng 07 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Điều 2. Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Đơn vị vận hành Hồng Hà cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 1: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 2. Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Khách hàng Nam Á xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Khoản 2: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 2. Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 5% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 2. Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 2. Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Khách hàng Nam Á theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Thông tin pháp nhân của Đối tác Việt An bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Sau khi Khách hàng Nam Á bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 15 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Điều 1: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Hiệu lực hợp đồng bắt đầu kể từ ngày 01/03/2027 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Sao Việt xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nhà cung cấp An Khang cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 05 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Điều 2. Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty CP Minh Phát và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Hiệu lực hợp đồng bắt đầu kể từ ngày 05/06/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Quy định áp dụng chung: Thông tin pháp nhân của Khách hàng Nam Á bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Hiệu lực hợp đồng bắt đầu kể từ ngày 05/06/2026 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 07 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Tổng giá trị hợp đồng là 45 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Hai bên thống nhất áp dụng chế tài phạt vi phạm hợp đồng ở mức 5% phần nghĩa vụ bị vi phạm đúng Điều 301 LTM 2005.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Điều 2. Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Bên A là Công ty TNHH Công nghệ Đông Á, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 15 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Thông tin pháp nhân của Đối tác Việt An bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 30% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Thông tin pháp nhân của Đối tác Việt An bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Thông tin pháp nhân của Đơn vị vận hành Hồng Hà bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Trong vòng 07 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Khách hàng Nam Á có thời hạn 05 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Sao Việt và Giám đốc Khách hàng Nam Á.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trong vòng 15 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Đơn vị vận hành Hồng Hà.",
+    "label": "C06"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 30/09/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Khoản 1: Bà Trần Thị Thu — Phó Giám đốc ký kết hợp đồng căn cứ theo văn bản ủy quyền số 18/UQ-2026 đính kèm phụ lục.",
+    "label": "C02"
+  },
+  {
+    "text": "Quy định áp dụng chung: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Không xuất hóa đơn tài chính GTGT dù khách hàng đã chuyển khoản qua tài khoản công ty.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Công ty CP Minh Phát thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Khi chiến tranh, hỏa hoạn hoặc thay đổi pháp luật đột ngột làm hợp đồng không thể thực hiện, hai bên cùng bàn bạc điều chỉnh tiến độ.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 1: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 31/12/2026.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Hợp đồng này được lập thành 02 bản gốc bằng tiếng Việt có giá trị pháp lý ngang nhau, mỗi bên giữ 01 bản.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Trong vòng 15 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 5% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Người ký thay mặt Nhà cung cấp An Khang xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tổng giá trị hợp đồng là 350 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Quy định áp dụng chung: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Điều 1: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Trong vòng 30 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 1: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 24 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 30% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Bên A là Công ty TNHH Sao Việt, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Sau khi Đối tác Việt An bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 15 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 45 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Trong vòng 30 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Đơn vị vận hành Hồng Hà.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Công ty CP Giải pháp Tân Tiến thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Đơn vị vận hành Hồng Hà theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Quy trình nghiệm thu gồm 2 bước: kiểm tra tiêu chuẩn chất lượng kỹ thuật và lập biên bản xác nhận hoàn thành có chữ ký đại diện.",
+    "label": "C04"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Người ký thay mặt Đơn vị vận hành Hồng Hà xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Khách hàng Nam Á cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 2. Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 6 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Sản phẩm bàn giao cụ thể gồm mã nguồn đóng gói, tài liệu hướng dẫn quản trị và tập tin thiết kế gốc.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hà Nội: Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 1: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 1: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Công ty TNHH Công nghệ Đông Á thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Khách hàng Nam Á theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Quy định áp dụng chung: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Nghĩa vụ bảo mật không áp dụng đối với thông tin đã công khai hợp pháp hoặc khi phải cung cấp theo yêu cầu của Tòa án.",
+    "label": "C09"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 2. Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 36 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Bất kỳ vi phạm nhỏ nào đều phải nộp phạt hợp đồng 15% tổng giá trị gói thầu cộng dồn theo ngày.",
+    "label": "C07"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 2. Tổng giá trị hợp đồng là 120.000.000 VNĐ và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Điều 1: Hai bên thống nhất thanh toán hoàn toàn bằng VNĐ qua chuyển khoản ngân hàng, tuyệt đối không quy đổi hoặc trả bằng ngoại tệ USD.",
+    "label": "C05"
+  },
+  {
+    "text": "Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 2: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Sao Việt sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 1: Mức phạt chậm tiến độ giao hàng được ấn định bằng 20% tổng giá trị hợp đồng, vượt quá giới hạn trần phạt theo Luật Thương mại.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 1: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 1: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Khoản 1: Người ký thay mặt Đối tác Việt An xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Giấy chứng nhận đăng ký doanh nghiệp của Công ty CP Minh Phát xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Nhà cung cấp An Khang cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Phạm vi công việc bao gồm thiết kế, lập trình và bàn giao hệ thống quản lý theo đúng danh mục tính năng tại Phụ lục 01.",
+    "label": "C03"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 07 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Đối tượng hợp đồng là cung cấp lô thiết bị máy chủ đúng model, quy cách kỹ thuật và số lượng chi tiết trong đơn đặt hàng.",
+    "label": "C03"
+  },
+  {
+    "text": "Quy định áp dụng chung: Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Bên A là Công ty CP Giải pháp Tân Tiến, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Quy định áp dụng chung: Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 05 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Khoản 2: Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Sao Việt và Giám đốc Đối tác Việt An.",
+    "label": "C02"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 07 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Quy định áp dụng chung: Bên tiếp nhận không được tiết lộ tài liệu kỹ thuật, giá thành hay thông tin mật cho bên thứ ba nếu chưa có văn bản chấp thuận.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Khoản 2: Công ty TNHH Sao Việt thực hiện gói dịch vụ tư vấn thuế và kiểm toán báo cáo tài chính hàng quý cho Nhà cung cấp An Khang theo phạm vi công việc đã thống nhất.",
+    "label": "C03"
+  },
+  {
+    "text": "Điều 2. Hiệu lực hợp đồng bắt đầu kể từ ngày 01/03/2027 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hải Phòng — Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Trong vòng 07 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty TNHH Công nghệ Đông Á chuyển khoản thanh toán cho Đơn vị vận hành Hồng Hà.",
+    "label": "C06"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Mọi thư viện và quyền sở hữu trí tuệ tạo lập trước ngày ký hợp đồng của nhà thầu mặc nhiên thuộc về bên thuê.",
+    "label": "C10"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 07 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 1: Trong vòng 45 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đối tác Việt An có thời hạn 07 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 1: Mọi thông tin cá nhân và dữ liệu người dùng được bảo vệ nghiêm ngặt tuân thủ Nghị định 13/2023/NĐ-CP và thỏa thuận NDA.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Tổng giá trị hợp đồng là 45 triệu đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Quy định áp dụng chung: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 24 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Điều 1: Trường hợp bất đồng không thể tự hòa giải, một trong hai bên có quyền khởi kiện ra Tòa án nhân dân có thẩm quyền tại Hà Nội giải quyết.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 2: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Án phí và chi phí trọng tài thương mại do bên thua kiện chịu theo phán quyết có hiệu lực của Hội đồng Trọng tài.",
+    "label": "C12"
+  },
+  {
+    "text": "Khoản 1: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 15% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 1: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 3 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Minh Phát sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Điều 2. Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Khoản 2: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Khách hàng Nam Á có thời hạn 07 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Sau khi Đối tác Việt An bàn giao sản phẩm, hai bên tiến hành kiểm thử chạy thử UAT và ký biên bản nghiệm thu trong vòng 30 ngày.",
+    "label": "C04"
+  },
+  {
+    "text": "Khoản 2: Thỏa thuận này thay thế toàn bộ bản nháp, email và trao đổi miệng trước đây giữa hai công ty.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 2: Trường hợp xảy ra sự kiện bất khả kháng như thiên tai, bão lụt, dịch bệnh hoặc phong tỏa, bên bị ảnh hưởng được miễn trách nhiệm nếu báo trong 30 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 1: Hiệu lực hợp đồng bắt đầu kể từ ngày 01/03/2027 sau khi đại diện hợp pháp hai bên hoàn tất ký tên.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Trong vòng 45 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Minh Phát chuyển khoản thanh toán cho Đối tác Việt An.",
+    "label": "C06"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 30 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hải Phòng, Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 30 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại TP. Hồ Chí Minh: Người ký thay mặt Đối tác Việt An xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Hải Phòng: Hai bên ghi đầy đủ số căn cước công dân CCCD, nơi cư trú thường xuyên và mã số thuế cá nhân trong phần thông tin chủ thể.",
+    "label": "C01"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Giấy chứng nhận đăng ký doanh nghiệp của Công ty TNHH Công nghệ Đông Á xác nhận tư cách pháp nhân độc lập và ngành nghề kinh doanh phù hợp.",
+    "label": "C01"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Nhà cung cấp được miễn trách nhiệm bồi thường thiệt hại hoàn toàn ngay cả khi gây mất mát dữ liệu do lỗi cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Điều 1: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại TP. Hồ Chí Minh — Đối tác Việt An cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 2: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 05 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Ngoài khoản phạt vi phạm, bên vi phạm nghĩa vụ còn phải đền bù các chi phí khắc phục hậu quả và thiệt hại thực tế có hóa đơn chứng từ.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Điều 1: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty TNHH Sao Việt sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Quyền sở hữu trí tuệ và bản quyền tác giả đối với mã nguồn phần mềm phát triển mới thuộc về Công ty CP Minh Phát sau khi thanh toán đủ giá trị hợp đồng.",
+    "label": "C10"
+  },
+  {
+    "text": "Khoản 1: Giá hợp đồng tạm tính theo 15.000 USD nhưng thanh toán trực tiếp bằng tiền mặt ngoại tệ USD vào tài khoản cá nhân.",
+    "label": "C05"
+  },
+  {
+    "text": "Khoản 2: Tổng giá trị hợp đồng là 1,2 tỷ đồng và mọi khoản thanh toán đều được niêm yết, thực hiện bằng Đồng Việt Nam (VNĐ).",
+    "label": "C05"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Bình Dương, Ngay cả khi xảy ra thiên tai bất khả kháng, bên thực hiện vẫn phải bồi thường toàn bộ tổn thất không giới hạn.",
+    "label": "C11"
+  },
+  {
+    "text": "Khoản 2: Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 36 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Trong vòng 45 ngày kể từ khi nhận đủ chứng từ đề nghị thanh toán và hóa đơn điện tử GTGT, Công ty CP Giải pháp Tân Tiến chuyển khoản thanh toán cho Khách hàng Nam Á.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Đà Nẵng — Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại TP. Hồ Chí Minh, Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 20% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Điều 1: Hạng mục chỉ được coi là hoàn tất khi đáp ứng đủ KPI và tiêu chuẩn nghiệm thu ghi nhận tại Phụ lục 02.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Đà Nẵng, Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Quy định áp dụng chung: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Các bên thống nhất quy định như sau: Nếu bên nào vi phạm nghĩa vụ hợp đồng sẽ chịu mức phạt vi phạm là 20% nhưng tổng mức phạt tối đa không vượt quá 8% giá trị phần nghĩa vụ vi phạm.",
+    "label": "C07"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên có lỗi gây ra tổn thất phải bồi thường toàn bộ thiệt hại thực tế trực tiếp phát sinh cho bên bị vi phạm theo Điều 302 LTM.",
+    "label": "C08"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Tiến độ thanh toán chia làm 3 đợt theo mốc nghiệm thu; Nhà cung cấp An Khang xuất hóa đơn GTGT VAT hợp lệ trước mỗi đợt chuyển khoản.",
+    "label": "C06"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Bên A là Công ty CP Minh Phát, mã số thuế 0108234567, địa chỉ trụ sở chính ghi đúng trên Giấy chứng nhận đăng ký kinh doanh.",
+    "label": "C01"
+  },
+  {
+    "text": "Chủ thể ký kết phải có đủ thẩm quyền đại diện theo pháp luật hoặc giấy ủy quyền còn hiệu lực tại thời điểm ký kết ngày 01/03/2027.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Đơn giá dịch vụ và tiền đặt cọc được xác định bằng Việt Nam Đồng phù hợp với quy định tại Pháp lệnh Ngoại hối.",
+    "label": "C05"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Khách hàng Nam Á cam kết sản phẩm thiết kế không xâm phạm nhãn hiệu, sáng chế hay quyền tác giả của bất kỳ bên thứ ba nào.",
+    "label": "C10"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Đà Nẵng: Nếu phát sinh tranh chấp, hai bên tự giải quyết nội bộ và bên thuê từ bỏ quyền khởi kiện tại Tòa án nhân dân.",
+    "label": "C12"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Hà Nội — Tổng giới hạn trách nhiệm bồi thường thiệt hại của mỗi bên không vượt quá giá trị hợp đồng đã thanh toán, trừ trường hợp cố ý.",
+    "label": "C08"
+  },
+  {
+    "text": "Mục chi tiết áp dụng tại Bình Dương — Các bên cam kết giữ bảo mật tuyệt đối mọi thông tin mật, bí mật kinh doanh và dữ liệu khách hàng trong suốt 12 tháng sau thanh lý.",
+    "label": "C09"
+  },
+  {
+    "text": "Quy định áp dụng chung: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 30 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Theo thỏa thuận giữa hai bên tại Hà Nội, CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM - Độc lập - Tự do - Hạnh phúc.",
+    "label": "OTHER"
+  },
+  {
+    "text": "Khoản 1: Thông tin pháp nhân của Nhà cung cấp An Khang bao gồm tên doanh nghiệp, số ĐKKD, số tài khoản ngân hàng và mã số thuế hợp lệ.",
+    "label": "C01"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Nếu phát hiện lỗi trong quá trình chạy thử nghiệm thu, Đơn vị vận hành Hồng Hà có thời hạn 30 ngày để khắc phục trước khi ký biên bản.",
+    "label": "C04"
+  },
+  {
+    "text": "Nội dung rà soát hợp đồng: Điều kiện thanh toán mỗi kỳ bao gồm biên bản nghiệm thu giai đoạn, giấy đề nghị thanh toán và hóa đơn đỏ VAT đúng quy định.",
+    "label": "C06"
+  },
+  {
+    "text": "Điều 2. Hợp đồng được ký tên và đóng dấu tròn bởi Tổng Giám đốc đại diện theo pháp luật của Công ty TNHH Công nghệ Đông Á và Giám đốc Nhà cung cấp An Khang.",
+    "label": "C02"
+  },
+  {
+    "text": "Ghi nhận điều khoản hiệu lực: Người ký thay mặt Nhà cung cấp An Khang xuất trình giấy ủy quyền hợp lệ bằng văn bản do Chủ tịch Hội đồng thành viên ký và đóng dấu.",
+    "label": "C02"
+  },
+  {
+    "text": "Căn cứ văn bản ký kết tại Bình Dương: Bên gặp sự kiện bất khả kháng phải gửi thông báo bằng văn bản kèm xác nhận của cơ quan chức năng trong vòng 45 ngày.",
+    "label": "C11"
+  },
+  {
+    "text": "Quy định áp dụng chung: Mọi tranh chấp phát sinh ưu tiên giải quyết bằng thương lượng hòa giải; nếu không thành sau 07 ngày sẽ đưa ra Trung tâm Trọng tài Quốc tế VIAC.",
+    "label": "C12"
+  }
+]

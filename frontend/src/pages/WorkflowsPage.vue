@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   GitBranch, Play, RefreshCw, ArrowUpRight, CheckCircle2, XCircle,
   Clock3, AlertTriangle, Server, History, X, Code2
@@ -82,7 +82,20 @@ async function loadCatalog() {
   }
 }
 
-onMounted(loadCatalog);
+function handleRunnerKeydown(event) {
+  if (event.key === 'Escape' && runnerWf.value && !runningCode.value) {
+    runnerWf.value = null;
+  }
+}
+
+onMounted(() => {
+  loadCatalog();
+  window.addEventListener('keydown', handleRunnerKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleRunnerKeydown);
+});
 
 const filteredWorkflows = computed(() =>
   (catalog.value.workflows || []).filter((w) => !phaseFilter.value || w.phase === phaseFilter.value),
@@ -398,8 +411,11 @@ async function executeSelectedWorkflow() {
         </div>
 
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <StatusBadge :tone="catalog.n8n?.online ? 'success' : 'danger'">
-            <Server :size="13" /> n8n Engine: {{ catalog.n8n?.online ? 'Trực tuyến' : 'Chưa kết nối' }}
+          <StatusBadge :tone="catalog.aiEngine?.online ? 'success' : 'warning'">
+            <Server :size="13" /> AI Tự huấn luyện: {{ catalog.aiEngine?.online ? 'Trực tuyến' : 'Chưa kết nối' }}
+          </StatusBadge>
+          <StatusBadge :tone="catalog.n8n?.online ? 'success' : 'neutral'">
+            <Server :size="13" /> n8n Engine: {{ catalog.n8n?.online ? 'Trực tuyến' : 'Dự phòng (Chạy AI nội bộ)' }}
           </StatusBadge>
           <button class="button secondary" :disabled="loading" @click="loadCatalog">
             <RefreshCw :size="15" /> Làm mới
@@ -530,7 +546,8 @@ async function executeSelectedWorkflow() {
     </section>
 
     <!-- Execution Modal -->
-    <div v-if="runnerWf" class="modal-backdrop" @click.self="!runningCode && (runnerWf = null)">
+    <Teleport to="body">
+      <div v-if="runnerWf" class="modal-backdrop" @click.self="!runningCode && (runnerWf = null)">
       <section class="modal" role="dialog" aria-modal="true" style="max-width: 720px;">
         <div class="section-head">
           <div>
@@ -816,10 +833,11 @@ async function executeSelectedWorkflow() {
         <div class="form-actions" style="margin-top: 16px;">
           <button type="button" class="button secondary" :disabled="Boolean(runningCode)" @click="runnerWf = null">Đóng</button>
           <button type="button" class="button primary" :disabled="Boolean(runningCode) || runnerContextLoading || (Boolean(runnerContextError) && !showRawJson)" @click="executeSelectedWorkflow">
-            <Play :size="15" /> {{ runningCode ? 'Đang gọi n8n...' : `Chạy ${runnerWf.code}` }}
+            <Play :size="15" /> {{ runningCode ? 'Đang thực thi...' : `Chạy ${runnerWf.code}` }}
           </button>
         </div>
       </section>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>

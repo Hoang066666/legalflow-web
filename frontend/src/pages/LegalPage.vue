@@ -498,8 +498,13 @@ async function confirmDeleteLaw() {
   }
 }
 
+function getLawSourceContent(law) {
+  return String(law?.researchContent || law?.content || "").trim();
+}
+
 function getResearchWordCount(law) {
-  return String(law?.researchContent || "").trim().split(/\s+/).filter(Boolean).length;
+  const sourceText = getLawSourceContent(law);
+  return sourceText ? sourceText.split(/\s+/).filter(Boolean).length : 0;
 }
 
 function formatLawDate(value) {
@@ -1094,9 +1099,9 @@ async function runFullImpactScan() {
               <Search :size="16" />
               <b>Nội dung nguồn</b>
             </div>
-            <span class="badge" :class="selectedLaw.researchContent ? 'success' : 'neutral'">
+            <span class="badge" :class="getLawSourceContent(selectedLaw) ? 'success' : 'neutral'">
               {{
-                selectedLaw.researchContent
+                getLawSourceContent(selectedLaw)
                   ? `${getResearchWordCount(selectedLaw).toLocaleString("vi-VN")} từ`
                   : "Chưa có nội dung"
               }}
@@ -1112,7 +1117,11 @@ async function runFullImpactScan() {
             </button>
             <p v-if="wf07ResearchError" class="wf07-error" role="alert">{{ wf07ResearchError }}</p>
             <p class="research-disclaimer">
-              Nội dung trích xuất, không đảm bảo là toàn văn.
+              {{
+                !selectedLaw.researchContent && selectedLaw.content
+                  ? "Đang hiển thị nội dung văn bản đã lưu trong hệ thống. Có thể bấm \"Lấy nội dung nguồn\" để đối chiếu thêm từ cổng pháp luật chính thức."
+                  : "Nội dung trích xuất, không đảm bảo là toàn văn."
+              }}
             </p>
             <ul v-if="selectedLaw.researchSources.length" class="research-source-list">
               <li v-for="source in selectedLaw.researchSources" :key="source.url">
@@ -1122,9 +1131,9 @@ async function runFullImpactScan() {
                 </a>
               </li>
             </ul>
-            <details v-if="selectedLaw.researchContent" class="research-excerpts">
+            <details v-if="getLawSourceContent(selectedLaw)" class="research-excerpts">
               <summary>Xem nội dung đã lưu</summary>
-              <pre>{{ selectedLaw.researchContent }}</pre>
+              <pre>{{ getLawSourceContent(selectedLaw) }}</pre>
             </details>
           </section>
         </div>

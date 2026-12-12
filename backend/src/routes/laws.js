@@ -423,10 +423,24 @@ function inferLawType(titleText, codeText) {
   return 'Văn bản QPPL';
 }
 
+function cleanTavilySearchSnippet(rawSnippet) {
+  let text = String(rawSnippet || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\bImage\s+\d+\s*:?\s*/gi, ' ')
+    .replace(/(?:^|\s)[-*•]?\s*[\p{L}\s.]{2,30}\d{1,2}°\s*-\s*\d{1,2}°(?:\s*icon)?/giu, ' ')
+    .replace(/\b(?:TRANG CHỦ|GIỚI THIỆU|TIN TỨC\s*[-–]?\s*SỰ KIỆN|LIÊN HỆ|ĐĂNG NHẬP|ĐĂNG KÝ|AI PHÁP LUẬT|Xem cỡ chữ|Đọc bài viết|In trang)\b/gi, ' ')
+    .replace(/\|\s*[-| ]+\s*\|/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  text = text.replace(/^[-*•|\s.:]+/, '').trim();
+  return text;
+}
+
 function extractTavilyLegalCandidate(result) {
   if (!result || !isResearchSourceUrl(result.url)) return null;
   const rawTitle = String(result.title || '').replace(/\s+/g, ' ').trim();
-  const snippet = String(result.content || '').replace(/\s+/g, ' ').trim();
+  const rawContent = String(result.content || '').replace(/\s+/g, ' ').trim();
+  const snippet = cleanTavilySearchSnippet(rawContent) || rawContent;
   const codePattern = /\b(\d{1,4}\/\d{4}\/(?:QH\d+|NĐ-CP|UBTVQH\d+|NQ-CP|PL-UBTVQH\d+|[A-ZĐ]{1,4}-[A-ZĐ0-9-]+))\b/iu;
   const titleMatch = rawTitle.match(codePattern);
   const urlLower = String(result.url || '').toLowerCase();
@@ -537,16 +551,18 @@ function decodeTavilyDocId(rawId) {
   };
 }
 
-async function searchLegalDocumentsViaTavily(q, perPage) {
-  const search = await fetchTavily('search', {
+async function runTavilyCandidateSearch(q, perPage, searchDepth = 'advanced', includeCountry = true) {
+  const payload = {
     query: `${q} văn bản quy phạm pháp luật số hiệu`,
-    search_depth: 'advanced',
+    search_depth: searchDepth,
     max_results: Math.max(8, perPage * 3),
     include_domains: [...officialLegalDomains, 'dulieuphapluat.vn'],
     include_domains_mode: 'restrict',
     topic: 'general',
-    country: 'vietnam',
-  });
+  };
+  if (includeCountry) payload.country = 'vietnam';
+
+  const search = await fetchTavily('search', payload);
   const byCode = new Map();
   for (const result of (Array.isArray(search.results) ? search.results : [])) {
     const parsed = extractTavilyLegalCandidate(result);
@@ -561,6 +577,16 @@ async function searchLegalDocumentsViaTavily(q, perPage) {
     .sort((a, b) => Number(a.isRepealed) - Number(b.isRepealed) || b.priority - a.priority || b.year - a.year)
     .slice(0, perPage)
     .map((entry) => entry.doc);
+}
+
+async function searchLegalDocumentsViaTavily(q, perPage) {
+  try {
+    const docs = await runTavilyCandidateSearch(q, perPage, 'advanced', true);
+    if (docs.length) return docs;
+  } catch (err) {
+    console.warn('WF07 Tavily advanced search retry with basic depth:', err?.message || err);
+  }
+  return runTavilyCandidateSearch(q, perPage, 'basic', false);
 }
 
 async function searchLegalResearchCandidates(code, title, issuer) {
@@ -629,6 +655,180 @@ async function extractResearchSourcesFromCandidates(candidates) {
       sourceType: candidate.sourceType,
     };
   }).filter((source) => source.content.length >= 100);
+}
+
+async function resolveLegalDocumentById(apiDocId) {
+  const tavilyDoc = decodeTavilyDocId(apiDocId);
+  if (tavilyDoc) return tavilyDoc;
+  const payload = await fetchLegalApi(`legal-documents/${encodeURIComponent(apiDocId)}`);
+  const detail = payload.data || payload.result || payload;
+  return mapApiDocument(detail);
+}
+
+async function performLegalResearch({ code, title, issuer = '', sourceUrl = '' }) {
+  const cleanCode = String(code || '').trim();
+  const cleanTitle = String(title || '').trim();
+  const cleanIssuer = String(issuer || '').trim();
+  const providerSourceUrl = String(sourceUrl || '').trim();
+
+  if (!cleanCode || !cleanTitle) {
+    throw new HttpError(400, 'Số hiệu và tên văn bản là bắt buộc để tra cứu.', 'LEGAL_RESEARCH_FIELDS_REQUIRED');
+  }
+  if (!normalizeLegalCode(cleanCode)) {
+    throw new HttpError(400, 'Số hiệu văn bản không hợp lệ để tra cứu.', 'LEGAL_RESEARCH_CODE_INVALID');
+  }
+
+  const providedSource = (() => {
+    if (isProviderLegalUrl(providerSourceUrl)) {
+      const normalizedPath = normalizeLegalCode(new URL(providerSourceUrl).pathname);
+      if (!normalizedPath.includes(normalizeLegalCode(cleanCode))) return null;
+      return { title: cleanTitle, url: providerSourceUrl, sourceType: 'API_PROVIDER_PAGE' };
+    }
+    if (isOfficialLegalUrl(providerSourceUrl)) {
+      return { title: cleanTitle, url: providerSourceUrl, sourceType: 'OFFICIAL_GOVERNMENT_PORTAL' };
+    }
+    return null;
+  })();
+
+  let sources = [];
+  if (providedSource) {
+    try {
+      sources = await extractResearchSourcesFromCandidates([providedSource]);
+    } catch {
+      sources = [];
+    }
+  }
+  if (!sources.length) {
+    const candidates = await searchLegalResearchCandidates(cleanCode, cleanTitle, cleanIssuer);
+    if (!candidates.length && !providedSource) {
+      throw new HttpError(
+        404,
+        `Không tìm thấy trang trích xuất phù hợp cho văn bản ${cleanCode}.`,
+        'OFFICIAL_LEGAL_SOURCE_NOT_FOUND',
+      );
+    }
+    sources = await extractResearchSourcesFromCandidates(candidates);
+  }
+
+  if (!sources.length) {
+    throw new HttpError(
+      422,
+      `Tavily không trích xuất được nội dung trang cho ${cleanCode}.`,
+      'OFFICIAL_SOURCE_CONTENT_UNAVAILABLE',
+    );
+  }
+
+  const limitedContent = limitWords(sources.map((source) => source.content).join('\n\n'), 5000);
+  if (!limitedContent.text) {
+    throw new HttpError(422, `Trang ${cleanCode} không có nội dung văn bản trích xuất để lưu.`, 'OFFICIAL_SOURCE_CONTENT_UNAVAILABLE');
+  }
+
+  return {
+    code: cleanCode,
+    title: cleanTitle,
+    researchContent: limitedContent.text,
+    wordCount: limitedContent.wordCount,
+    sources: sources.map(({ title: sourceTitle, url, extractionMethod, sourceType }) => ({
+      title: sourceTitle,
+      url,
+      extractionMethod,
+      sourceType,
+    })),
+    sourceCount: sources.length,
+    contentStatus: 'TAVILY_EXTRACTED',
+  };
+}
+
+async function ingestLawByApiDocId(apiDocId, userId, username = 'admin') {
+  const cleanApiDocId = String(apiDocId || '').trim();
+  if (!cleanApiDocId) {
+    throw new HttpError(400, 'Thiếu apiDocId của văn bản cần thu thập.', 'API_DOC_ID_REQUIRED');
+  }
+
+  const resolvedDoc = await resolveLegalDocumentById(cleanApiDocId);
+  const existing = await pool.query(
+    'SELECT id, code FROM laws WHERE COALESCE(user_id, \'\') = COALESCE($1, \'\') AND code = $2 LIMIT 1',
+    [userId || null, resolvedDoc.code],
+  );
+  if (existing.rows.length) {
+    return {
+      status: 'ALREADY_STORED',
+      lawId: existing.rows[0].id,
+      lawCode: existing.rows[0].code,
+    };
+  }
+
+  let research = null;
+  try {
+    research = await performLegalResearch({
+      code: resolvedDoc.code,
+      title: resolvedDoc.title,
+      issuer: resolvedDoc.issuer,
+      sourceUrl: resolvedDoc.sourceUrl,
+    });
+  } catch (researchErr) {
+    if (!resolvedDoc.content || resolvedDoc.content.trim().length < 100) {
+      throw researchErr;
+    }
+  }
+
+  const normalized = normalizeLaw({
+    code: resolvedDoc.code,
+    title: resolvedDoc.title,
+    issuer: resolvedDoc.issuer || 'Cơ quan nhà nước',
+    issueDate: resolvedDoc.issueDate || null,
+    effectiveDate: resolvedDoc.effectiveDate || null,
+    field: resolvedDoc.field || 'Pháp luật Việt Nam',
+    source: resolvedDoc.apiPayload?.source === 'tavily-fallback' ? 'Tavily Official Portal (WF07)' : 'api.dulieuphapluat.vn (WF07)',
+    sourceUrl: resolvedDoc.sourceUrl || null,
+    status: resolvedDoc.status || 'Chưa xác định',
+    summary: resolvedDoc.summary || '',
+    researchContent: research?.researchContent || null,
+    researchSources: research?.sources || (resolvedDoc.sourceUrl ? [{ title: resolvedDoc.title, url: resolvedDoc.sourceUrl, sourceType: 'OFFICIAL_GOVERNMENT_PORTAL' }] : []),
+    contentStatus: research?.contentStatus || 'PREVIEW_ONLY',
+    content: research?.researchContent || resolvedDoc.content || resolvedDoc.summary || '',
+    apiPayload: resolvedDoc.apiPayload || null,
+  });
+
+  const { rows } = await pool.query(
+    `INSERT INTO laws (
+       id, user_id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
+       summary, research_summary, key_changes, research_content, research_sources, content_status, content,
+       impact_level, action_required, affected_contract_types, affected_demo_contract_ids,
+       impact_assessment, api_payload
+     ) VALUES (
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+       $12, $13, $14::jsonb, $15, $16::jsonb, $17, $18, $19, $20,
+       $21::jsonb, $22::jsonb, $23, $24::jsonb
+     )
+     RETURNING id, code, title`,
+    [
+      normalized.id, userId, normalized.code, normalized.title, normalized.issuer, normalized.issueDate,
+      normalized.effectiveDate, normalized.field, normalized.source, normalized.sourceUrl, normalized.status,
+      normalized.summary, normalized.researchSummary, normalized.keyChanges, normalized.researchContent,
+      normalized.researchSources, normalized.contentStatus, normalized.content, normalized.impactLevel,
+      normalized.actionRequired, normalized.affectedContractTypes, normalized.affectedDemoContractIds,
+      normalized.impactAssessment, normalized.apiPayload,
+    ],
+  );
+
+  await writeAuditLog(pool, 'WF07', 'LAW_INGESTED', 'SUCCESS', `Thu thập văn bản ${rows[0].code} qua WF07`, {
+    lawId: rows[0].id,
+    lawCode: rows[0].code,
+    contentStatus: normalized.contentStatus,
+    wordCount: research?.wordCount || 0,
+    by: username,
+  }, userId);
+
+  return {
+    status: 'SUCCESS',
+    lawId: rows[0].id,
+    lawCode: rows[0].code,
+    title: rows[0].title,
+    wordCount: research?.wordCount || 0,
+    sourceCount: research?.sourceCount || 0,
+    contentStatus: normalized.contentStatus,
+  };
 }
 
 function createLawsRouter() {
@@ -1070,8 +1270,16 @@ function createLawsRouter() {
         documents = await searchLegalDocumentsViaTavily(q, perPage);
         source = 'tavily-fallback';
         warning = `${error.message} Hệ thống đang tra cứu trực tiếp qua Tavily từ cổng pháp luật chính thức.`;
-      } catch {
-        throw error;
+      } catch (fallbackError) {
+        console.warn('WF07 Tavily search fallback failed:', fallbackError?.message || fallbackError);
+        const fallbackStatus = fallbackError?.status && fallbackError.status >= 400
+          ? fallbackError.status
+          : (error.status || 503);
+        throw new HttpError(
+          fallbackStatus,
+          `${error.message} Tra cứu dự phòng qua Tavily thất bại: ${fallbackError?.message || 'Lỗi kết nối.'}`,
+          fallbackError?.code || error.code,
+        );
       }
     }
     const codes = documents.map((document) => document.code).filter(Boolean);
@@ -1093,13 +1301,7 @@ function createLawsRouter() {
 
   router.get('/api/legal-documents/:id', requireAuth, asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
-    const tavilyDoc = decodeTavilyDocId(req.params.id);
-    const document = tavilyDoc || (() => null)();
-    const resolvedDoc = document || await (async () => {
-      const payload = await fetchLegalApi(`legal-documents/${encodeURIComponent(req.params.id)}`);
-      const detail = payload.data || payload.result || payload;
-      return mapApiDocument(detail);
-    })();
+    const resolvedDoc = await resolveLegalDocumentById(req.params.id);
     const saved = resolvedDoc.code
       ? await pool.query('SELECT 1 FROM laws WHERE code = $1 AND ($2::text IS NULL OR user_id = $2) LIMIT 1', [resolvedDoc.code, userId])
       : { rowCount: 0 };
@@ -1107,74 +1309,13 @@ function createLawsRouter() {
   }));
 
   router.post('/api/legal-research', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
-    const code = String(req.body?.code || '').trim();
-    const title = String(req.body?.title || '').trim();
-    const issuer = String(req.body?.issuer || '').trim();
-    const providerSourceUrl = String(req.body?.sourceUrl || '').trim();
-    if (!code || !title) {
-      throw new HttpError(400, 'Số hiệu và tên văn bản là bắt buộc để tra cứu.', 'LEGAL_RESEARCH_FIELDS_REQUIRED');
-    }
-
-    if (!normalizeLegalCode(code)) {
-      throw new HttpError(400, 'Số hiệu văn bản không hợp lệ để tra cứu.', 'LEGAL_RESEARCH_CODE_INVALID');
-    }
-    const providedSource = (() => {
-      if (isProviderLegalUrl(providerSourceUrl)) {
-        const normalizedPath = normalizeLegalCode(new URL(providerSourceUrl).pathname);
-        if (!normalizedPath.includes(normalizeLegalCode(code))) return null;
-        return { title, url: providerSourceUrl, sourceType: 'API_PROVIDER_PAGE' };
-      }
-      if (isOfficialLegalUrl(providerSourceUrl)) {
-        return { title, url: providerSourceUrl, sourceType: 'OFFICIAL_GOVERNMENT_PORTAL' };
-      }
-      return null;
-    })();
-
-    let sources = [];
-    if (providedSource) {
-      sources = await extractResearchSourcesFromCandidates([providedSource]);
-    }
-    if (!sources.length) {
-      const candidates = await searchLegalResearchCandidates(code, title, issuer);
-      if (!candidates.length && !providedSource) {
-        throw new HttpError(
-          404,
-          `Không tìm thấy trang trích xuất phù hợp cho văn bản ${code}.`,
-          'OFFICIAL_LEGAL_SOURCE_NOT_FOUND',
-        );
-      }
-      sources = await extractResearchSourcesFromCandidates(candidates);
-    }
-
-    if (!sources.length) {
-      throw new HttpError(
-        422,
-        `Tavily không trích xuất được nội dung trang cho ${code}.`,
-        'OFFICIAL_SOURCE_CONTENT_UNAVAILABLE',
-      );
-    }
-
-    const limitedContent = limitWords(sources.map((source) => source.content).join('\n\n'), 5000);
-    if (!limitedContent.text) {
-      throw new HttpError(422, `Trang ${code} không có nội dung văn bản trích xuất để lưu.`, 'OFFICIAL_SOURCE_CONTENT_UNAVAILABLE');
-    }
-    res.json({
-      success: true,
-      data: {
-        code,
-        title,
-        researchContent: limitedContent.text,
-        wordCount: limitedContent.wordCount,
-        sources: sources.map(({ title: sourceTitle, url, extractionMethod, sourceType }) => ({
-          title: sourceTitle,
-          url,
-          extractionMethod,
-          sourceType,
-        })),
-        sourceCount: sources.length,
-        contentStatus: 'TAVILY_EXTRACTED',
-      },
+    const data = await performLegalResearch({
+      code: req.body?.code,
+      title: req.body?.title,
+      issuer: req.body?.issuer,
+      sourceUrl: req.body?.sourceUrl,
     });
+    res.json({ success: true, data });
   }));
 
   router.post('/api/laws/manual', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
@@ -1316,4 +1457,4 @@ function createLawsRouter() {
   return router;
 }
 
-module.exports = { createLawsRouter };
+module.exports = { createLawsRouter, ingestLawByApiDocId };

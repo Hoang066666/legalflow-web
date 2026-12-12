@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LegalFlow AI Studio — Machine Learning &amp; API Key Gateway</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #19223c;
+      --border: #273356;
+      --text: #e6ecff;
+      --muted: #93a1c8;
+      --accent: #6366f1;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #182348 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 24px 20px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: -0.2px; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .status-pills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .tab-btn {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 14px;
+      transition: all .15s;
+    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 17px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .stat-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-size: 24px; font-weight: 700; color: var(--accent-2); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], input[type="number"], input:not([type]), select, textarea {
+      width: 100%; background: #0d1326; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px;
+    }
+    textarea { min-height: 175px; resize: vertical; line-height: 1.5; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+      cursor: pointer; font-weight: 600; font-size: 13px; transition: opacity .15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+    .btn-danger { background: rgba(239,68,68,.15); color: #fca5a5; border-color: rgba(239,68,68,.35); }
+    .btn-ok { background: rgba(34,197,94,.16); color: #86efac; border-color: rgba(34,197,94,.35); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase;
+    }
+    .b-high { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .b-medium { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .b-low, .b-ok { background: rgba(34,197,94,.18); color: #86efac; }
+    .b-ml { background: rgba(99,102,241,.22); color: #c7d2fe; }
+    .b-rule { background: rgba(56,189,248,.18); color: #7dd3fc; }
+    .issue-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .issue-item p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
+    .evidence {
+      margin-top: 6px; padding: 8px 10px; border-left: 3px solid var(--accent);
+      background: rgba(11,16,32,.6); font-size: 12px; color: #cbd5e1; border-radius: 4px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .cm-table th, .cm-table td { text-align: center; border: 1px solid var(--border); padding: 6px 8px; font-size: 12px; }
+    .cm-diag { background: rgba(34,197,94,.18); color: #86efac; font-weight: 700; }
+    .cm-err { background: rgba(239,68,68,.2); color: #fca5a5; font-weight: 700; }
+    code, pre {
+      background: #090e1c; border: 1px solid var(--border); border-radius: 8px;
+      font-family: Consolas, monospace; font-size: 12px;
+    }
+    pre { padding: 12px; overflow-x: auto; color: #bae6fd; margin: 8px 0 0; }
+    .secret-box {
+      background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.45);
+      border-radius: 12px; padding: 14px; margin: 12px 0;
+    }
+    .hidden { display: none; }
+    .bar-bg { width: 100%; height: 8px; background: #0d1326; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .scroll-table { max-height: 460px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>LegalFlow AI Studio</h1>
+        <p>8 Mô hình Machine Learning + Multilingual-E5 ONNX &amp; Rule-Engine cho LegalFlow (WF01–WF14 &amp; Chatbox nội bộ)</p>
+      </div>
+      <div class="status-pills">
+        <span class="pill"><span id="model-dot" class="dot"></span><span id="model-status">Đang kiểm tra model...</span></span>
+        <span class="pill">Key hoạt động: <strong id="pill-keys">-</strong></span>
+        <span class="pill">Tổng lượt gọi: <strong id="pill-calls">-</strong></span>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('playground', this)">1. Thử nghiệm 15 chức năng AI</button>
+      <button class="tab-btn" onclick="switchTab('chatbox', this)">2. Chatbox AI nội bộ (Phạm vi Web)</button>
+      <button class="tab-btn" onclick="switchTab('keys', this)">3. Quản lý API Key</button>
+      <button class="tab-btn" onclick="switchTab('training', this)">4. Đánh giá A/B &amp; Huấn luyện</button>
+      <button class="tab-btn" onclick="switchTab('logs', this)">5. Nhật ký API</button>
+    </div>
+
+    <!-- TAB 1: PLAYGROUND -->
+    <section id="tab-playground">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Thử nghiệm trực tiếp toàn bộ chức năng LegalFlow</h2>
+          <p class="sub">Chạy hoàn toàn trên AI tự huấn luyện tại chỗ (không cần Groq/Gemini).</p>
+          <div style="margin-bottom:12px;">
+            <label>Chọn chức năng AI của LegalFlow</label>
+            <select id="pg-task" onchange="onPlaygroundTaskChange()">
+              <option value="analyze_risk">WF03 · Rà soát Rủi ro &amp; Mâu thuẫn từng dòng</option>
+              <option value="wf01_ingest">WF01 · Tiếp nhận, Chuẩn hóa &amp; Đánh số dòng tài liệu</option>
+              <option value="wf02_parse">WF02 · Tách Điều khoản Điều 1..N &amp; Phân nhóm điều khoản</option>
+              <option value="wf04_draft">WF04 · Trợ lý Soạn Hợp đồng Chuẩn &amp; Viết lại Điều khoản lỗi</option>
+              <option value="summarize">WF05 · Tóm tắt Hợp đồng đầy đủ (Bên tham gia, Giá trị, Thiếu sót)</option>
+              <option value="classify">WF05 · Phân loại Hợp đồng (5 nhóm)</option>
+              <option value="compare">WF06 · So sánh Phiên bản Hợp đồng V1 vs V2</option>
+              <option value="law_summarize">WF07/08 · Tóm tắt &amp; Phân loại Văn bản Pháp luật</option>
+              <option value="law_impact">WF09 · Phân tích Tác động Luật mới lên 1 Hợp đồng</option>
+              <option value="wf09_scan">WF09 · Quét Tác động Luật mới trên Danh mục nhiều Hợp đồng</option>
+              <option value="compliance_check">WF10 · Kiểm tra Checklist Tuân thủ 12 tiêu chí (C01–C12)</option>
+              <option value="obligations">WF11 · Trích xuất Nghĩa vụ, Thời hạn &amp; Bên chịu trách nhiệm</option>
+              <option value="wf12_report">WF12 · Tổng hợp Báo cáo Giám đốc &amp; Health Score danh mục</option>
+              <option value="wf14_audit">WF14 · Kiểm tra Hồ sơ Kê khai Bắt buộc trước khi nộp</option>
+              <option value="advise">WF12/14 · Tư vấn Căn cứ Pháp lý Cảnh báo &amp; Kê khai</option>
+            </select>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label id="pg-label-a">Nội dung hợp đồng / điều khoản tiếng Việt</label>
+            <textarea id="pg-text" placeholder="Dán nội dung vào đây hoặc bấm 'Nạp dữ liệu mẫu phù hợp'..."></textarea>
+          </div>
+          <div id="pg-box-b" class="hidden" style="margin-bottom:12px;">
+            <label id="pg-label-b">Phiên bản V2 / Hợp đồng đối chiếu</label>
+            <textarea id="pg-text-b" placeholder="Dán nội dung phiên bản V2 hoặc hợp đồng cần kiểm tra tác động luật..."></textarea>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" id="pg-run-btn" onclick="runPlayground()">Chạy AI phân tích</button>
+            <button class="btn btn-ghost" onclick="loadSample()">Nạp dữ liệu mẫu phù hợp</button>
+            <label class="btn btn-ghost" style="margin:0; font-weight:600; display:inline-flex; align-items:center;">
+              Tải tệp (.pdf / .docx / ảnh scan)
+              <input type="file" id="pg-file" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg,.webp,.md" onchange="uploadPgFile()" style="display:none;" />
+            </label>
+          </div>
+          <div id="pg-file-info" class="sub" style="margin-top:8px; margin-bottom:0;"></div>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <h2 style="margin:0;">Kết quả phân tích</h2>
+            <span id="pg-latency" class="badge b-ml hidden"></span>
+          </div>
+          <div id="pg-output" class="scroll-table" style="padding:12px; min-height:260px;">
+            <span class="sub">Chưa có kết quả. Bấm "Nạp dữ liệu mẫu phù hợp" rồi chạy thử.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: API KEYS -->
+    <section id="tab-keys" class="hidden">
+      <div class="card">
+        <h2>Tạo API Key riêng cho sản phẩm của bạn</h2>
+        <p class="sub">Dùng Key này gắn vào <code>Authorization: Bearer lf_ai_...</code> khi kết nối LegalFlow / n8n.</p>
+        <div class="row">
+          <div style="flex:2; min-width:220px;">
+            <label>Tên gợi nhớ của Key</label>
+            <input id="key-name" placeholder="VD: LegalFlow Production Key" />
+          </div>
+          <div style="flex:1; min-width:140px;">
+            <label>Giới hạn / phút (RPM)</label>
+            <input id="key-rpm" type="number" value="60" min="5" max="1000" />
+          </div>
+          <div style="align-self:flex-end;">
+            <button class="btn btn-primary" onclick="createKey()">+ Tạo API Key mới</button>
+          </div>
+        </div>
+
+        <div id="new-key-box" class="secret-box hidden">
+          <strong>Đã tạo Key thành công! Hãy copy lưu lại ngay (hệ thống chỉ hiện đầy đủ 1 lần duy nhất):</strong>
+          <div class="row" style="margin-top:8px;">
+            <code id="new-key-value" style="padding:8px 12px; flex:1; color:#86efac; font-size:13px;"></code>
+            <button class="btn btn-ok" onclick="copyNewKey()">Copy Key</button>
+          </div>
+          <pre id="new-key-curl"></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Danh sách API Key đã cấp</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Tên</th>
+              <th>Mã hiển thị</th>
+              <th>Giới hạn</th>
+              <th>Trạng thái</th>
+              <th>Lượt gọi</th>
+              <th>Dùng gần nhất</th>
+              <th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody id="keys-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRAINING, A/B BENCHMARK & BATCH LABELING -->
+    <section id="tab-training" class="hidden">
+      <div class="grid-3" id="metrics-cards"></div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div>
+            <h2>Chấm điểm thực tế độc lập (Golden Eval) &amp; So sánh A/B</h2>
+            <p class="sub" style="margin:0;">Đo trên bộ đề 100% câu lạ chưa từng có trong tập train. Xem bảng so sánh giữa TF-IDF, E5 ONNX và Hybrid.</p>
+          </div>
+          <div style="min-width:280px;">
+            <select id="inspect-model" onchange="renderModelDiagnostic()">
+              <option value="clause_risk_classifier">WF03 · Bắt Rủi ro Điều khoản</option>
+              <option value="clause_section_classifier">WF02 · Phân nhóm Điều khoản Điều 1..N</option>
+              <option value="contract_classifier">WF05 · Phân loại Hợp đồng</option>
+              <option value="obligation_classifier">WF11 · Phân loại Nghĩa vụ</option>
+              <option value="law_domain_classifier">WF07/08 · Lĩnh vực Văn bản Luật</option>
+              <option value="compliance_criterion_classifier">WF10 · Tiêu chí Tuân thủ C01–C12</option>
+              <option value="party_role_classifier">WF11 · Bên chịu Trách nhiệm A/B/Hai bên</option>
+              <option value="chatbot_intent_classifier">Chatbox · Phân loại 10 Ý định Nội bộ</option>
+            </select>
+          </div>
+        </div>
+        <div id="ab-table-box" style="margin-bottom:16px;"></div>
+        <div class="grid-2">
+          <div>
+            <label>Ma trận nhầm lẫn (Confusion Matrix trên đề thật)</label>
+            <div id="cm-box" style="overflow-x:auto;"></div>
+          </div>
+          <div>
+            <label>Các câu đề thi thực tế AI còn đoán sai (để học bổ sung)</label>
+            <div id="golden-errors-box" class="scroll-table" style="padding:10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;">Kiểm thử End-to-End theo từng Workflow LegalFlow (WF01–WF14)</h2>
+            <p class="sub" style="margin:4px 0 0;">Kiểm chứng tự động khả năng xử lý các ca thực tế của từng workflow sau mỗi lần huấn luyện.</p>
+          </div>
+          <span id="wf-bench-badge" class="badge b-ml">-</span>
+        </div>
+        <div id="wf-bench-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <h2>Gán nhãn nhanh hàng loạt từ Hợp đồng / File (.txt, .docx, .pdf, ảnh scan)</h2>
+            <p class="sub">Tải lên hợp đồng thật hoặc dán nhiều dòng &rarr; AI đoán nháp &rarr; bạn chỉnh lại các dòng sai rồi lưu &amp; Retrain.</p>
+          </div>
+          <button class="btn btn-primary" id="retrain-btn" onclick="retrainModels()">Huấn luyện lại toàn bộ 8 Model</button>
+        </div>
+
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label>Bước 1: Chọn tác vụ &amp; nạp file (.txt/.docx/.pdf/ảnh scan) hoặc dán văn bản</label>
+            <div class="row" style="margin-bottom:8px;">
+              <select id="batch-task" style="flex:1;">
+                <option value="clauses">Gán nhãn Rủi ro Điều khoản (WF03)</option>
+                <option value="clause_sections">Gán nhãn Nhóm Điều khoản (WF02)</option>
+                <option value="obligations">Gán nhãn Nghĩa vụ Hợp đồng (WF11)</option>
+                <option value="compliance_criteria">Gán nhãn Tiêu chí C01–C12 (WF10)</option>
+                <option value="party_roles">Gán nhãn Bên chịu trách nhiệm (WF11)</option>
+                <option value="law_domains">Gán nhãn Lĩnh vực Pháp luật (WF07/08)</option>
+                <option value="chat_intents">Gán nhãn Ý định Chatbox Nội bộ</option>
+              </select>
+              <input type="file" id="batch-file" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg,.webp,.md" onchange="uploadExtractFile()" style="flex:1; font-size:12px;" />
+            </div>
+            <div id="batch-file-info" class="sub" style="margin-bottom:6px;"></div>
+            <textarea id="batch-text" style="min-height:110px;" placeholder="Hoặc dán toàn bộ nội dung hợp đồng vào đây (mỗi dòng 1 câu/điều khoản)..."></textarea>
+            <div class="row" style="margin-top:8px;">
+              <button class="btn btn-ghost" onclick="draftBatchLabels()">Tách dòng &amp; AI đoán nháp</button>
+              <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-weight:normal;">
+                <input type="checkbox" id="filter-low-conf" onchange="renderBatchTable()" /> Chỉ hiện dòng tin cậy thấp (&lt; 80%)
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label>Hoặc thêm nhanh 1 mẫu đơn lẻ (hỗ trợ cả 8 mô hình)</label>
+            <div class="row" style="margin-bottom:8px;">
+              <select id="sample-task" onchange="refreshSampleLabels()" style="flex:1;">
+                <option value="clauses">Rủi ro điều khoản (WF03)</option>
+                <option value="clause_sections">Nhóm điều khoản Điều 1..N (WF02)</option>
+                <option value="obligations">Nghĩa vụ hợp đồng (WF11)</option>
+                <option value="contracts">Loại hợp đồng (WF05)</option>
+                <option value="law_domains">Lĩnh vực văn bản luật (WF07/08)</option>
+                <option value="compliance_criteria">Tiêu chí C01–C12 (WF10)</option>
+                <option value="party_roles">Bên chịu trách nhiệm (WF11)</option>
+                <option value="chat_intents">Ý định Chatbox Nội bộ</option>
+              </select>
+              <select id="sample-label" style="flex:1;"></select>
+            </div>
+            <textarea id="sample-text" style="min-height:110px;" placeholder="Nhập mẫu câu/hợp đồng/điều luật mới muốn dạy thêm cho AI..."></textarea>
+            <div class="row" style="margin-top:8px;">
+              <button class="btn btn-ghost" onclick="addSample()">Lưu mẫu đơn lẻ</button>
+              <span id="sample-msg" class="sub" style="margin:0;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="batch-review-wrap" class="hidden" style="margin-top:14px;">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <strong id="batch-summary">Danh sách câu tách được</strong>
+            <div class="row">
+              <button class="btn btn-ok" onclick="saveBatchSamples()">Lưu các dòng đã chọn vào tập Train</button>
+            </div>
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:40px;">Chọn</th>
+                  <th style="width:55px;">Dòng</th>
+                  <th>Nội dung câu</th>
+                  <th style="width:100px;">AI đoán</th>
+                  <th style="width:260px;">Nhãn chuẩn (sửa nếu sai)</th>
+                </tr>
+              </thead>
+              <tbody id="batch-tbody"></tbody>
+            </table>
+          </div>
+          <div id="batch-save-msg" class="sub" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LOGS -->
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <h2 style="margin:0;">Nhật ký gọi API gần đây</h2>
+          <button class="btn btn-ghost" onclick="loadLogs()">Làm mới</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Key / Nguồn</th>
+              <th>Endpoint</th>
+              <th>Mã HTTP</th>
+              <th>Độ trễ</th>
+              <th>Ký tự</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB CHATBOX: SCOPED IN-APP ASSISTANT -->
+    <section id="tab-chatbox" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Ngữ cảnh dữ liệu trong Web LegalFlow</h2>
+          <p class="sub">Chatbox Phương án A chạy 100% trên AI tự huấn luyện — chỉ trả lời theo hợp đồng, luật, cảnh báo, kê khai và tính năng trong web (tự chặn câu hỏi ngoài lề).</p>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn btn-ghost" onclick="loadChatSampleContext()">Nạp dữ liệu mẫu Web</button>
+            <label class="btn btn-ghost" style="margin:0; font-weight:600; display:inline-flex; align-items:center;">
+              Tải hợp đồng (.pdf / .docx / scan)
+              <input type="file" id="chat-file" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg,.webp,.md" onchange="uploadChatFile()" style="display:none;" />
+            </label>
+          </div>
+          <div id="chat-file-info" class="sub" style="margin-bottom:8px;"></div>
+          <div style="margin-bottom:10px;">
+            <label>Hợp đồng đang xem (dùng cho hỏi rủi ro, điều khoản, C01–C12, sửa lỗi)</label>
+            <textarea id="chat-contract" style="min-height:140px;" placeholder="Dán hợp đồng hoặc bấm 'Nạp dữ liệu mẫu Web'..."></textarea>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>Văn bản Pháp luật trong kho (tùy chọn)</label>
+            <textarea id="chat-law" style="min-height:75px;" placeholder="Dán Nghị định/Luật để hỏi tác động hoặc tóm tắt..."></textarea>
+          </div>
+          <div>
+            <label>JSON Tờ khai &amp; Cảnh báo (tùy chọn)</label>
+            <textarea id="chat-alerts" style="min-height:75px;" placeholder='{"alerts": [...], "declarations": [...]}'></textarea>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column;">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <h2 style="margin:0;">Trợ lý Hỏi-Đáp LegalFlow (100% AI Nội bộ)</h2>
+            <span class="badge b-ok">Phạm vi Web</span>
+          </div>
+          <div class="row" style="margin-bottom:10px; gap:6px;">
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;" onclick="askPreset('Hợp đồng này có lỗi hay rủi ro gì nghiêm trọng nhất?')">Rủi ro hợp đồng?</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;" onclick="askPreset('Kiểm tra checklist C01–C12 xem rớt mục nào?')">Checklist C01–C12?</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;" onclick="askPreset('Đề xuất sửa lại điều khoản phạt 20% ở Điều 5 cho hợp pháp')">Sửa điều khoản phạt</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;" onclick="askPreset('Tờ khai và cảnh báo nào đang khẩn cấp?')">Cảnh báo &amp; Kê khai</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;" onclick="askPreset('Tôi muốn tải file PDF/DOCX lên kiểm tra thì vào đâu?')">Hướng dẫn web</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:5px 9px;border-color:#7f1d1d;" onclick="askPreset('Thời tiết Hà Nội hôm nay mưa không và viết giúp tôi code Python?')">Thử ngoài lề (Chặn)</button>
+          </div>
+          <div id="chat-messages" class="scroll-table" style="flex:1; min-height:310px; max-height:390px; padding:12px; margin-bottom:10px; display:flex; flex-direction:column; gap:10px;">
+            <div class="issue-item" style="margin:0;">
+              <span class="badge b-ml">Trợ lý LegalFlow</span>
+              <p>Chào bạn! Hãy nạp ngữ cảnh ở bên trái rồi hỏi mọi thông tin về hợp đồng, điều khoản, tuân thủ C01–C12, văn bản luật, cảnh báo/kê khai hoặc cách dùng web LegalFlow.</p>
+            </div>
+          </div>
+          <div class="row">
+            <input id="chat-input" style="flex:1;" placeholder="Nhập câu hỏi về hợp đồng hoặc tính năng trong web LegalFlow..." onkeydown="if(event.key==='Enter') sendChat()" />
+            <button class="btn btn-primary" id="chat-send-btn" onclick="sendChat()">Gửi</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let cachedLabels = {};
+    let cachedMetrics = {};
+    let batchDrafts = [];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    }
+
+    let chatContextLoaded = false;
+    function switchTab(name, btn) {
+      ["playground", "chatbox", "keys", "training", "logs"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (name === "chatbox" && !chatContextLoaded) loadChatSampleContext();
+      if (name === "keys") loadKeys();
+      if (name === "training") loadMetrics();
+      if (name === "logs") loadLogs();
+    }
+
+    function onPlaygroundTaskChange() {
+      const task = document.getElementById("pg-task").value;
+      const boxB = document.getElementById("pg-box-b");
+      const lblA = document.getElementById("pg-label-a");
+      const lblB = document.getElementById("pg-label-b");
+      boxB.classList.toggle("hidden", !["compare", "law_impact", "wf09_scan", "wf04_draft"].includes(task));
+      if (task === "compare") {
+        lblA.textContent = "Nội dung Hợp đồng Phiên bản V1 (bản gốc)";
+        lblB.textContent = "Nội dung Hợp đồng Phiên bản V2 (bản sửa đổi)";
+      } else if (task === "law_summarize") {
+        lblA.textContent = "Nội dung Văn bản Pháp luật / Nghị định / Thông tư";
+      } else if (task === "law_impact") {
+        lblA.textContent = "Nội dung Văn bản Pháp luật cần đối chiếu";
+        lblB.textContent = "Nội dung Hợp đồng đang hiệu lực";
+      } else if (task === "wf09_scan") {
+        lblA.textContent = "Nội dung Văn bản Pháp luật mới cần quét danh mục";
+        lblB.textContent = "JSON Danh sách Hợp đồng cần kiểm tra ([{ id, title, content }, ...])";
+      } else if (task === "wf04_draft") {
+        lblA.textContent = "Thông số Soạn Hợp đồng mới (JSON) hoặc Điều khoản cần viết lại";
+        lblB.textContent = "(Tùy chọn) Điều khoản rủi ro muốn AI đề xuất viết lại chuẩn pháp lý";
+      } else if (task === "wf01_ingest") {
+        lblA.textContent = "Nội dung văn bản thô cần chuẩn hóa & đánh số dòng (WF01)";
+      } else if (task === "wf02_parse") {
+        lblA.textContent = "Nội dung Hợp đồng cần tách Điều 1..N & phân nhóm (WF02)";
+      } else if (task === "advise") {
+        lblA.textContent = "Danh sách Cảnh báo / Tờ khai bắt buộc (JSON hoặc mỗi dòng 1 cảnh báo)";
+      } else if (task === "wf12_report") {
+        lblA.textContent = "JSON Danh mục Hợp đồng & Cảnh báo ({ contracts, alerts })";
+      } else if (task === "wf14_audit") {
+        lblA.textContent = "Danh sách Tờ khai Bắt buộc cần kiểm tra trước khi nộp (JSON hoặc từng dòng)";
+      } else {
+        lblA.textContent = "Nội dung hợp đồng / điều khoản tiếng Việt";
+      }
+    }
+
+    async function loadMetrics() {
+      const res = await fetch("/admin/metrics");
+      const data = await res.json();
+      cachedLabels = data.labels || {};
+      cachedMetrics = data.metrics || {};
+
+      const tasks = cachedMetrics.tasks || {};
+      const modelCount = Object.keys(tasks).length;
+      const dot = document.getElementById("model-dot");
+      dot.className = data.ready ? "dot" : "dot warn";
+      document.getElementById("model-status").textContent = data.ready
+        ? `${modelCount} Model sẵn sàng (${cachedMetrics.model_version || "v3"})`
+        : "Chưa huấn luyện model";
+      document.getElementById("pill-keys").textContent = data.gatewayStats?.active_keys ?? 0;
+      document.getElementById("pill-calls").textContent = data.gatewayStats?.total_calls ?? 0;
+
+      const titles = {
+        contract_classifier: "1. Phân loại Hợp đồng (WF05)",
+        clause_risk_classifier: "2. Rủi ro Điều khoản (WF03)",
+        clause_section_classifier: "3. Phân nhóm Điều khoản (WF02)",
+        obligation_classifier: "4. Nghĩa vụ Hợp đồng (WF11)",
+        law_domain_classifier: "5. Lĩnh vực Luật (WF07/08)",
+        compliance_criterion_classifier: "6. Checklist C01–C12 (WF10)",
+        party_role_classifier: "7. Bên chịu trách nhiệm (WF11)",
+        chatbot_intent_classifier: "8. Ý định Chatbox Nội bộ",
+      };
+      const archNames = {
+        tfidf: "TF-IDF",
+        e5_onnx: "E5 ONNX",
+        hybrid_tfidf_e5: "Hybrid",
+      };
+      const box = document.getElementById("metrics-cards");
+      box.innerHTML = Object.entries(tasks).map(([k, m]) => `
+        <div class="stat-box">
+          <div class="row" style="justify-content:space-between;">
+            <span class="stat-label">${titles[k] || k}</span>
+            <span class="badge b-ml">${esc(archNames[m.selected_architecture] || m.selected_architecture)}</span>
+          </div>
+          <div class="stat-val">${((m.golden_accuracy ?? m.accuracy) * 100).toFixed(1)}% <span style="font-size:12px;color:var(--muted);font-weight:500;">(${m.golden_size || 0} đề thật)</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${((m.golden_accuracy ?? m.accuracy) * 100).toFixed(1)}%"></div></div>
+          <div class="sub" style="margin-top:10px;margin-bottom:0;">
+            Golden F1: <strong>${((m.golden_f1_macro ?? m.f1_macro) * 100).toFixed(1)}%</strong> · Split: <strong>${(m.accuracy * 100).toFixed(1)}%</strong><br/>
+            Tổng mẫu train: <strong>${m.total_unique_samples}</strong> (+${m.custom_samples_added || 0} tự thêm)
+          </div>
+        </div>
+      `).join("");
+      refreshSampleLabels();
+      renderModelDiagnostic();
+
+      const wb = cachedMetrics.workflow_benchmark || {};
+      const wbBadge = document.getElementById("wf-bench-badge");
+      const wbBox = document.getElementById("wf-bench-box");
+      if (wbBadge && wbBox) {
+        if (wb.totalCases) {
+          wbBadge.textContent = `${wb.passedCases}/${wb.totalCases} đạt (${(wb.passRate * 100).toFixed(1)}%)`;
+          wbBadge.className = `badge ${wb.passRate >= 1 ? "b-ok" : "b-medium"}`;
+          wbBox.innerHTML = `
+            <table>
+              <thead><tr><th>Workflow</th><th>Kịch bản kiểm thử</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+              <tbody>
+                ${(wb.cases || []).map(c => `
+                  <tr>
+                    <td><strong>${esc(c.workflow)}</strong></td>
+                    <td>${esc(c.case)}</td>
+                    <td><span class="badge ${c.passed ? "b-ok" : "b-high"}">${c.passed ? "PASS" : "FAIL"}</span></td>
+                    <td><small style="color:var(--muted);">${esc(c.detail)}</small></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          `;
+        } else {
+          wbBadge.textContent = "Chưa benchmark";
+          wbBox.innerHTML = `<p class="sub">Bấm "Tái huấn luyện toàn bộ mô hình" để chấm điểm 9 kịch bản Workflow WF03–WF14.</p>`;
+        }
+      }
+    }
+
+    function renderModelDiagnostic() {
+      const key = document.getElementById("inspect-model").value;
+      const m = (cachedMetrics.tasks || {})[key];
+      if (!m) return;
+
+      const archNames = {
+        tfidf: "TF-IDF + LinearSVC (Từ khóa)",
+        e5_onnx: "Multilingual-E5 ONNX (Ngữ nghĩa)",
+        hybrid_tfidf_e5: "Hybrid (TF-IDF + E5 ONNX)",
+      };
+      const abRows = Object.entries(m.ab_comparison || {}).map(([arch, s]) => `
+        <tr>
+          <td><strong>${esc(archNames[arch] || arch)}</strong> ${m.selected_architecture === arch ? '<span class="badge b-ok">Đang chọn</span>' : ''}</td>
+          <td>${(s.split_accuracy * 100).toFixed(1)}%</td>
+          <td><strong>${(s.golden_accuracy * 100).toFixed(1)}%</strong></td>
+          <td><strong>${(s.golden_f1_macro * 100).toFixed(1)}%</strong></td>
+          <td>${s.golden_error_count} lỗi</td>
+        </tr>
+      `).join("");
+      document.getElementById("ab-table-box").innerHTML = `
+        <table>
+          <thead><tr><th>Kiến trúc</th><th>Split Accuracy</th><th>Đề thật (Accuracy)</th><th>Đề thật (F1-Macro)</th><th>Số lỗi đề thật</th></tr></thead>
+          <tbody>${abRows}</tbody>
+        </table>
+      `;
+
+      const cm = m.confusion_matrix || {};
+      const labels = cm.labels || [];
+      const mat = cm.matrix || [];
+      if (labels.length && mat.length) {
+        const header = `<tr><th>Thực tế \\ Dự đoán</th>${labels.map(l => `<th>${esc(l.slice(0, 12))}</th>`).join("")}</tr>`;
+        const rows = mat.map((r, ri) => `
+          <tr>
+            <th>${esc(labels[ri])}</th>
+            ${r.map((val, ci) => `<td class="${ri === ci ? 'cm-diag' : (val > 0 ? 'cm-err' : '')}">${val}</td>`).join("")}
+          </tr>
+        `).join("");
+        document.getElementById("cm-box").innerHTML = `<table class="cm-table">${header}${rows}</table>`;
+      } else {
+        document.getElementById("cm-box").innerHTML = "<p class='sub'>Chưa có ma trận.</p>";
+      }
+
+      const errs = m.golden_errors || [];
+      document.getElementById("golden-errors-box").innerHTML = errs.length
+        ? errs.map(e => `
+            <div class="issue-item" style="margin-bottom:8px;">
+              <div class="row" style="justify-content:space-between;">
+                <span>Đúng: <span class="badge b-ok">${esc(e.expected)}</span></span>
+                <span>AI đoán nhầm: <span class="badge b-high">${esc(e.predicted)} (${Math.round(e.confidence * 100)}%)</span></span>
+              </div>
+              <p>${esc(e.text)}</p>
+            </div>
+          `).join("")
+        : `<div class="issue-item"><span class="badge b-ok">Tuyệt đối</span><p>Không đoán sai câu nào trong bộ đề thi độc lập!</p></div>`;
+    }
+
+    function refreshSampleLabels() {
+      const task = document.getElementById("sample-task").value;
+      const sel = document.getElementById("sample-label");
+      const map = cachedLabels[task] || {};
+      sel.innerHTML = Object.entries(map).map(([k, v]) => `<option value="${esc(k)}">${esc(v)} (${esc(k)})</option>`).join("");
+    }
+
+    async function loadSample() {
+      const task = document.getElementById("pg-task").value;
+      const res = await fetch("/admin/sample-contract");
+      const data = await res.json();
+      if (task === "compare") {
+        document.getElementById("pg-text").value = data.text || "";
+        document.getElementById("pg-text-b").value = data.sampleV2 || "";
+      } else if (task === "law_summarize") {
+        document.getElementById("pg-text").value = data.sampleLaw || "";
+      } else if (task === "law_impact") {
+        document.getElementById("pg-text").value = data.sampleLaw || "";
+        document.getElementById("pg-text-b").value = data.text || "";
+      } else if (task === "wf09_scan") {
+        document.getElementById("pg-text").value = data.sampleLaw || "";
+        document.getElementById("pg-text-b").value = data.sampleLawScanContractsJson || "[]";
+      } else if (task === "wf04_draft") {
+        document.getElementById("pg-text").value = data.sampleDraftJson || "{}";
+        document.getElementById("pg-text-b").value = data.sampleRiskyClause || "";
+      } else if (task === "advise") {
+        document.getElementById("pg-text").value = data.sampleAlertsJson || "[]";
+      } else if (task === "wf12_report") {
+        document.getElementById("pg-text").value = data.sampleReportJson || "{}";
+      } else if (task === "wf14_audit") {
+        document.getElementById("pg-text").value = data.sampleDeclarationsJson || "[]";
+      } else {
+        document.getElementById("pg-text").value = data.text || "";
+      }
+    }
+
+    async function runPlayground() {
+      const task = document.getElementById("pg-task").value;
+      const text = document.getElementById("pg-text").value;
+      const text_b = document.getElementById("pg-text-b").value;
+      const out = document.getElementById("pg-output");
+      const lat = document.getElementById("pg-latency");
+      const btn = document.getElementById("pg-run-btn");
+      btn.disabled = true;
+      out.innerHTML = "Đang chạy suy luận...";
+      try {
+        const res = await fetch("/admin/playground", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task, text, text_b }),
+        });
+        const body = await res.json();
+        if (!res.ok) {
+          out.innerHTML = `<div class="issue-item"><span class="badge b-high">Lỗi</span><p>${esc(body.detail || "Không xử lý được.")}</p></div>`;
+          return;
+        }
+        lat.textContent = `${body.latencyMs} ms`;
+        lat.classList.remove("hidden");
+        renderPlaygroundOutput(task, body.data);
+        loadMetrics();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderPlaygroundOutput(task, d) {
+      const out = document.getElementById("pg-output");
+      if (task === "wf01_ingest") {
+        const rows = (d.lines || []).slice(0, 30).map(ln => `
+          <tr><td><strong>Dòng ${ln.number}</strong></td><td>${esc(ln.text)}</td></tr>
+        `).join("");
+        out.innerHTML = `
+          <div class="issue-item">
+            <span class="badge b-ok">Chuẩn hóa UTF-8 OK</span>
+            Tệp: <strong>${esc(d.fileName)}</strong> · Tổng: <strong>${d.lineCount}</strong> dòng · Nội dung: <strong>${d.nonEmptyLineCount}</strong> dòng · <strong>${d.wordCount}</strong> từ
+          </div>
+          <table><thead><tr><th>Số dòng</th><th>Nội dung đã chuẩn hóa</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } else if (task === "wf02_parse") {
+        const clsHtml = (d.clauses || []).map(c => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <strong>${esc(c.label)} · ${esc(c.title)}</strong>
+                <span class="badge b-ml">${esc(c.sectionNameVi)} (${Math.round((c.sectionConfidence || 0) * 100)}%)</span>
+                ${c.riskHint && c.riskHint !== "safe_standard" ? `<span class="badge b-high">${esc(c.riskHint)} (${Math.round((c.riskConfidence || 0) * 100)}%)</span>` : `<span class="badge b-ok">Tiêu chuẩn</span>`}
+              </div>
+              <small style="color:var(--muted);">Dòng ${c.startLine}–${c.endLine}</small>
+            </div>
+            <div class="evidence">${esc(c.text)}</div>
+          </div>
+        `).join("") || "<p>Chưa tách được Điều 1..N.</p>";
+        out.innerHTML = `<div class="issue-item">Tách được <strong>${d.clauseCount}</strong> điều khoản chính · Phần mở đầu: <strong>${(d.preamble || []).length}</strong> dòng.</div>${clsHtml}`;
+      } else if (task === "wf04_draft") {
+        let html = "";
+        if (d.draftContent) {
+          html += `
+            <div class="issue-item">
+              <span class="badge b-ok">Soạn bản nháp chuẩn (${esc(d.contractType)})</span>
+              <h3 style="margin:8px 0;">${esc(d.title)}</h3>
+              <p><small style="color:#7dd3fc;">Bảo vệ pháp lý tích hợp: ${esc((d.safeguardsIncluded || []).join(" · "))}</small></p>
+              <pre style="white-space:pre-wrap; margin:0;">${esc(d.draftContent)}</pre>
+            </div>
+          `;
+        }
+        const rw = d.rewriteResult || (d.safeRewriteClause ? d : null);
+        if (rw && rw.safeRewriteClause) {
+          html += `
+            <div class="issue-item">
+              <span class="badge b-high">Đề xuất viết lại điều khoản (${esc(rw.detectedCategory)})</span>
+              <div class="evidence"><strong>Bản gốc rủi ro:</strong> ${esc(rw.originalClause)}</div>
+              <p><strong>Vấn đề pháp lý:</strong> ${esc(rw.legalIssue)}</p>
+              <div class="evidence" style="border-left-color:#16a34a;"><strong>Bản sửa đổi an toàn:</strong> ${esc(rw.safeRewriteClause)}</div>
+            </div>
+          `;
+        }
+        out.innerHTML = html || "<p>Không có dữ liệu soạn thảo.</p>";
+      } else if (task === "wf09_scan") {
+        const list = (d.impacts || []).map(x => {
+          const sev = x.riskLevel === "HIGH" ? "b-high" : (x.riskLevel === "MEDIUM" ? "b-medium" : "b-low");
+          return `
+            <div class="issue-item">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${esc(x.contractId)} · ${esc(x.contractTitle)}</strong>
+                <span class="badge ${sev}">${esc(x.riskLevel)} · Khớp ${Math.round((x.similarityScore || 0) * 100)}%</span>
+              </div>
+              <p>${esc(x.reason)}</p>
+              <div class="evidence">${esc(x.matchedClause)}</div>
+              <p style="color:#a5b4fc;"><strong>Hành động:</strong> ${esc(x.actionRequired)}</p>
+            </div>
+          `;
+        }).join("");
+        out.innerHTML = `
+          <div class="issue-item">
+            Đã quét <strong>${d.scannedContracts}</strong> hợp đồng · Cao: <span class="badge b-high">${d.highRiskCount}</span> · Trung bình: <span class="badge b-medium">${d.mediumRiskCount}</span>
+          </div>
+          ${list}
+        `;
+      } else if (task === "analyze_risk") {
+        const sevClass = d.overallRisk === "HIGH" ? "b-high" : (d.overallRisk === "MEDIUM" ? "b-medium" : "b-low");
+        const itemsHtml = (d.issues || []).map(i => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <span class="badge ${i.severity === "high" ? "b-high" : (i.severity === "medium" ? "b-medium" : "b-low")}">${esc(i.severity)}</span>
+                <span class="badge ${i.source === "rule_engine" ? "b-rule" : "b-ml"}">${i.source === "rule_engine" ? "Rule-Engine" : "ML Model"} (${Math.round(i.confidence * 100)}%)</span>
+              </div>
+              <small style="color:var(--muted);">Dòng ${i.line}</small>
+            </div>
+            <p><strong>${esc(i.message)}</strong></p>
+            <div class="evidence">${esc(i.evidence)}</div>
+            <p style="color:#a5b4fc;">Đề xuất: ${esc(i.recommendation)}</p>
+          </div>
+        `).join("") || "<p>Không phát hiện rủi ro đáng kể.</p>";
+        out.innerHTML = `<div style="margin-bottom:12px;">Rủi ro tổng thể: <span class="badge ${sevClass}">${esc(d.overallRisk)}</span> · <strong>${d.issueCount}</strong> vấn đề / <strong>${d.lineCount}</strong> dòng.</div>${itemsHtml}`;
+      } else if (task === "classify") {
+        const probs = Object.entries(d.probabilities || {}).map(([k, v]) => `
+          <div style="margin-bottom:8px;">
+            <div class="row" style="justify-content:space-between;font-size:13px;"><span>${esc(k)}</span><strong>${(v * 100).toFixed(1)}%</strong></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${(v * 100).toFixed(1)}%"></div></div>
+          </div>
+        `).join("");
+        out.innerHTML = `<div class="issue-item"><span class="badge b-ml">${esc(d.contractType)}</span><h3 style="margin:8px 0 4px;">${esc(d.labelVi)}</h3><p>Tin cậy: <strong>${(d.confidence * 100).toFixed(1)}%</strong> · Tags: ${(d.tags || []).map(t => `<span class="badge b-rule">${esc(t)}</span>`).join(" ")}</p></div>${probs}`;
+      } else if (task === "obligations") {
+        out.innerHTML = (d.obligations || []).map(o => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <span class="badge b-ml">${esc(o.groupVi)} (${Math.round(o.confidence * 100)}%)</span>
+                <span class="badge b-rule">${esc(o.partyRole)} &rarr; ${esc(o.responsibleParty)} (${Math.round(o.partyConfidence * 100)}%)</span>
+              </div>
+              <small style="color:var(--muted);">Dòng ${o.line}</small>
+            </div>
+            <p>${esc(o.text)}</p>
+            ${(o.dates?.length || o.deadlines?.length || o.amountsVnd?.length) ? `<small style="color:#7dd3fc;">Mốc hạn: ${esc([...(o.dates || []), ...(o.deadlines || [])].join(", ") || "—")} · Giá trị: ${esc((o.amountsVnd || []).map(v => v.toLocaleString("vi-VN") + "đ").join(", ") || "—")}</small>` : ""}
+          </div>
+        `).join("") || "<p>Chưa tách được nghĩa vụ cụ thể.</p>";
+      } else if (task === "compliance_check") {
+        const rows = (d.checks || []).map(c => `
+          <tr>
+            <td><strong>${esc(c.criteriaId)}</strong></td>
+            <td>${esc(c.title)}<br/><small style="color:var(--muted);">${esc(c.lawReference)}</small></td>
+            <td><span class="badge ${c.status === "pass" ? "b-ok" : (c.status === "fail" ? "b-high" : "b-medium")}">${esc(c.status)}</span></td>
+            <td><small>${esc(c.evidence)}</small></td>
+          </tr>
+        `).join("");
+        out.innerHTML = `
+          <div class="issue-item">
+            Điểm tuân thủ: <strong>${d.score}/100</strong> · <span class="badge ${d.summaryCounts.fail ? "b-high" : "b-ok"}">${esc(d.statusText)}</span>
+            (Pass: ${d.summaryCounts.pass} · Warning: ${d.summaryCounts.warning} · Fail: ${d.summaryCounts.fail})
+          </div>
+          <table><thead><tr><th>Mã</th><th>Tiêu chí</th><th>Trạng thái</th><th>Bằng chứng</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } else if (task === "compare") {
+        const sev = d.riskImpact === "HIGH" ? "b-high" : (d.riskImpact === "MEDIUM" ? "b-medium" : "b-low");
+        const mods = (d.modifiedClauses || []).map(m => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;"><strong>${esc(m.clause)}</strong><span class="badge ${m.severity === "HIGH" ? "b-high" : "b-medium"}">${esc(m.severity)} (${Math.round(m.similarity * 100)}%)</span></div>
+            <div class="evidence"><strong>V1:</strong> ${esc(m.v1_content)}<br/><strong>V2:</strong> ${esc(m.v2_content)}</div>
+            <p>${esc(m.impact)}</p>
+          </div>
+        `).join("");
+        out.innerHTML = `
+          <div class="issue-item"><span class="badge ${sev}">Tác động: ${esc(d.riskImpact)}</span><p>${esc(d.summaryChanges)}</p><p style="color:#a5b4fc;">Khuyến nghị: ${esc(d.recommendation)}</p></div>
+          ${mods}
+          ${d.addedClauses?.length ? `<div class="issue-item"><strong>Thêm mới ở V2:</strong><ul>${d.addedClauses.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+          ${d.removedClauses?.length ? `<div class="issue-item"><strong>Lược bỏ so với V1:</strong><ul>${d.removedClauses.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        `;
+      } else if (task === "law_summarize") {
+        const changes = (d.keyChanges || []).map(c => `
+          <div class="issue-item"><strong>${esc(c.clause)}</strong><p>${esc(c.change)}</p><div class="evidence">Trích dẫn nguyên văn: ${esc(c.citation)}</div></div>
+        `).join("");
+        const noiseBadge = d.removedNoiseLines > 0 ? `<span class="badge b-ok">Đã lọc ${d.removedNoiseLines} dòng rác web/menu</span>` : "";
+        out.innerHTML = `<div class="issue-item"><span class="badge b-ml">${esc(d.field)} (${Math.round(d.fieldConfidence * 100)}%)</span> ${noiseBadge}<p>${esc(d.summary)}</p></div>${changes}`;
+      } else if (task === "law_impact") {
+        const sev = d.riskLevel === "HIGH" ? "b-high" : (d.riskLevel === "MEDIUM" ? "b-medium" : "b-low");
+        const noiseBadge = d.removedNoiseLines > 0 ? `<span class="badge b-ok">Đã lọc ${d.removedNoiseLines} dòng rác web</span>` : "";
+        out.innerHTML = `
+          <div class="issue-item">
+            <span class="badge ${sev}">Tác động: ${esc(d.riskLevel)}</span>
+            <span class="badge b-ml">${esc(d.lawField)} &rarr; HĐ ${esc(d.contractType)}</span>
+            <span class="badge b-rule">Khớp: ${Math.round(d.similarityScore * 100)}%</span>
+            ${noiseBadge}
+            <p><strong>Phân tích:</strong> ${esc(d.reason)}</p>
+            <div class="evidence"><strong>Điều khoản khớp nhất:</strong> ${esc(d.matchedClause)}</div>
+            <p style="color:#a5b4fc;"><strong>Hành động:</strong> ${esc(d.actionRequired)}</p>
+            ${d.addendumClauseSample ? `<div class="evidence">${esc(d.addendumClauseSample)}</div>` : ""}
+          </div>
+        `;
+      } else if (task === "advise") {
+        const list = (d.items || []).map(x => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;"><strong>${esc(x.title)}</strong><span class="badge ${x.priority === "CRITICAL" ? "b-high" : "b-medium"}">${esc(x.priority)}</span></div>
+            <p><small style="color:#7dd3fc;">Căn cứ: ${esc(x.legalBasis)}</small></p>
+            <p>${esc(x.recommendation)}</p>
+          </div>
+        `).join("");
+        out.innerHTML = `<div class="issue-item"><p>${esc(d.executiveSummary)}</p></div>${list}`;
+      } else if (task === "wf12_report") {
+        const st = d.portfolioStats || {};
+        const sevBadge = st.healthScore >= 85 ? "b-ok" : (st.healthScore >= 70 ? "b-medium" : "b-high");
+        const plans = (d.actionPlan30Days || []).map(p => `<div class="issue-item"><strong>${esc(p.title)}</strong><p>${esc(p.detail)}</p></div>`).join("");
+        out.innerHTML = `
+          <div class="issue-item">
+            <span class="badge ${sevBadge}">Health Score: ${st.healthScore ?? "-"}/100 (${esc(st.healthStatus || "")})</span>
+            <p style="margin-top:8px;">${esc(d.executiveSummary)}</p>
+            <small style="color:var(--muted);">Hợp đồng: ${st.totalContracts} · Khẩn cấp: ${st.criticalCount} · Cảnh báo: ${st.warningCount} · Đã xử lý: ${st.resolvedCount}/${st.totalAlerts}</small>
+          </div>
+          ${plans || "<p>Chưa có kế hoạch hành động.</p>"}
+        `;
+      } else if (task === "wf14_audit") {
+        const sm = d.summary || {};
+        const rows = (d.auditedDeclarations || []).map(item => `
+          <div class="issue-item">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${esc(item.declarationCode)} · ${esc(item.title)}</strong>
+              <span class="badge ${item.riskLevel === "CRITICAL" || item.riskLevel === "HIGH" ? "b-high" : (item.riskLevel === "MEDIUM" ? "b-medium" : "b-ok")}">${esc(item.riskLevel)}</span>
+            </div>
+            <p><small style="color:#7dd3fc;">Căn cứ: ${esc(item.legalBasis)}</small></p>
+            <p>${esc(item.preCheckNote)}</p>
+            <p style="color:#a5b4fc;"><strong>Hành động ưu tiên:</strong> ${esc(item.priorityAction)}</p>
+            <small style="color:var(--muted);">Chế tài rủi ro: ${esc(item.penaltyRisk)}</small>
+          </div>
+        `).join("");
+        out.innerHTML = `
+          <div class="issue-item">
+            <span class="badge ${sm.overallRisk === "LOW" ? "b-ok" : "b-high"}">Tổng quan: ${esc(sm.overallRisk)}</span>
+            Quá hạn: <strong>${sm.overdueCount}</strong> · Sắp đến hạn: <strong>${sm.dueSoonCount}</strong> · Sẵn sàng: <strong>${sm.readyCount}/${sm.total}</strong> · Thiếu hồ sơ: <strong>${sm.missingDocsTotal}</strong>
+          </div>
+          ${rows}
+        `;
+      } else {
+        out.innerHTML = `
+          <div class="issue-item">
+            <span class="badge b-ml">${esc(d.classification)}</span>
+            <span class="badge ${d.riskLevel === "HIGH" ? "b-high" : "b-medium"}">Rủi ro: ${esc(d.riskLevel)}</span>
+            <p>${esc(d.summary)}</p>
+            <p><strong>Các bên:</strong> ${esc(d.parties)}</p>
+            <p><strong>Giá trị/Thanh toán:</strong> ${esc(d.valuePayment)}</p>
+            <p><strong>Thời hạn:</strong> ${esc(d.durationTermination)}</p>
+          </div>
+          <div class="issue-item"><strong>Điểm lưu ý chính:</strong><ul>${(d.notablePoints || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          <div class="issue-item"><strong>Nghĩa vụ chính:</strong><ul>${(d.obligations || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          ${d.missingInformation?.length ? `<div class="issue-item"><strong>Thông tin còn thiếu:</strong><ul>${d.missingInformation.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        `;
+      }
+    }
+
+    async function extractUploadedFileTo(inputId, targetId, infoId) {
+      const inp = document.getElementById(inputId);
+      const file = inp.files?.[0];
+      if (!file) return;
+      const info = document.getElementById(infoId);
+      if (info) info.textContent = `Đang đọc & xử lý OCR (nếu là bản scan): ${file.name}...`;
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/admin/upload-extract", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        if (info) info.textContent = "";
+        alert(data.detail || "Không đọc được file");
+        return;
+      }
+      document.getElementById(targetId).value = data.text || "";
+      if (info) {
+        const ocrNote = data.usedOcr ? ` · Đã chạy OCR tiếng Việt (${data.ocrPages} trang)` : "";
+        info.textContent = `Đã nạp ${data.fileName} (${data.format}, ${data.pageCount} trang, ${data.lineCount} dòng${ocrNote}).`;
+      }
+      inp.value = "";
+    }
+
+    function uploadPgFile() {
+      return extractUploadedFileTo("pg-file", "pg-text", "pg-file-info");
+    }
+
+    function uploadExtractFile() {
+      return extractUploadedFileTo("batch-file", "batch-text", "batch-file-info");
+    }
+
+    async function draftBatchLabels() {
+      const task = document.getElementById("batch-task").value;
+      const text = document.getElementById("batch-text").value;
+      if (text.trim().length < 10) return alert("Hãy nhập hoặc tải lên nội dung hợp đồng trước.");
+      const res = await fetch("/admin/dataset/draft-label", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, text }),
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Lỗi tách dòng");
+      batchDrafts = (data.items || []).map(x => ({ ...x, chosen_label: x.predicted_label, selected: true }));
+      document.getElementById("batch-review-wrap").classList.remove("hidden");
+      document.getElementById("batch-save-msg").textContent = "";
+      renderBatchTable();
+    }
+
+    function renderBatchTable() {
+      const task = document.getElementById("batch-task").value;
+      const labelMap = cachedLabels[task] || {};
+      const onlyLow = document.getElementById("filter-low-conf").checked;
+      const visible = batchDrafts.filter(x => !onlyLow || x.confidence < 0.8);
+      document.getElementById("batch-summary").textContent = `Hiển thị ${visible.length}/${batchDrafts.length} dòng tách được`;
+
+      const tbody = document.getElementById("batch-tbody");
+      tbody.innerHTML = visible.map(item => {
+        const idx = batchDrafts.indexOf(item);
+        const opts = Object.entries(labelMap).map(([k, v]) =>
+          `<option value="${esc(k)}" ${item.chosen_label === k ? "selected" : ""}>${esc(v)} (${esc(k)})</option>`
+        ).join("");
+        const pct = Math.round(item.confidence * 100);
+        return `
+          <tr>
+            <td><input type="checkbox" ${item.selected ? "checked" : ""} onchange="batchDrafts[${idx}].selected = this.checked" /></td>
+            <td>#${item.line}</td>
+            <td>${esc(item.text)}</td>
+            <td><span class="badge ${pct >= 80 ? 'b-ok' : 'b-medium'}">${pct}%</span></td>
+            <td><select onchange="batchDrafts[${idx}].chosen_label = this.value">${opts}</select></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function saveBatchSamples() {
+      const task = document.getElementById("batch-task").value;
+      const chosen = batchDrafts.filter(x => x.selected).map(x => ({ text: x.text, label: x.chosen_label }));
+      if (!chosen.length) return alert("Hãy tích chọn ít nhất 1 dòng để lưu.");
+      const res = await fetch("/admin/dataset/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, items: chosen }),
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Lỗi lưu dữ liệu");
+      document.getElementById("batch-save-msg").textContent = `Đã lưu thêm ${data.added} mẫu mới vào custom_samples.json! Hãy bấm 'Huấn luyện lại toàn bộ 6 Model' ở góc phải để AI học ngay.`;
+    }
+
+    async function loadKeys() {
+      const res = await fetch("/admin/keys");
+      const data = await res.json();
+      const tbody = document.getElementById("keys-tbody");
+      tbody.innerHTML = (data.keys || []).map(k => `
+        <tr>
+          <td><strong>${esc(k.name)}</strong></td>
+          <td><code>${esc(k.key_prefix)}</code></td>
+          <td>${k.rate_limit_per_min}/phút</td>
+          <td><span class="badge ${k.is_active ? "b-ok" : "b-high"}">${k.is_active ? "Hoạt động" : "Đã khóa"}</span></td>
+          <td>${k.total_requests}</td>
+          <td>${esc(k.last_used_at || "Chưa dùng")}</td>
+          <td class="row">
+            <button class="btn btn-ghost" onclick="toggleKey(${k.id}, ${!k.is_active})">${k.is_active ? "Khóa" : "Mở"}</button>
+            <button class="btn btn-danger" onclick="deleteKey(${k.id})">Xóa</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" style="color:var(--muted);">Chưa có API Key nào. Hãy tạo Key đầu tiên ở trên.</td></tr>`;
+    }
+
+    async function createKey() {
+      const name = document.getElementById("key-name").value.trim() || "LegalFlow Key";
+      const rpm = Number(document.getElementById("key-rpm").value) || 60;
+      const res = await fetch("/admin/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, rate_limit_per_min: rpm }),
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Lỗi tạo key");
+      const raw = data.key.raw_key;
+      document.getElementById("new-key-value").textContent = raw;
+      document.getElementById("new-key-curl").textContent =
+`curl -X POST "${location.origin}/v1/contracts/compliance-check" \\
+  -H "Authorization: Bearer ${raw}" \\
+  -H "Content-Type: application/json" \\
+  -d "{\\"text\\":\\"Bên B chịu phạt vi phạm 20% giá trị hợp đồng và từ bỏ quyền khởi kiện.\\"}"`;
+      document.getElementById("new-key-box").classList.remove("hidden");
+      document.getElementById("key-name").value = "";
+      loadKeys();
+      loadMetrics();
+    }
+
+    function copyNewKey() {
+      const val = document.getElementById("new-key-value").textContent;
+      navigator.clipboard.writeText(val);
+      alert("Đã copy API Key vào clipboard!");
+    }
+
+    async function toggleKey(id, active) {
+      await fetch(`/admin/keys/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: active }),
+      });
+      loadKeys();
+      loadMetrics();
+    }
+
+    async function deleteKey(id) {
+      if (!confirm("Xóa vĩnh viễn API Key này?")) return;
+      await fetch(`/admin/keys/${id}`, { method: "DELETE" });
+      loadKeys();
+      loadMetrics();
+    }
+
+    async function addSample() {
+      const task = document.getElementById("sample-task").value;
+      const label = document.getElementById("sample-label").value;
+      const text = document.getElementById("sample-text").value;
+      const msg = document.getElementById("sample-msg");
+      const res = await fetch("/admin/dataset/sample", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, label, text }),
+      });
+      const data = await res.json();
+      if (!res.ok) { msg.textContent = data.detail || "Lỗi lưu mẫu"; return; }
+      document.getElementById("sample-text").value = "";
+      msg.textContent = "Đã lưu mẫu mới! Bấm 'Huấn luyện lại toàn bộ 8 Model' để áp dụng.";
+    }
+
+    async function loadChatSampleContext() {
+      const res = await fetch("/admin/sample-contract");
+      const data = await res.json();
+      document.getElementById("chat-contract").value = data.text || "";
+      document.getElementById("chat-law").value = data.sampleLaw || "";
+      const alerts = JSON.parse(data.sampleAlertsJson || "[]");
+      const decls = JSON.parse(data.sampleDeclarationsJson || "[]");
+      document.getElementById("chat-alerts").value = JSON.stringify({ alerts, declarations: decls }, null, 2);
+      chatContextLoaded = true;
+    }
+
+    function uploadChatFile() {
+      return extractUploadedFileTo("chat-file", "chat-contract", "chat-file-info");
+    }
+
+    function askPreset(text) {
+      document.getElementById("chat-input").value = text;
+      return sendChat();
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById("chat-input");
+      const message = inp.value.trim();
+      if (message.length < 2) return;
+      const box = document.getElementById("chat-messages");
+      const btn = document.getElementById("chat-send-btn");
+      box.innerHTML += `<div class="issue-item" style="margin:0; border-color:#2563eb; background:#0f1c38;"><strong>Bạn:</strong><p style="margin-bottom:0;">${esc(message)}</p></div>`;
+      inp.value = "";
+      btn.disabled = true;
+      box.scrollTop = box.scrollHeight;
+
+      let parsedCtx = {};
+      try {
+        const raw = document.getElementById("chat-alerts").value.trim();
+        if (raw) parsedCtx = JSON.parse(raw);
+      } catch {}
+
+      try {
+        const res = await fetch("/admin/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            contract_text: document.getElementById("chat-contract").value,
+            contract_title: "Hợp đồng đang xem",
+            law_text: document.getElementById("chat-law").value,
+            alerts: Array.isArray(parsedCtx.alerts) ? parsedCtx.alerts : [],
+            declarations: Array.isArray(parsedCtx.declarations) ? parsedCtx.declarations : [],
+          }),
+        });
+        const body = await res.json();
+        if (!res.ok) {
+          box.innerHTML += `<div class="issue-item" style="margin:0;"><span class="badge b-high">Lỗi</span><p>${esc(body.detail || "Không xử lý được.")}</p></div>`;
+          return;
+        }
+        const d = body.data;
+        const scopeBadge = d.inScope
+          ? `<span class="badge b-ok">Trong phạm vi Web</span>`
+          : `<span class="badge b-high">Ngoài phạm vi — Đã chặn</span>`;
+        const cites = (d.citations || []).slice(0, 3).map(c =>
+          `<div class="evidence" style="margin-top:6px;"><strong>${esc(c.source)}:</strong> ${esc(c.text)}</div>`
+        ).join("");
+        const replyHtml = esc(d.reply)
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\n/g, "<br/>");
+        const suggHtml = (d.suggestions || []).length
+          ? `<div class="row" style="margin-top:8px; gap:6px;">${d.suggestions.map(s => `<button class="btn btn-ghost" style="font-size:11px;padding:3px 8px;" onclick="askPreset(${esc(JSON.stringify(s))})">${esc(s)}</button>`).join("")}</div>`
+          : "";
+        box.innerHTML += `
+          <div class="issue-item" style="margin:0;">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <div>${scopeBadge} <span class="badge b-ml">${esc(d.intent)} (${Math.round((d.confidence || 0) * 100)}%)</span></div>
+              <small style="color:var(--muted);">${body.latencyMs} ms</small>
+            </div>
+            <p style="margin:0; line-height:1.5;">${replyHtml}</p>
+            ${cites}
+            ${suggHtml}
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    async function retrainModels() {
+      const btn = document.getElementById("retrain-btn");
+      btn.disabled = true;
+      btn.textContent = "Đang huấn luyện & chấm A/B (~60-90s)...";
+      try {
+        const res = await fetch("/admin/retrain", { method: "POST" });
+        if (res.ok) {
+          await loadMetrics();
+          alert("Huấn luyện lại toàn bộ 8 Model và chấm điểm A/B hoàn tất!");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Huấn luyện lại toàn bộ 8 Model";
+      }
+    }
+
+    async function loadLogs() {
+      const res = await fetch("/admin/logs?limit=40");
+      const data = await res.json();
+      const tbody = document.getElementById("logs-tbody");
+      tbody.innerHTML = (data.logs || []).map(l => `
+        <tr>
+          <td>${esc(l.created_at)}</td>
+          <td><code>${esc(l.key_prefix || "-")}</code></td>
+          <td><code>${esc(l.endpoint)}</code></td>
+          <td><span class="badge ${l.status_code < 300 ? "b-ok" : "b-high"}">${l.status_code}</span></td>
+          <td>${l.latency_ms} ms</td>
+          <td>${l.input_chars}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="color:var(--muted);">Chưa có lượt gọi API nào.</td></tr>`;
+    }
+
+    loadMetrics();
+  </script>
+</body>
+</html>

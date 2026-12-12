@@ -267,8 +267,8 @@ async function confirmRestoreDatabase() {
             <span style="display: flex; align-items: center; gap: 10px;">
               <Cpu :size="17" /> Dịch vụ xử lý tự động & AI
             </span>
-            <StatusBadge :tone="health.n8n ? 'success' : 'danger'">
-              {{ health.n8n ? 'Sẵn sàng' : 'Chưa kết nối' }}
+            <StatusBadge :tone="(health.automationReady || health.n8n || health.aiEngine) ? 'success' : 'danger'">
+              {{ (health.automationReady || health.n8n || health.aiEngine) ? 'Sẵn sàng' : 'Chưa kết nối' }}
             </StatusBadge>
           </div>
           <div class="setting-row">
