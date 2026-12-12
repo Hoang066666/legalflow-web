@@ -944,7 +944,8 @@ async function runFullImpactScan() {
                 <div>
                   <b>{{ law.issuer }}</b>
                 </div>
-                <small>Hiệu lực {{ formatLawDate(law.effectiveDate) }}</small>
+                <small v-if="law.effectiveDate">Hiệu lực {{ formatLawDate(law.effectiveDate) }}</small>
+                <small v-else>{{ law.status || 'Ngày hiệu lực: Chưa cập nhật' }}</small>
               </td>
               <td data-label="Lĩnh vực">
                 <span class="badge neutral">{{ law.field }}</span>
@@ -1045,7 +1046,7 @@ async function runFullImpactScan() {
 
         <div class="meta-pills">
           <span class="badge neutral"
-            >Hiệu lực: {{ formatLawDate(selectedLaw.effectiveDate) }}</span
+            >{{ selectedLaw.effectiveDate ? `Ngày hiệu lực: ${formatLawDate(selectedLaw.effectiveDate)}` : 'Ngày hiệu lực: Chưa cập nhật' }}</span
           >
           <span class="badge neutral">Lĩnh vực: {{ selectedLaw.field }}</span>
           <span

@@ -102,7 +102,8 @@ function normalizeLaw(input) {
 }
 
 function requireApiToken() {
-  const token = process.env.LEGAL_API_TOKEN?.trim();
+  const raw = process.env.LEGAL_API_TOKEN?.trim() || '';
+  const token = raw.replace(/^['"]|['"]$/g, '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     throw new HttpError(
       503,
@@ -198,7 +199,7 @@ function mapApiDocument(doc) {
 }
 
 function requireTavilyApiKey() {
-  const key = process.env.TAVILY_API_KEY?.trim();
+  const key = (process.env.TAVILY_API_KEY?.trim() || '').replace(/^['"]|['"]$/g, '').trim();
   if (!key) {
     throw new HttpError(
       503,
