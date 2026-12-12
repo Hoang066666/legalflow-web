@@ -101,9 +101,17 @@ function normalizeLaw(input) {
   };
 }
 
+function normalizeProviderKey(rawValue, envName) {
+  const raw = String(rawValue || '').trim().replace(/^['"]|['"]$/g, '').trim();
+  const escapedName = String(envName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const withoutVarPrefix = escapedName
+    ? raw.replace(new RegExp(`^${escapedName}\\s*=\\s*`, 'i'), '')
+    : raw;
+  return withoutVarPrefix.replace(/^['"]|['"]$/g, '').replace(/^Bearer\s+/i, '').trim();
+}
+
 function requireApiToken() {
-  const raw = process.env.LEGAL_API_TOKEN?.trim() || '';
-  const token = raw.replace(/^['"]|['"]$/g, '').replace(/^Bearer\s+/i, '').trim();
+  const token = normalizeProviderKey(process.env.LEGAL_API_TOKEN, 'LEGAL_API_TOKEN');
   if (!token) {
     throw new HttpError(
       503,
@@ -152,9 +160,11 @@ async function fetchLegalApi(pathname, query) {
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
+      const upstreamErr = await response.json().catch(() => null);
+      const upstreamMsg = String(upstreamErr?.message || '').trim();
       throw new HttpError(
         502,
-        'API văn bản pháp luật từ chối xác thực. Kiểm tra LEGAL_API_TOKEN tại môi trường backend.',
+        `API văn bản pháp luật từ chối xác thực${upstreamMsg ? ` (${upstreamMsg})` : ''}. Kiểm tra LEGAL_API_TOKEN tại môi trường backend.`,
         'LEGAL_API_AUTH_FAILED',
       );
     }
@@ -199,7 +209,7 @@ function mapApiDocument(doc) {
 }
 
 function requireTavilyApiKey() {
-  const key = (process.env.TAVILY_API_KEY?.trim() || '').replace(/^['"]|['"]$/g, '').trim();
+  const key = normalizeProviderKey(process.env.TAVILY_API_KEY, 'TAVILY_API_KEY');
   if (!key) {
     throw new HttpError(
       503,
@@ -266,7 +276,9 @@ function isResearchSourceUrl(value) {
 
 function canonicalResearchUrl(value) {
   const url = new URL(value);
-  url.search = '';
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
+  }
   url.hash = '';
   return url.toString().replace(/\/+$/, '');
 }
@@ -350,6 +362,9 @@ function cleanExtractedLegalText(value) {
     /^(tải về|tải file đính kèm|tiếng việt|english|xem nhanh|thu gọn|mở rộng|lưu văn bản|theo dõi văn bản)$/i,
     /^(hỗ trợ trực tuyến|bản quyền thuộc về|ghi rõ nguồn|văn phòng chính phủ)$/i,
     /^(\[?(trang chủ|công báo|văn bản|tin tức|liên hệ|đăng nhập|chia sẻ)\]?(\([^)]*\))?\s*[\|•»›-]*\s*)+$/i,
+    /^[-•*]?\s*[\p{L}\s.]+\d{1,2}°\s*-\s*\d{1,2}°(?:\s*icon)?$/iu,
+    /^\d{1,2}°\s*-\s*\d{1,2}°\s*(?:icon)?$/i,
+    /^(?:xem cỡ chữ|đọc bài viết|in trang|cỡ chữ|tin tức liên quan|thông báo|liên kết website|cùng chuyên mục)/i,
   ];
   const lines = String(value || '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -375,6 +390,245 @@ function limitWords(value, wordLimit) {
   if (wordMatches.length <= wordLimit) return { text, wordCount: wordMatches.length };
   const end = wordMatches[wordLimit - 1].index + wordMatches[wordLimit - 1][0].length;
   return { text: text.slice(0, end).trim(), wordCount: wordLimit };
+}
+
+function parseVnDateFromText(labelRegex, text) {
+  const m = String(text || '').match(new RegExp(`${labelRegex.source}[^\\d\\n]{0,16}(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})`, 'i'));
+  if (!m) return '';
+  const day = m[1].padStart(2, '0');
+  const month = m[2].padStart(2, '0');
+  const year = m[3];
+  const iso = `${year}-${month}-${day}`;
+  return Number.isNaN(Date.parse(iso)) ? '' : iso;
+}
+
+function inferLawField(text) {
+  const lower = String(text || '').toLocaleLowerCase('vi');
+  if (/(lao động|tiền lương|bảo hiểm xã hội|công đoàn|nhân sự)/i.test(lower)) return 'Lao động & Tiền lương';
+  if (/(dữ liệu|điện tử|công nghệ|an ninh mạng|viễn thông)/i.test(lower)) return 'Công nghệ & Dữ liệu';
+  if (/(đất đai|bất động sản|nhà ở|xây dựng|kinh doanh bất động sản)/i.test(lower)) return 'Bất động sản & Đất đai';
+  if (/(thương mại|doanh nghiệp|đầu tư|thuế|dân sự|đấu thầu)/i.test(lower)) return 'Thương mại & Dịch vụ';
+  return 'Pháp luật Việt Nam';
+}
+
+function inferLawType(titleText, codeText) {
+  const t = String(titleText || '').toLocaleLowerCase('vi');
+  const c = String(codeText || '').toLocaleUpperCase('vi');
+  if (t.includes('bộ luật')) return 'Bộ luật';
+  if (t.startsWith('luật') || /\/QH\d+$/i.test(c)) return 'Luật';
+  if (t.includes('nghị định') || /\/NĐ-CP$/i.test(c)) return 'Nghị định';
+  if (t.includes('thông tư') || /\/TT-/i.test(c)) return 'Thông tư';
+  if (t.includes('quyết định') || /\/QĐ-/i.test(c)) return 'Quyết định';
+  if (t.includes('nghị quyết') || /\/NQ-/i.test(c)) return 'Nghị quyết';
+  return 'Văn bản QPPL';
+}
+
+function extractTavilyLegalCandidate(result) {
+  if (!result || !isResearchSourceUrl(result.url)) return null;
+  const rawTitle = String(result.title || '').replace(/\s+/g, ' ').trim();
+  const snippet = String(result.content || '').replace(/\s+/g, ' ').trim();
+  const codePattern = /\b(\d{1,4}\/\d{4}\/(?:QH\d+|NĐ-CP|UBTVQH\d+|NQ-CP|PL-UBTVQH\d+|[A-ZĐ]{1,4}-[A-ZĐ0-9-]+))\b/iu;
+  const titleMatch = rawTitle.match(codePattern);
+  const urlLower = String(result.url || '').toLowerCase();
+  const isNewsArticle = /chi-tiet-tin|\/tin-tuc\/|\/bai-viet\//i.test(urlLower);
+  const isDetailUrl = !isNewsArticle && /(?:docid=|itemid=|\/van-ban\/)/i.test(urlLower);
+  const snippetMatch = (!titleMatch && isDetailUrl) ? snippet.slice(0, 260).match(codePattern) : null;
+  const code = String(titleMatch?.[1] || snippetMatch?.[1] || '').trim().toUpperCase();
+  if (!code || !normalizeLegalCode(code)) return null;
+  let hostname = '';
+  try {
+    hostname = new URL(result.url).hostname.toLowerCase();
+  } catch {
+    hostname = '';
+  }
+  const priority = (titleMatch ? 2 : 0)
+    + (/^(?:vbpl\.vn|vanban\.chinhphu\.vn|congbao\.chinhphu\.vn|dulieuphapluat\.vn)$/.test(hostname) ? 2 : 0)
+    + (isNewsArticle ? -2 : 0);
+
+  let issuer = '';
+  const issuerMatch = rawTitle.match(/của\s+([^:]+):/i);
+  if (issuerMatch) issuer = issuerMatch[1].trim();
+  if (!issuer) {
+    if (/\/QH\d+$/i.test(code)) issuer = 'Quốc hội';
+    else if (/\/NĐ-CP$/i.test(code)) issuer = 'Chính phủ';
+    else issuer = 'Cơ quan nhà nước';
+  }
+
+  let cleanTitle = rawTitle;
+  const colonIdx = rawTitle.indexOf(':');
+  if (colonIdx > 0 && colonIdx < rawTitle.length - 8) {
+    cleanTitle = rawTitle.slice(colonIdx + 1).trim();
+  }
+  cleanTitle = cleanTitle.replace(/\s+\.\.\.$/, '').trim() || `Văn bản ${code}`;
+
+  const issueDate = parseVnDateFromText(/ngày\s*ban\s*hành/, snippet);
+  const effectiveDate = parseVnDateFromText(/ngày\s*(?:có\s*)?hiệu\s*lực/, snippet);
+  const status = /hết hiệu lực/i.test(`${rawTitle} ${snippet.slice(0, 240)}`) ? 'Hết hiệu lực' : 'Chưa xác định';
+  const type = inferLawType(cleanTitle, code);
+  const field = inferLawField(`${cleanTitle} ${snippet.slice(0, 200)}`);
+  const yearMatch = code.match(/\/(\d{4})\//);
+  const year = yearMatch ? Number(yearMatch[1]) : 0;
+
+  const compact = {
+    c: code,
+    t: cleanTitle.slice(0, 150),
+    i: issuer.slice(0, 60),
+    f: field.slice(0, 50),
+    y: type.slice(0, 30),
+    s: status.slice(0, 35),
+    id: issueDate,
+    ed: effectiveDate,
+    u: String(result.url || '').slice(0, 220),
+  };
+  const apiId = `tvly_${Buffer.from(JSON.stringify(compact), 'utf8').toString('base64url')}`;
+  return {
+    year,
+    priority,
+    isRepealed: status === 'Hết hiệu lực',
+    doc: {
+      id: apiId,
+      code,
+      name: compact.t,
+      agency: compact.i,
+      field: compact.f,
+      status: compact.s,
+      type: compact.y,
+      issued_date: compact.id,
+      effective_date: compact.ed,
+      expired_date: null,
+      source_url: compact.u,
+      summary: snippet.slice(0, 280),
+      content: '',
+      _tavilyMeta: { source: 'tavily-fallback', url: compact.u },
+    },
+  };
+}
+
+function decodeTavilyDocId(rawId) {
+  const token = String(rawId || '').trim();
+  if (!token.startsWith('tvly_')) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(Buffer.from(token.slice(5), 'base64url').toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'Mã tài liệu Tavily không hợp lệ.', 'INVALID_TAVILY_DOC_ID');
+  }
+  const code = String(parsed?.c || '').trim();
+  const title = String(parsed?.t || '').trim();
+  const sourceUrl = String(parsed?.u || '').trim();
+  if (!code || !normalizeLegalCode(code) || !title || !isResearchSourceUrl(sourceUrl)) {
+    throw new HttpError(400, 'Thông tin tài liệu Tavily không hợp lệ.', 'INVALID_TAVILY_DOC_ID');
+  }
+  return {
+    apiId: token,
+    code,
+    title,
+    issuer: String(parsed?.i || ''),
+    field: String(parsed?.f || ''),
+    status: String(parsed?.s || 'Chưa xác định'),
+    type: String(parsed?.y || ''),
+    issueDate: String(parsed?.id || ''),
+    effectiveDate: String(parsed?.ed || ''),
+    expiredDate: null,
+    sourceUrl,
+    summary: '',
+    content: '',
+    apiPayload: { source: 'tavily-fallback', url: sourceUrl },
+  };
+}
+
+async function searchLegalDocumentsViaTavily(q, perPage) {
+  const search = await fetchTavily('search', {
+    query: `${q} văn bản quy phạm pháp luật số hiệu`,
+    search_depth: 'advanced',
+    max_results: Math.max(8, perPage * 3),
+    include_domains: [...officialLegalDomains, 'dulieuphapluat.vn'],
+    include_domains_mode: 'restrict',
+    topic: 'general',
+    country: 'vietnam',
+  });
+  const byCode = new Map();
+  for (const result of (Array.isArray(search.results) ? search.results : [])) {
+    const parsed = extractTavilyLegalCandidate(result);
+    if (!parsed) continue;
+    const key = normalizeLegalCode(parsed.doc.code);
+    const existing = byCode.get(key);
+    if (!existing || (!parsed.isRepealed && existing.isRepealed) || (parsed.isRepealed === existing.isRepealed && parsed.priority > existing.priority)) {
+      byCode.set(key, parsed);
+    }
+  }
+  return [...byCode.values()]
+    .sort((a, b) => Number(a.isRepealed) - Number(b.isRepealed) || b.priority - a.priority || b.year - a.year)
+    .slice(0, perPage)
+    .map((entry) => entry.doc);
+}
+
+async function searchLegalResearchCandidates(code, title, issuer) {
+  const search = await fetchTavily('search', {
+    query: `"${code}" "${title}" ${issuer} văn bản pháp luật`,
+    search_depth: 'advanced',
+    max_results: 10,
+    include_domains: [...officialLegalDomains, 'dulieuphapluat.vn'],
+    include_domains_mode: 'restrict',
+    include_raw_content: 'text',
+    topic: 'general',
+    country: 'vietnam',
+  });
+  const candidateUrls = new Set();
+  return (Array.isArray(search.results) ? search.results : [])
+    .filter((result) => isResearchSourceUrl(result.url))
+    .filter((result) => {
+      let decodedUrl = result.url || '';
+      try {
+        decodedUrl = decodeURIComponent(decodedUrl);
+      } catch {
+        decodedUrl = result.url || '';
+      }
+      const identity = `${result.title || ''} ${decodedUrl}`;
+      return hasExactLegalCode(identity, code) && hasMatchingLegalTitle(identity, title);
+    })
+    .map((result) => ({
+      title: String(result.title || '').slice(0, 500),
+      url: result.url,
+      rawContent: result.raw_content || '',
+      sourceType: isOfficialLegalUrl(result.url) ? 'OFFICIAL_GOVERNMENT_PORTAL' : 'API_PROVIDER_PAGE',
+    }))
+    .filter((result) => {
+      const canonicalUrl = canonicalResearchUrl(result.url);
+      if (candidateUrls.has(canonicalUrl)) return false;
+      candidateUrls.add(canonicalUrl);
+      return true;
+    })
+    .slice(0, 2);
+}
+
+async function extractResearchSourcesFromCandidates(candidates) {
+  if (!candidates.length) return [];
+  const extracted = await fetchTavily('extract', {
+    urls: candidates.map((result) => result.url),
+    extract_depth: 'advanced',
+    format: 'text',
+  });
+  const extractedByUrl = new Map(
+    (Array.isArray(extracted.results) ? extracted.results : [])
+      .filter((result) => isResearchSourceUrl(result.url))
+      .map((result) => [canonicalResearchUrl(result.url), result.raw_content || result.content || '']),
+  );
+  return candidates.map((candidate) => {
+    const extractedContent = String(extractedByUrl.get(canonicalResearchUrl(candidate.url)) || '').trim();
+    const searchContent = String(candidate.rawContent || '').trim();
+    const hasExtractedContent = extractedContent.length >= 100;
+    const content = cleanExtractedLegalText(hasExtractedContent ? extractedContent : searchContent);
+    return {
+      title: String(candidate.title || '').slice(0, 500),
+      url: candidate.url,
+      content,
+      extractionMethod: hasExtractedContent
+        ? 'EXTRACTED'
+        : searchContent.length >= 100 ? 'SEARCH_RAW_CONTENT' : 'NOT_EXTRACTED',
+      sourceType: candidate.sourceType,
+    };
+  }).filter((source) => source.content.length >= 100);
 }
 
 function createLawsRouter() {
@@ -802,8 +1056,24 @@ function createLawsRouter() {
       throw new HttpError(400, 'Nhập từ khóa để tìm văn bản.', 'QUERY_REQUIRED');
     }
     const perPage = Math.min(Math.max(Number.parseInt(req.query.per_page, 10) || 3, 1), 20);
-    const payload = await fetchLegalApi('legal-documents', { q, per_page: perPage });
-    const documents = Array.isArray(payload.data) ? payload.data : [];
+    let documents = [];
+    let source = 'dulieuphapluat.vn';
+    let warning = '';
+    try {
+      const payload = await fetchLegalApi('legal-documents', { q, per_page: perPage });
+      documents = Array.isArray(payload.data) ? payload.data : [];
+    } catch (error) {
+      const canFallbackTavily = ['LEGAL_API_NOT_CONFIGURED', 'LEGAL_API_AUTH_FAILED', 'LEGAL_API_UNREACHABLE', 'LEGAL_API_TIMEOUT'].includes(error?.code)
+        && Boolean(normalizeProviderKey(process.env.TAVILY_API_KEY, 'TAVILY_API_KEY'));
+      if (!canFallbackTavily) throw error;
+      try {
+        documents = await searchLegalDocumentsViaTavily(q, perPage);
+        source = 'tavily-fallback';
+        warning = `${error.message} Hệ thống đang tra cứu trực tiếp qua Tavily từ cổng pháp luật chính thức.`;
+      } catch {
+        throw error;
+      }
+    }
     const codes = documents.map((document) => document.code).filter(Boolean);
     const savedCodes = new Set();
     if (codes.length) {
@@ -812,6 +1082,8 @@ function createLawsRouter() {
     }
     res.json({
       success: true,
+      source,
+      warning,
       data: documents.map((document) => ({
         ...mapApiDocument(document),
         isStored: savedCodes.has(document.code),
@@ -821,13 +1093,17 @@ function createLawsRouter() {
 
   router.get('/api/legal-documents/:id', requireAuth, asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
-    const payload = await fetchLegalApi(`legal-documents/${encodeURIComponent(req.params.id)}`);
-    const detail = payload.data || payload.result || payload;
-    const document = mapApiDocument(detail);
-    const saved = document.code
-      ? await pool.query('SELECT 1 FROM laws WHERE code = $1 AND ($2::text IS NULL OR user_id = $2) LIMIT 1', [document.code, userId])
+    const tavilyDoc = decodeTavilyDocId(req.params.id);
+    const document = tavilyDoc || (() => null)();
+    const resolvedDoc = document || await (async () => {
+      const payload = await fetchLegalApi(`legal-documents/${encodeURIComponent(req.params.id)}`);
+      const detail = payload.data || payload.result || payload;
+      return mapApiDocument(detail);
+    })();
+    const saved = resolvedDoc.code
+      ? await pool.query('SELECT 1 FROM laws WHERE code = $1 AND ($2::text IS NULL OR user_id = $2) LIMIT 1', [resolvedDoc.code, userId])
       : { rowCount: 0 };
-    res.json({ success: true, data: { ...document, isStored: saved.rowCount > 0 } });
+    res.json({ success: true, data: { ...resolvedDoc, isStored: saved.rowCount > 0 } });
   }));
 
   router.post('/api/legal-research', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
@@ -843,85 +1119,32 @@ function createLawsRouter() {
       throw new HttpError(400, 'Số hiệu văn bản không hợp lệ để tra cứu.', 'LEGAL_RESEARCH_CODE_INVALID');
     }
     const providedSource = (() => {
-      if (!isProviderLegalUrl(providerSourceUrl)) return null;
-      const normalizedPath = normalizeLegalCode(new URL(providerSourceUrl).pathname);
-      if (!normalizedPath.includes(normalizeLegalCode(code))) return null;
-      return { title, url: providerSourceUrl, sourceType: 'API_PROVIDER_PAGE' };
+      if (isProviderLegalUrl(providerSourceUrl)) {
+        const normalizedPath = normalizeLegalCode(new URL(providerSourceUrl).pathname);
+        if (!normalizedPath.includes(normalizeLegalCode(code))) return null;
+        return { title, url: providerSourceUrl, sourceType: 'API_PROVIDER_PAGE' };
+      }
+      if (isOfficialLegalUrl(providerSourceUrl)) {
+        return { title, url: providerSourceUrl, sourceType: 'OFFICIAL_GOVERNMENT_PORTAL' };
+      }
+      return null;
     })();
 
-    let candidates = providedSource ? [providedSource] : [];
-    if (!candidates.length) {
-      const search = await fetchTavily('search', {
-        query: `"${code}" "${title}" ${issuer} văn bản pháp luật`,
-        search_depth: 'advanced',
-        max_results: 10,
-        include_domains: [...officialLegalDomains, 'dulieuphapluat.vn'],
-        include_domains_mode: 'restrict',
-        include_raw_content: 'text',
-        topic: 'general',
-        country: 'vietnam',
-      });
-      const candidateUrls = new Set();
-      candidates = (Array.isArray(search.results) ? search.results : [])
-        .filter((result) => isResearchSourceUrl(result.url))
-        .filter((result) => {
-          let decodedUrl = result.url || '';
-          try {
-            decodedUrl = decodeURIComponent(decodedUrl);
-          } catch {
-            decodedUrl = result.url || '';
-          }
-          const identity = `${result.title || ''} ${decodedUrl}`;
-          return hasExactLegalCode(identity, code) && hasMatchingLegalTitle(identity, title);
-        })
-        .map((result) => ({
-          title: String(result.title || '').slice(0, 500),
-          url: result.url,
-          rawContent: result.raw_content || '',
-          sourceType: isOfficialLegalUrl(result.url) ? 'OFFICIAL_GOVERNMENT_PORTAL' : 'API_PROVIDER_PAGE',
-        }))
-        .filter((result) => {
-          const canonicalUrl = canonicalResearchUrl(result.url);
-          if (candidateUrls.has(canonicalUrl)) return false;
-          candidateUrls.add(canonicalUrl);
-          return true;
-        })
-        .slice(0, 2);
+    let sources = [];
+    if (providedSource) {
+      sources = await extractResearchSourcesFromCandidates([providedSource]);
     }
-
-    if (!candidates.length) {
-      throw new HttpError(
-        404,
-        `Không tìm thấy trang trích xuất phù hợp cho văn bản ${code}.`,
-        'OFFICIAL_LEGAL_SOURCE_NOT_FOUND',
-      );
+    if (!sources.length) {
+      const candidates = await searchLegalResearchCandidates(code, title, issuer);
+      if (!candidates.length && !providedSource) {
+        throw new HttpError(
+          404,
+          `Không tìm thấy trang trích xuất phù hợp cho văn bản ${code}.`,
+          'OFFICIAL_LEGAL_SOURCE_NOT_FOUND',
+        );
+      }
+      sources = await extractResearchSourcesFromCandidates(candidates);
     }
-
-    const extracted = await fetchTavily('extract', {
-      urls: candidates.map((result) => result.url),
-      extract_depth: 'advanced',
-      format: 'text',
-    });
-    const extractedByUrl = new Map(
-      (Array.isArray(extracted.results) ? extracted.results : [])
-        .filter((result) => isResearchSourceUrl(result.url))
-        .map((result) => [canonicalResearchUrl(result.url), result.raw_content || result.content || '']),
-    );
-    const sources = candidates.map((candidate) => {
-      const extractedContent = String(extractedByUrl.get(canonicalResearchUrl(candidate.url)) || '').trim();
-      const searchContent = String(candidate.rawContent || '').trim();
-      const hasExtractedContent = extractedContent.length >= 100;
-      const content = cleanExtractedLegalText(hasExtractedContent ? extractedContent : searchContent);
-      return {
-        title: String(candidate.title || '').slice(0, 500),
-        url: candidate.url,
-        content,
-        extractionMethod: hasExtractedContent
-          ? 'EXTRACTED'
-          : searchContent.length >= 100 ? 'SEARCH_RAW_CONTENT' : 'NOT_EXTRACTED',
-        sourceType: candidate.sourceType,
-      };
-    }).filter((source) => source.content.length >= 100);
 
     if (!sources.length) {
       throw new HttpError(

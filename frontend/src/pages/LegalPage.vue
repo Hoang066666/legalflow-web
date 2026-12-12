@@ -129,6 +129,7 @@ const apiSelectedIndex = ref(-1);
 const isApiSearching = ref(false);
 const isApiIngesting = ref(false);
 const apiError = ref("");
+const apiNotice = ref("");
 const isWf08Running = ref(false);
 const wf08Error = ref("");
 const isWf07ResearchRunning = ref(false);
@@ -297,12 +298,14 @@ async function searchLegalApi() {
   }
   isApiSearching.value = true;
   apiError.value = "";
+  apiNotice.value = "";
   apiSearchResults.value = [];
   apiSelectedIndex.value = -1;
 
   try {
     const q = encodeURIComponent(apiSearchQuery.value.trim());
     const payload = await apiRequest(`/api/legal-documents?q=${q}&per_page=3`, { timeoutMs: 65000 });
+    apiNotice.value = String(payload.warning || "").trim();
     const docs = Array.isArray(payload.data) ? payload.data : [];
     if (docs.length) {
       apiSearchResults.value = docs.map((doc) => ({
@@ -396,6 +399,7 @@ function openSearchLawModal() {
   editingLawId.value = null;
   modalTab.value = "search";
   apiError.value = "";
+  apiNotice.value = "";
   apiSearchResults.value = [];
   apiSelectedIndex.value = -1;
   showAddModal.value = true;
@@ -1559,6 +1563,22 @@ async function runFullImpactScan() {
             "
           >
             ⚠️ {{ apiError }}
+          </p>
+
+          <p
+            v-if="apiNotice"
+            style="
+              color: #b45309;
+              background: rgba(245, 158, 11, 0.12);
+              border: 1px solid rgba(245, 158, 11, 0.3);
+              border-radius: 8px;
+              padding: 8px 10px;
+              font-size: 11px;
+              margin: 8px 0 0;
+              line-height: 1.45;
+            "
+          >
+            {{ apiNotice }}
           </p>
 
           <!-- Loading -->
