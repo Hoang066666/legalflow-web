@@ -989,7 +989,7 @@ async function runFullImpactScan() {
                     v-if="canEditLegal"
                     class="button secondary"
                     style="min-height: 32px; padding: 4px 8px; font-size: 10px; color: #b42318"
-                    @click="deleteLaw(law.id)"
+                    @click.stop="deleteLaw(law.id)"
                   >
                     <Trash2 :size="12" /> Xóa
                   </button>

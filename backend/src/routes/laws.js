@@ -333,6 +333,23 @@ function cleanExtractedLegalText(value) {
     /^số 60 trần phú\b/i,
     /^in bài viết$/i,
     /^các bài viết khác$/i,
+    /^trang chủ$/i,
+    /^giới thiệu$/i,
+    /^tin tức(\s*[-–]\s*sự kiện)?$/i,
+    /^hỏi đáp(\s*pháp luật)?$/i,
+    /^liên hệ(\s*với chúng tôi)?$/i,
+    /^tìm kiếm(\s*nâng cao|\s*văn bản)?$/i,
+    /^đăng nhập(\s*tài khoản)?$/i,
+    /^đăng ký(\s*tài khoản)?$/i,
+    /^chia sẻ(\s*lên|\s*qua)?\s*(facebook|zalo|twitter|linkedin|email)?$/i,
+    /^(facebook|zalo|twitter|youtube|rss)$/i,
+    /^danh sách các bộ(\s*,\s*cơ quan ngang bộ)?$/i,
+    /^cổng thông tin điện tử\b/i,
+    /^cơ quan ban hành\s*:?$/i,
+    /^(văn bản liên quan|văn bản hết hiệu lực|văn bản cùng loại|tài liệu đính kèm)$/i,
+    /^(tải về|tải file đính kèm|tiếng việt|english|xem nhanh|thu gọn|mở rộng|lưu văn bản|theo dõi văn bản)$/i,
+    /^(hỗ trợ trực tuyến|bản quyền thuộc về|ghi rõ nguồn|văn phòng chính phủ)$/i,
+    /^(\[?(trang chủ|công báo|văn bản|tin tức|liên hệ|đăng nhập|chia sẻ)\]?(\([^)]*\))?\s*[\|•»›-]*\s*)+$/i,
   ];
   const lines = String(value || '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')

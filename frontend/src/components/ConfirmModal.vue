@@ -15,8 +15,9 @@ const emit = defineEmits(['confirm', 'cancel']);
 </script>
 
 <template>
-  <div v-if="open" class="modal-backdrop" @click.self="!loading && emit('cancel')">
-    <section class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+  <Teleport to="body">
+    <div v-if="open" class="modal-backdrop" @click.self="!loading && emit('cancel')">
+      <section class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
       <div class="section-head" style="margin-bottom: 12px;">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span class="confirm-icon" :class="{ danger }">
@@ -46,5 +47,6 @@ const emit = defineEmits(['confirm', 'cancel']);
         </button>
       </div>
     </section>
-  </div>
+    </div>
+  </Teleport>
 </template>

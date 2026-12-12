@@ -764,7 +764,10 @@ function createContractsRouter() {
                 risk_impact AS "riskImpact", diff_stats AS "diffStats",
                 model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
          FROM contract_comparisons
-         WHERE contract_id_v1 = $1 OR contract_id_v2 = $1
+         WHERE contract_id_v1 = $1
+            OR contract_id_v2 = $1
+            OR contract_id_v1 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
+            OR contract_id_v2 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
          ORDER BY created_at DESC`,
         [id],
       ),

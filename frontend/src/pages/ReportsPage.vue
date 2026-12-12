@@ -473,6 +473,24 @@ const summary = computed(() => {
   return calculateExecutiveSummary(props.contracts, alerts.value);
 });
 
+const liveExecutiveSummary = computed(() => {
+  const s = summary.value;
+  const liveLead = `Tổng hợp trực tiếp (${s.totalContracts} hợp đồng): điểm sức khỏe pháp lý ${s.healthScore}/100 (${s.healthStatus}) với ${s.criticalCount} cảnh báo khẩn cấp, ${s.warningCount} cảnh báo cần rà soát và ${s.resolvedCount}/${s.totalAlerts} cảnh báo đã xử lý.`;
+  const raw = String(aiExecutiveSummary.value || '').trim();
+  if (!raw) return liveLead;
+  if (/^Danh mục đạt điểm an toàn\s+\d+\s*\/\s*100/i.test(raw)) return liveLead;
+  const synced = raw
+    .replace(/\b\d{1,3}\s*\/\s*100(?:\s*\([^)]*\))?/g, `${s.healthScore}/100 (${s.healthStatus})`)
+    .replace(/\b\d+\s+cảnh báo khẩn cấp\b/gi, `${s.criticalCount} cảnh báo khẩn cấp`)
+    .replace(/\b\d+\s+sự vụ khẩn(?: cấp)?\b/gi, `${s.criticalCount} cảnh báo khẩn cấp`)
+    .replace(/\b\d+\s+cảnh báo cần (?:rà soát|lưu ý|xử lý)\b/gi, `${s.warningCount} cảnh báo cần rà soát`)
+    .replace(/\b\d+\s+nhắc hạn\b/gi, `${s.warningCount} cảnh báo cần rà soát`);
+  if (synced.includes(`${s.healthScore}/100`) && synced.includes(`${s.criticalCount} cảnh báo khẩn cấp`)) {
+    return synced;
+  }
+  return `${liveLead} ${synced}`;
+});
+
 const FUNNEL_BLUEPRINT = [
   { id: 'law_change', tag: 'Pháp luật', name: 'Biến động Pháp luật', targetPage: 'laws', color: '#10b981' },
   { id: 'compliance', tag: 'Tuân thủ', name: 'Tuân thủ Checklist', targetPage: 'compliance', color: '#f59e0b' },
@@ -942,7 +960,7 @@ function printReport() {
         <section class="dossier-section">
           <h3 class="section-heading">I. TỔNG QUAN SỨC KHỎE PHÁP LÝ DANH MỤC HỢP ĐỒNG</h3>
           <p class="dossier-p">
-            {{ aiExecutiveSummary || 'Căn cứ kết quả đối chiếu dữ liệu tự động từ hệ thống rà soát checklist tuân thủ và hệ thống giám sát tiến độ thời hạn & nghĩa vụ, Phòng Pháp chế tổng hợp hiện trạng danh mục hợp đồng đang có hiệu lực như sau:' }}
+            {{ liveExecutiveSummary }}
           </p>
 
           <div class="dossier-summary-box">
