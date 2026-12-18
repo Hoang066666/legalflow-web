@@ -2,6 +2,13 @@ import { reactive, computed } from 'vue';
 
 const TOKEN_KEY = 'legalflow_auth_token';
 const USER_KEY = 'legalflow_auth_user';
+const API_BASE_URL = String(import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(url) {
+  const raw = String(url || '');
+  if (!raw || /^https?:\/\//i.test(raw) || !API_BASE_URL) return raw;
+  return raw.startsWith('/') ? `${API_BASE_URL}${raw}` : `${API_BASE_URL}/${raw}`;
+}
 
 function loadStoredUser() {
   try {
@@ -18,6 +25,7 @@ export const authState = reactive({
   online: true,
   lastApiError: '',
   checkingSession: false,
+  wakingUp: false,
 });
 
 export const isAuthenticated = computed(() => Boolean(authState.token && authState.user));
@@ -54,12 +62,14 @@ export class ApiError extends Error {
   }
 }
 
+let activeRequests = 0;
+
 export async function apiRequest(url, options = {}) {
   const {
     method = 'GET',
     body,
     headers = {},
-    timeoutMs = 30000,
+    timeoutMs = 75000,
     skipAuth = false,
   } = options;
 
@@ -80,10 +90,14 @@ export async function apiRequest(url, options = {}) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  activeRequests += 1;
+  const wakeTimer = setTimeout(() => {
+    if (activeRequests > 0) authState.wakingUp = true;
+  }, 4000);
 
   let resp;
   try {
-    resp = await fetch(url, {
+    resp = await fetch(resolveApiUrl(url), {
       method,
       headers: finalHeaders,
       body: finalBody,
@@ -94,8 +108,8 @@ export async function apiRequest(url, options = {}) {
     authState.lastApiError = '';
   } catch (err) {
     const msg = err.name === 'AbortError'
-      ? `Yêu cầu tới ${url} quá thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
-      : 'Không thể kết nối tới Backend API. Đang ở chế độ ngoại tuyến hoặc máy chủ chưa khởi động.';
+      ? `Yêu cầu tới máy chủ quá thời gian chờ (${Math.round(timeoutMs / 1000)}s). Nếu máy chủ vừa khởi động lại, vui lòng bấm thử lại.`
+      : 'Không thể kết nối tới Backend API. Máy chủ có thể đang khởi động lại hoặc mất kết nối mạng.';
     if (err.name !== 'AbortError') {
       authState.online = false;
       authState.lastApiError = msg;
@@ -103,6 +117,9 @@ export async function apiRequest(url, options = {}) {
     throw new ApiError(msg, { status: 0, code: err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_OFFLINE' });
   } finally {
     clearTimeout(timer);
+    clearTimeout(wakeTimer);
+    activeRequests = Math.max(0, activeRequests - 1);
+    if (activeRequests === 0) authState.wakingUp = false;
   }
 
   if (resp.status === 204) {

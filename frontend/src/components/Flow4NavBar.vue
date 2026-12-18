@@ -26,20 +26,20 @@ const props = defineProps({
 const emit = defineEmits(['navigate', 'open-contract']);
 
 const steps = [
-  { id: 'compliance', code: 'WF10', label: 'Tuân thủ Checklist', icon: ClipboardCheck },
-  { id: 'deadlines', code: 'WF11', label: 'Thời hạn & Nghĩa vụ', icon: CalendarClock },
-  { id: 'declarations', code: 'WF14', label: 'Kê khai Bắt buộc', icon: FileCheck2 },
-  { id: 'reports', code: 'WF12', label: 'Cảnh báo & Báo cáo', icon: ShieldAlert, hub: true }
+  { id: 'compliance', label: 'Kiểm tra tuân thủ', icon: ClipboardCheck },
+  { id: 'deadlines', label: 'Thời hạn & Nghĩa vụ', icon: CalendarClock },
+  { id: 'declarations', label: 'Kê khai bắt buộc', icon: FileCheck2 },
+  { id: 'reports', label: 'Cảnh báo & Báo cáo', icon: ShieldAlert, hub: true }
 ];
 </script>
 
 <template>
-  <nav class="flow4-strip panel" aria-label="Điều hướng Luồng 4">
+  <nav class="flow4-strip panel" aria-label="Điều hướng Tuân thủ & Cảnh báo">
     <div class="flow4-head">
       <div class="flow4-title-wrap">
-        <span class="flow4-badge">LUỒNG 4 · HẬU KIỂM & HỘI TỤ</span>
+        <span class="flow4-badge">GIÁM SÁT TUÂN THỦ & RỦI RO</span>
         <span class="flow4-subtitle">
-          Kết quả từ WF10, WF11, WF14 (cùng WF09) hội tụ tự động về Trung tâm Cảnh báo WF12
+          Kết quả kiểm tra tuân thủ, nghĩa vụ đến hạn và tờ khai tự động đồng bộ về trung tâm cảnh báo
         </span>
       </div>
 
@@ -50,7 +50,7 @@ const steps = [
         @click="emit('open-contract', contractId)"
       >
         <FolderOpen :size="14" />
-        Mở Không gian Hợp đồng{{ contractTitle ? `: ${contractTitle}` : '' }}
+        Mở Chi tiết Hợp đồng{{ contractTitle ? `: ${contractTitle}` : '' }}
       </button>
     </div>
 
@@ -62,7 +62,6 @@ const steps = [
           :class="{ active: active === st.id, 'is-hub': st.hub }"
           @click="emit('navigate', st.id)"
         >
-          <span class="flow4-code">{{ st.code }}</span>
           <component :is="st.icon" :size="14" />
           <span class="flow4-label">{{ st.label }}</span>
         </button>

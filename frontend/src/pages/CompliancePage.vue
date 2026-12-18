@@ -18,7 +18,6 @@ import {
   FolderOpen,
 } from 'lucide-vue-next';
 import ConfirmModal from '../components/ConfirmModal.vue';
-import Flow4NavBar from '../components/Flow4NavBar.vue';
 import {
   complianceCategories,
   defaultCriteria,
@@ -27,6 +26,7 @@ import {
 } from '../data/compliance.js';
 import { apiRequest, executeWorkflow, canEditLegal } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
+import { stageLabel } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: {
@@ -92,7 +92,7 @@ async function loadCriteria() {
       criteria.value = rows;
     }
   } catch (err) {
-    evaluationError.value = `Không tải được danh mục tiêu chí từ PostgreSQL (${err.message}). Đang hiển thị bộ tiêu chí chuẩn mặc định.`;
+    evaluationError.value = `Không tải được danh mục tiêu chí (${err.message}). Đang hiển thị bộ tiêu chí chuẩn mặc định.`;
     criteria.value = [...defaultCriteria];
   } finally {
     isLoadingCriteria.value = false;
@@ -122,7 +122,7 @@ async function loadEvaluation(contractId, silent = false) {
     evaluationError.value = '';
   } catch (err) {
     if (!silent) {
-      evaluationError.value = err.message || 'Không thể tải dữ liệu tuân thủ từ PostgreSQL.';
+      evaluationError.value = err.message || 'Không thể tải dữ liệu tuân thủ.';
     }
   } finally {
     if (!silent) {
@@ -215,17 +215,16 @@ async function saveCurrentEvaluation() {
         generalNote: generalNote.value,
       }
     });
-    saveStatusText.value = `Đã lưu vào PostgreSQL (${new Date().toLocaleTimeString('vi-VN')})`;
+    saveStatusText.value = `Đã lưu thay đổi lúc ${new Date().toLocaleTimeString('vi-VN')}`;
     return true;
   } catch (err) {
-    saveErrorText.value = `Lỗi lưu PostgreSQL: ${err.message}`;
+    saveErrorText.value = `Lỗi lưu dữ liệu: ${err.message}`;
     return false;
   } finally {
     isSaving.value = false;
   }
 }
 
-// Thực hiện rà soát AI qua n8n WF10 (không ngụy tạo thành công khi lỗi)
 async function triggerAutoScan() {
   if (!currentContract.value || isScanning.value || !canEditLegal.value) return;
   const content = currentContract.value.content || '';
@@ -237,7 +236,7 @@ async function triggerAutoScan() {
 
   isScanning.value = true;
   autoScanError.value = '';
-  autoScanNotice.value = 'Đang gửi hợp đồng qua WF10 để phân tích AI theo bộ tiêu chí tuân thủ...';
+  autoScanNotice.value = 'Đang phân tích hợp đồng bằng AI theo bộ tiêu chí tuân thủ...';
 
   try {
     const res = await executeWorkflow('WF10', {
@@ -258,19 +257,18 @@ async function triggerAutoScan() {
         ...res.evaluations
       };
       await saveCurrentEvaluation();
-      autoScanNotice.value = `WF10 hoàn tất rà soát ${Object.keys(res.evaluations).length} tiêu chí! Điểm đạt chuẩn: ${res.complianceScore ?? stats.value.score}% (${res.complianceStatus || stats.value.statusText}).`;
+      autoScanNotice.value = `Đã hoàn tất rà soát ${Object.keys(res.evaluations).length} tiêu chí! Điểm đạt chuẩn: ${res.complianceScore ?? stats.value.score}% (${res.complianceStatus || stats.value.statusText}).`;
     } else {
-      throw new Error('Workflow WF10 không trả về dữ liệu đánh giá hợp lệ.');
+      throw new Error('Không nhận được kết quả đánh giá hợp lệ.');
     }
   } catch (err) {
     autoScanNotice.value = '';
-    autoScanError.value = `WF10 AI chưa thực thi thành công: ${err.message}. Hệ thống giữ nguyên dữ liệu hiện có trong PostgreSQL.`;
+    autoScanError.value = `Chưa thể hoàn tất rà soát tự động: ${err.message}. Dữ liệu hiện có vẫn được giữ nguyên.`;
   } finally {
     isScanning.value = false;
   }
 }
 
-// Quét từ khóa cục bộ chỉ khi người dùng chủ động chọn (ghi rõ không phải AI)
 async function runLocalKeywordScan() {
   if (!currentContract.value || !canEditLegal.value) return;
   const content = currentContract.value.content || '';
@@ -280,7 +278,7 @@ async function runLocalKeywordScan() {
   for (const [k, v] of Object.entries(scannedResults)) {
     taggedResults[k] = {
       status: v.status,
-      evidence: `[Kiểm tra từ khóa cục bộ — chưa qua AI] ${v.evidence}`,
+      evidence: `[Kiểm tra từ khóa cục bộ] ${v.evidence}`,
     };
   }
   evaluations.value = {
@@ -289,7 +287,7 @@ async function runLocalKeywordScan() {
   };
   autoScanError.value = '';
   await saveCurrentEvaluation();
-  autoScanNotice.value = `Đã đối chiếu từ khóa cục bộ cho ${criteria.value.length} tiêu chí và lưu bản nháp vào PostgreSQL (cần pháp chế kiểm chứng lại).`;
+  autoScanNotice.value = `Đã đối chiếu từ khóa cục bộ cho ${criteria.value.length} tiêu chí và lưu bản nháp (bạn nên rà soát lại).`;
 }
 
 function downloadComplianceReport() {
@@ -342,7 +340,7 @@ async function handleConfirmAction() {
       });
       evaluations.value = {};
       generalNote.value = '';
-      autoScanNotice.value = 'Đã xóa kết quả đánh giá của hợp đồng này trên PostgreSQL.';
+      autoScanNotice.value = 'Đã xóa kết quả đánh giá của hợp đồng này.';
       autoScanError.value = '';
       saveStatusText.value = '';
     } else if (confirmState.value.mode === 'delete-criteria' && confirmState.value.criteriaItem) {
@@ -356,7 +354,7 @@ async function handleConfirmAction() {
         delete next[target.id];
         evaluations.value = next;
       }
-      autoScanNotice.value = `Đã xóa tiêu chí ${target.id} khỏi PostgreSQL.`;
+      autoScanNotice.value = `Đã xóa tiêu chí ${target.id}.`;
     }
     confirmState.value.open = false;
   } catch (err) {
@@ -397,7 +395,7 @@ async function addCustomCriteria() {
       description: '',
       keywords: ''
     };
-    autoScanNotice.value = `Đã lưu tiêu chí ${created.id} vào PostgreSQL!`;
+    autoScanNotice.value = `Đã thêm tiêu chí ${created.id}.`;
   } catch (err) {
     saveErrorText.value = `Không thể tạo tiêu chí mới: ${err.message}`;
   } finally {
@@ -438,13 +436,6 @@ const filteredCriteria = computed(() => {
 
 <template>
   <div class="compliance-page">
-    <Flow4NavBar
-      active="compliance"
-      :contract-id="selectedContractId"
-      :contract-title="currentContract?.title"
-      @navigate="emit('navigate', $event)"
-      @open-contract="emit('open-contract', $event)"
-    />
     <!-- Header giới thiệu Kiểm tra tuân thủ -->
     <section class="panel wf-intro-panel">
       <div class="section-head">
@@ -465,7 +456,7 @@ const filteredCriteria = computed(() => {
             @click="triggerAutoScan"
             :disabled="!currentContract || isScanning"
           >
-            <Sparkles :size="16" /> {{ isScanning ? 'Đang rà soát AI...' : 'Tự động rà soát AI (WF10)' }}
+            <Sparkles :size="16" /> {{ isScanning ? 'Đang rà soát AI...' : 'Tự động rà soát AI' }}
           </button>
           <button class="button primary" @click="reportModalOpen = true" :disabled="!currentContract">
             <FileText :size="16" /> Xuất biên bản tuân thủ
@@ -507,6 +498,30 @@ const filteredCriteria = computed(() => {
       <p v-if="!canEditLegal" class="muted" style="font-size: 11px; margin: 0 0 10px;">
         Chế độ chỉ xem: chỉ vai trò Pháp chế hoặc Quản trị viên mới có quyền chỉnh sửa checklist tuân thủ.
       </p>
+
+      <!-- Chọn hợp đồng kiểm tra đặt ngay trên KPI -->
+      <div class="contract-selector-wrap" style="margin: 12px 0 16px;">
+        <label>
+          <b>Hợp đồng đang kiểm tra:</b>
+          <select v-model="selectedContractId" class="contract-select">
+            <option v-if="!contracts.length" disabled value="">Chưa có hợp đồng trong kho</option>
+            <option v-for="c in contracts" :key="c.id" :value="c.id">
+              {{ c.title }} ({{ c.partner }}) — {{ c.type }}
+            </option>
+          </select>
+        </label>
+        <span v-if="currentContract" class="contract-summary-pill">
+          Giai đoạn: <b>{{ stageLabel(currentContract.stage) }}</b>
+        </span>
+        <button
+          v-if="currentContract"
+          type="button"
+          class="button secondary small-btn"
+          @click="emit('open-contract', currentContract.id)"
+        >
+          <FolderOpen :size="14" /> Mở Chi tiết hợp đồng
+        </button>
+      </div>
 
       <!-- Thẻ chỉ số tổng quan (Compliance KPI Cards) -->
       <div class="compliance-kpi-grid">
@@ -551,30 +566,8 @@ const filteredCriteria = computed(() => {
       </div>
     </section>
 
-    <!-- Chọn hợp đồng & Bộ lọc điều khiển -->
+    <!-- Bộ lọc điều khiển -->
     <div class="controls-bar panel">
-      <div class="contract-selector-wrap">
-        <label>
-          <b>Hợp đồng đang kiểm tra:</b>
-          <select v-model="selectedContractId" class="contract-select">
-            <option v-for="c in contracts" :key="c.id" :value="c.id">
-              {{ c.title }} ({{ c.partner }}) — {{ c.type }}
-            </option>
-          </select>
-        </label>
-        <span v-if="currentContract" class="contract-summary-pill">
-          Giai đoạn: <b>{{ currentContract.stage === 'signed' ? 'Đã ký' : 'Bản nháp' }}</b>
-        </span>
-        <button
-          v-if="currentContract"
-          type="button"
-          class="button secondary small-btn"
-          @click="emit('open-contract', currentContract.id)"
-        >
-          <FolderOpen :size="14" /> Mở Không gian Hợp đồng
-        </button>
-      </div>
-
       <div class="filter-actions-row">
         <!-- Tìm kiếm tiêu chí -->
         <label class="search">
@@ -601,7 +594,7 @@ const filteredCriteria = computed(() => {
         <button
           v-if="canEditLegal"
           class="icon-button"
-          title="Xóa kết quả kiểm tra hợp đồng này trên PostgreSQL"
+          title="Đặt lại kết quả đánh giá hợp đồng này"
           :disabled="!selectedContractId"
           @click="promptResetEvaluation"
         >
@@ -632,7 +625,7 @@ const filteredCriteria = computed(() => {
     <div class="checklist-container">
       <div v-if="isLoadingEvaluation || isLoadingCriteria" class="panel empty-state">
         <RefreshCw :size="24" class="spin-icon" />
-        <p class="muted">Đang tải dữ liệu tuân thủ từ PostgreSQL...</p>
+        <p class="muted">Đang tải dữ liệu tuân thủ...</p>
       </div>
       <div v-else-if="!filteredCriteria.length" class="panel empty-state">
         <AlertTriangle :size="32" class="text-warning" />
@@ -893,8 +886,8 @@ const filteredCriteria = computed(() => {
       :title="confirmState.mode === 'delete-criteria' ? 'Xóa tiêu chí tuân thủ?' : 'Xóa đánh giá tuân thủ?'"
       :message="
         confirmState.mode === 'delete-criteria'
-          ? `Xóa tiêu chí ${confirmState.criteriaItem?.id} (${confirmState.criteriaItem?.title}) khỏi PostgreSQL?`
-          : 'Xóa toàn bộ kết quả đánh giá tuân thủ của hợp đồng này trên PostgreSQL?'
+          ? `Bạn có chắc muốn xóa tiêu chí ${confirmState.criteriaItem?.id} (${confirmState.criteriaItem?.title})?`
+          : 'Bạn có chắc muốn xóa toàn bộ kết quả đánh giá tuân thủ của hợp đồng này?'
       "
       :confirm-text="confirmState.mode === 'delete-criteria' ? 'Xóa tiêu chí' : 'Xóa đánh giá'"
       danger

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   GitBranch, Play, RefreshCw, ArrowUpRight, CheckCircle2, XCircle,
   Clock3, AlertTriangle, Server, History, X, Code2
@@ -25,6 +25,7 @@ const showRawJson = ref(false);
 const runnerContracts = ref([]);
 const runnerDeclarations = ref([]);
 const runnerTemplates = ref([]);
+const runnerCriteria = ref([]);
 const runnerContextLoading = ref(false);
 const runnerLaws = ref([]);
 const legalSearchQuery = ref('');
@@ -81,7 +82,20 @@ async function loadCatalog() {
   }
 }
 
-onMounted(loadCatalog);
+function handleRunnerKeydown(event) {
+  if (event.key === 'Escape' && runnerWf.value && !runningCode.value) {
+    runnerWf.value = null;
+  }
+}
+
+onMounted(() => {
+  loadCatalog();
+  window.addEventListener('keydown', handleRunnerKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleRunnerKeydown);
+});
 
 const filteredWorkflows = computed(() =>
   (catalog.value.workflows || []).filter((w) => !phaseFilter.value || w.phase === phaseFilter.value),
@@ -94,24 +108,28 @@ async function loadRunnerContext(code) {
   runnerDeclarations.value = [];
   runnerLaws.value = [];
   runnerTemplates.value = [];
+  runnerCriteria.value = [];
   try {
     const needsContracts = ['WF01', 'WF02', 'WF03', 'WF05', 'WF06', 'WF10', 'WF11', 'WF12'].includes(code);
     const needsDeclarations = code === 'WF14';
     const needsLaws = ['WF08', 'WF09'].includes(code);
     const needsTemplates = code === 'WF04';
-    const [contracts, declarations, laws, templates] = await Promise.all([
+    const needsCriteria = code === 'WF10';
+    const [contracts, declarations, laws, templates, criteria] = await Promise.all([
       needsContracts ? apiRequest('/api/contracts') : Promise.resolve([]),
       needsDeclarations ? apiRequest('/api/declarations') : Promise.resolve([]),
       needsLaws ? apiRequest('/api/laws') : Promise.resolve([]),
       needsTemplates ? apiRequest('/api/templates') : Promise.resolve([]),
+      needsCriteria ? apiRequest('/api/compliance/criteria') : Promise.resolve([]),
     ]);
-    if (!Array.isArray(contracts) || !Array.isArray(declarations) || !Array.isArray(laws) || !Array.isArray(templates)) {
+    if (!Array.isArray(contracts) || !Array.isArray(declarations) || !Array.isArray(laws) || !Array.isArray(templates) || !Array.isArray(criteria)) {
       throw new Error('Backend trả về dữ liệu danh mục không đúng định dạng.');
     }
     runnerContracts.value = contracts;
     runnerDeclarations.value = declarations;
     runnerLaws.value = laws;
     runnerTemplates.value = templates;
+    runnerCriteria.value = criteria;
     runnerForm.value.contractId = code === 'WF01' ? '' : (contracts[0]?.id || '');
     runnerForm.value.contractIdV1 = contracts[0]?.id || '';
     runnerForm.value.contractIdV2 = contracts[1]?.id || contracts[0]?.id || '';
@@ -145,9 +163,10 @@ function buildGuidedPayload() {
   const template = runnerTemplates.value.find((item) => item.id === f.templateId && item.status === 'APPROVED' && item.contractType === f.contractType)
     || runnerTemplates.value.find((item) => item.status === 'APPROVED' && item.contractType === f.contractType);
   if (code === 'WF10') {
+    const criteria = runnerCriteria.value.length ? runnerCriteria.value : undefined;
     return contract
-      ? { contractId: contract.id, title: contract.title, partner: contract.partner, type: contract.type, stage: contract.stage, start: contract.start, end: contract.end, content: contract.content || '' }
-      : { contractId: f.contractId };
+      ? { contractId: contract.id, title: contract.title, partner: contract.partner, type: contract.type, stage: contract.stage, start: contract.start, end: contract.end, content: contract.content || '', ...(criteria ? { criteria } : {}) }
+      : { contractId: f.contractId, ...(criteria ? { criteria } : {}) };
   }
   if (code === 'WF11') {
     const targetContracts = f.scope === 'single' && f.contractId
@@ -384,7 +403,7 @@ async function executeSelectedWorkflow() {
     <section class="panel">
       <div class="section-head">
         <div>
-          <span class="eyebrow">TRUNG TÂM QUY TRÌNH NGHIỆP VỤ (PORTAL WORKFLOW)</span>
+          <span class="eyebrow">VẬN HÀNH TỰ ĐỘNG & QUY TRÌNH</span>
           <h2 style="margin: 4px 0;">Giám sát & Thực thi 13 Luồng Nghiệp vụ n8n</h2>
           <p class="muted" style="margin: 0;">
             {{ catalog.note || 'Theo dõi trạng thái, các bước xử lý, kết quả gần nhất và kích hoạt an toàn qua Backend Gateway.' }}
@@ -392,8 +411,11 @@ async function executeSelectedWorkflow() {
         </div>
 
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <StatusBadge :tone="catalog.n8n?.online ? 'success' : 'danger'">
-            <Server :size="13" /> n8n Engine: {{ catalog.n8n?.online ? 'Trực tuyến' : 'Chưa kết nối' }}
+          <StatusBadge :tone="catalog.aiEngine?.online ? 'success' : 'warning'">
+            <Server :size="13" /> AI Tự huấn luyện: {{ catalog.aiEngine?.online ? 'Trực tuyến' : 'Chưa kết nối' }}
+          </StatusBadge>
+          <StatusBadge :tone="catalog.n8n?.online ? 'success' : 'neutral'">
+            <Server :size="13" /> n8n Engine: {{ catalog.n8n?.online ? 'Trực tuyến' : 'Dự phòng (Chạy AI nội bộ)' }}
           </StatusBadge>
           <button class="button secondary" :disabled="loading" @click="loadCatalog">
             <RefreshCw :size="15" /> Làm mới
@@ -403,11 +425,11 @@ async function executeSelectedWorkflow() {
 
       <!-- Tabs & Phase Filters -->
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
-        <div class="tabs">
-          <button :class="{ selected: activeTab === 'hub' }" @click="activeTab = 'hub'">
+        <div class="tabs" role="tablist" aria-label="Quản lý quy trình tự động">
+          <button role="tab" :aria-selected="activeTab === 'hub'" :class="{ selected: activeTab === 'hub' }" @click="activeTab = 'hub'">
             <GitBranch :size="15" /> Danh mục 13 quy trình
           </button>
-          <button :class="{ selected: activeTab === 'history' }" @click="activeTab = 'history'">
+          <button role="tab" :aria-selected="activeTab === 'history'" :class="{ selected: activeTab === 'history' }" @click="activeTab = 'history'">
             <History :size="15" /> Lịch sử thực thi ({{ catalog.recentRuns?.length || 0 }})
           </button>
         </div>
@@ -524,7 +546,8 @@ async function executeSelectedWorkflow() {
     </section>
 
     <!-- Execution Modal -->
-    <div v-if="runnerWf" class="modal-backdrop" @click.self="!runningCode && (runnerWf = null)">
+    <Teleport to="body">
+      <div v-if="runnerWf" class="modal-backdrop" @click.self="!runningCode && (runnerWf = null)">
       <section class="modal" role="dialog" aria-modal="true" style="max-width: 720px;">
         <div class="section-head">
           <div>
@@ -810,10 +833,11 @@ async function executeSelectedWorkflow() {
         <div class="form-actions" style="margin-top: 16px;">
           <button type="button" class="button secondary" :disabled="Boolean(runningCode)" @click="runnerWf = null">Đóng</button>
           <button type="button" class="button primary" :disabled="Boolean(runningCode) || runnerContextLoading || (Boolean(runnerContextError) && !showRawJson)" @click="executeSelectedWorkflow">
-            <Play :size="15" /> {{ runningCode ? 'Đang gọi n8n...' : `Chạy ${runnerWf.code}` }}
+            <Play :size="15" /> {{ runningCode ? 'Đang thực thi...' : `Chạy ${runnerWf.code}` }}
           </button>
         </div>
       </section>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>

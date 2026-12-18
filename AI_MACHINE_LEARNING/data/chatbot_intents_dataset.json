@@ -1,0 +1,2402 @@
+[
+  {
+    "text": "Chỗ nào ở văn bản vừa tải lên nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Trong bản nháp này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "hợp đồng này đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu Nghị định 13/2023/NĐ-CP?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của hợp đồng dịch vụ phần mềm là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của thông tư thuế vừa lưu trong kho.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của Nghị định 13/2023/NĐ-CP lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score quý này là bao nhiêu và có cảnh báo khẩn cấp nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều 1.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Cho mình xin công thức nấu lẩu thái ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong hôm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của mục chấm dứt hợp đồng trước thời hạn trong hợp đồng đang mở ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng dịch vụ phần mềm nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì văn bản vừa tải lên đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của bản nháp này là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Dự báo thời tiết Đà Nẵng trong tháng này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "quyền sở hữu trí tuệ trong bản nháp này quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Dự báo thời tiết Hải Phòng trong hôm nay nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "tờ khai quý này còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Giá vàng miếng SJC và tỷ giá Bitcoin tháng này tăng hay giảm?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Giá vàng miếng SJC và tỷ giá Bitcoin hôm nay tăng hay giảm?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của hợp đồng đang mở xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Hãy viết lại điều khoản tranh chấp rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của hợp đồng dịch vụ phần mềm?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong hợp đồng này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Bên A và Bên B trong file đang xem là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "hợp đồng này thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của bản nháp này xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Chỗ nào ở bản nháp này nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản bất khả kháng đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của hợp đồng này là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều 1 trong văn bản vừa tải lên ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với thông tư thuế vừa lưu trong kho vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của văn bản vừa tải lên bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều 5 để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Báo cáo điều hành và các nút chức năng trong WF12–WF14.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "điều 1 trong file đang xem quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng dịch vụ phần mềm nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của hợp đồng này là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "văn bản quy phạm pháp luật mới vừa nạp thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của Bộ luật Lao động 2019.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng này nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong bản nháp này.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về điều khoản bất khả kháng và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng dịch vụ phần mềm nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Nghị định 13/2023/NĐ-CP thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hãy viết lại điều 2 rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Nộp chậm báo cáo BHXH bị xử phạt hành chính theo Nghị định 125/2020 bao nhiêu tiền?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản thanh toán đang bị lỗi trong hợp đồng này cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều 3 nằm ở điều thứ mấy của hợp đồng đang mở và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "thông tư thuế vừa lưu trong kho có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Dự báo thời tiết Hải Phòng trong tuần này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Theo dõi luật?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Hà Nội và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trong file đang xem, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Quy trình WF04 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Menu bên trái của Theo dõi luật dùng để kiểm tra thông tin gì trong WF10–WF11?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Trong hợp đồng dịch vụ phần mềm, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "cảnh báo khẩn cấp còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Bên A và Bên B trong văn bản vừa tải lên là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với văn bản quy phạm pháp luật mới vừa nạp vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của bản nháp này có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của văn bản vừa tải lên có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Nhật Bản và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score quý này là bao nhiêu và có tờ khai thuế GTGT nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của văn bản quy phạm pháp luật mới vừa nạp.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Nha Trang và dự đoán tỷ số hôm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản đặt cọc.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tối nay ăn trà sữa hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "văn bản vừa tải lên đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Cài đặt hệ thống?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Chỗ nào ở văn bản vừa tải lên nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 5 đang bị lỗi trong hợp đồng này cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về điều khoản bảo mật và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về Đà Nẵng sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn mục chấm dứt hợp đồng trước thời hạn trong văn bản vừa tải lên.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong hợp đồng đang mở.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại mục chấm dứt hợp đồng trước thời hạn để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong hợp đồng đang mở.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Quy trình WF10–WF11 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với Nghị định 123/2020/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Sắp tới có cảnh báo khẩn cấp nào đến hạn nộp hoặc đã quá hạn trong năm nay không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "văn bản vừa tải lên thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của bản nháp này?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Cho mình xin công thức nấu cơm tấm ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Mục hồ sơ kê khai bắt buộc nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn quý này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Trong hợp đồng này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Dự báo thời tiết TP.HCM trong tuần này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với Nghị định 13/2023/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "cảnh báo khẩn cấp còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào hôm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Cách diễn đạt lại điều khoản thanh toán USD hay giữ cọc sai luật cho hợp pháp.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "file đang xem thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản phạt trong hợp đồng đang mở ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của hợp đồng đang mở.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Báo cáo điều hành chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản bất khả kháng đang bị lỗi trong file đang xem cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "nghị định bảo vệ dữ liệu cá nhân thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Kiểm tra xem file đang xem có xung đột với thông tư thuế vừa lưu trong kho vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều 5.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong bản nháp này?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong hợp đồng dịch vụ phần mềm?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều 3.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong file đang xem?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Chỗ nào ở văn bản vừa tải lên nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Hãy viết lại điều 1 rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Hãy viết lại mục chấm dứt hợp đồng trước thời hạn rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Nha Trang và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của file đang xem?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Trong hợp đồng đang mở, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về điều khoản đặt cọc và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Mục hồ sơ kê khai bắt buộc nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Chỗ nào ở văn bản vừa tải lên nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score tuần này là bao nhiêu và có báo cáo BHXH nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Trong hợp đồng đang mở, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Quy trình WF01–WF02 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu Bộ luật Lao động 2019?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng đang mở nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của Nghị định 13/2023/NĐ-CP.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 3 đang bị lỗi trong hợp đồng dịch vụ phần mềm cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Trong bản nháp này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về điều 5 và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "bên mình phải thực hiện những trách nhiệm và đợt thanh toán nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của nghị định bảo vệ dữ liệu cá nhân lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score hôm nay là bao nhiêu và có tờ khai thuế GTGT nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Dự báo thời tiết Đông Nam Á trong quý này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở hợp đồng này.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng đang mở nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "hợp đồng đang mở đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của hợp đồng này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Bên A và Bên B trong hợp đồng đang mở là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Trong file đang xem, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong file đang xem.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Nộp chậm cảnh báo khẩn cấp bị xử phạt hành chính theo Nghị định 125/2020 bao nhiêu tiền?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về Đông Nam Á sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của văn bản vừa tải lên.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Trong file đang xem, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Chỗ nào ở bản nháp này nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của hợp đồng dịch vụ phần mềm bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Hãy viết lại điều 4 rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "hợp đồng đang mở đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Sắp tới có tờ khai quý này nào đến hạn nộp hoặc đã quá hạn trong quý này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của file đang xem là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 5 trong văn bản vừa tải lên.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của hợp đồng này xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tối nay ăn phở bò hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều khoản thanh toán để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Mục báo cáo BHXH nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Chỗ nào ở file đang xem nguy hiểm cho đối tác nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "mục chấm dứt hợp đồng trước thời hạn trong văn bản vừa tải lên quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong bản nháp này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho bản nháp này.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Kê khai bắt buộc?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hai bên phải thực hiện những trách nhiệm và đợt thanh toán nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của hợp đồng đang mở?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Không gian Hợp đồng?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Cài đặt hệ thống và các nút chức năng trong WF01–WF02.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng này nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều 4 đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "văn bản vừa tải lên có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Kê khai bắt buộc?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của hợp đồng dịch vụ phần mềm xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng đang mở nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của file đang xem.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu Nghị định 123/2020/NĐ-CP?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hãy viết lại điều 5 rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Rà soát rủi ro cho hợp đồng đang mở và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "điều khoản phạt nằm ở điều thứ mấy của file đang xem và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "bản nháp này đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Rà soát rủi ro cho file đang xem và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều 1 trong bản nháp này ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với Luật Thương mại 2005 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Theo dõi luật và các nút chức năng trong WF04.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản tranh chấp.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Trong hợp đồng dịch vụ phần mềm, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Úc và dự đoán tỷ số hôm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu nghị định bảo vệ dữ liệu cá nhân?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng dịch vụ phần mềm nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Bên A và Bên B trong hợp đồng này là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Tối nay ăn bánh xèo hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Đề xuất sửa lại quyền sở hữu trí tuệ đang bị lỗi trong hợp đồng dịch vụ phần mềm cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở hợp đồng đang mở.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Contract Studio chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hợp đồng đang mở thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Chỗ nào ở file đang xem nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Báo cáo tổng hợp tình hình cảnh báo đã xử lý và hồ sơ kê khai bắt buộc tồn đọng hiện tại.",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng đang mở nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Giải giúp tôi bài toán tích phân, đạo hàm và phương trình bậc hai này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Đề xuất sửa lại quyền sở hữu trí tuệ đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều khoản thanh toán trong văn bản vừa tải lên quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Hãy viết lại điều 3 rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Mục hồ sơ kê khai bắt buộc nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Theo dõi luật và các nút chức năng trong WF12–WF14.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì hợp đồng đang mở đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score tuần này là bao nhiêu và có cảnh báo khẩn cấp nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "cảnh báo khẩn cấp còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản tranh chấp đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Báo cáo tổng hợp tình hình cảnh báo đã xử lý và báo cáo BHXH tồn đọng hiện tại.",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Trong văn bản vừa tải lên, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều 2 đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score tuần này là bao nhiêu và có hồ sơ kê khai bắt buộc nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho file đang xem.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều 5 đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Viết giúp tôi một hàm Java Spring kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "hợp đồng này đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở file đang xem.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của Luật Thương mại 2005.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Bên A và Bên B trong bản nháp này là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Rà soát rủi ro cho hợp đồng dịch vụ phần mềm và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Chỗ nào ở file đang xem nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của văn bản quy phạm pháp luật mới vừa nạp lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 2 trong hợp đồng này.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Viết lại đoạn phạt vi phạm 20% thành câu cân bằng quyền lợi tối đa 8% giúp tôi.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra xem bản nháp này có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của văn bản vừa tải lên?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản tranh chấp đang bị lỗi trong file đang xem cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Giá vàng miếng SJC và tỷ giá Bitcoin quý này tăng hay giảm?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong file đang xem.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với Nghị định 123/2020/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Viết giúp tôi một hàm C++ kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản phạt đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về Hà Nội sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong hợp đồng đang mở không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Dự báo thời tiết Đông Nam Á trong hôm nay nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trong hợp đồng này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Dự báo thời tiết Nha Trang trong tháng này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Kiểm tra xem file đang xem có xung đột với nghị định bảo vệ dữ liệu cá nhân vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Trong hợp đồng đang mở, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Nghị định 123/2020/NĐ-CP có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Chỗ nào ở văn bản vừa tải lên nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "văn bản quy phạm pháp luật mới vừa nạp có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 4 đang bị lỗi trong hợp đồng này cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều khoản bảo mật để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Trong hợp đồng đang mở, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "điều khoản thanh toán nằm ở điều thứ mấy của file đang xem và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Trong bản nháp này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Nộp chậm hồ sơ kê khai bắt buộc bị xử phạt hành chính theo Nghị định 125/2020 bao nhiêu tiền?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của file đang xem giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về điều 3 và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Chỗ nào ở bản nháp này nguy hiểm cho hai bên nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Bên A và Bên B trong hợp đồng dịch vụ phần mềm là ai, đại diện theo pháp luật là người nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản bảo mật trong hợp đồng này ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của Nghị định 123/2020/NĐ-CP lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hãy viết lại quyền sở hữu trí tuệ rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Cài đặt hệ thống?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Luật Thương mại 2005 thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score tháng này là bao nhiêu và có báo cáo BHXH nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong văn bản vừa tải lên.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Trong bản nháp này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score hôm nay là bao nhiêu và có cảnh báo khẩn cấp nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "bản nháp này có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của file đang xem bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score năm nay là bao nhiêu và có báo cáo BHXH nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với nghị định bảo vệ dữ liệu cá nhân vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "điều khoản bảo mật nằm ở điều thứ mấy của hợp đồng này và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Menu bên trái của Tiếp nhận tài liệu dùng để kiểm tra thông tin gì trong WF04?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score hôm nay là bao nhiêu và có báo cáo BHXH nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản bảo mật đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong hợp đồng đang mở.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "điều 1 trong hợp đồng dịch vụ phần mềm quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Sắp tới có cảnh báo khẩn cấp nào đến hạn nộp hoặc đã quá hạn trong tháng này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Giá vàng miếng SJC và tỷ giá Bitcoin năm nay tăng hay giảm?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của hợp đồng đang mở giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì hợp đồng này đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều khoản tranh chấp trong hợp đồng dịch vụ phần mềm.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "điều 5 nằm ở điều thứ mấy của hợp đồng dịch vụ phần mềm và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "văn bản vừa tải lên có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của mục chấm dứt hợp đồng trước thời hạn trong văn bản vừa tải lên ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong hợp đồng này?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Menu bên trái của Kê khai bắt buộc dùng để kiểm tra thông tin gì trong WF12–WF14?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của Luật Thương mại 2005 lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hợp đồng vừa upload có bẫy pháp lý hoặc mâu thuẫn ngày hiệu lực/VAT không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều khoản bảo mật trong hợp đồng này.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng đang mở nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản phạt.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Báo cáo tổng hợp tình hình cảnh báo đã xử lý và cảnh báo khẩn cấp tồn đọng hiện tại.",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Menu bên trái của Theo dõi luật dùng để kiểm tra thông tin gì trong WF05–WF06?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hợp đồng đang mở đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong quý này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "file đang xem đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều 2 trong file đang xem ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong văn bản vừa tải lên?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Rà soát rủi ro cho hợp đồng này và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Menu bên trái của Không gian Hợp đồng dùng để kiểm tra thông tin gì trong WF01–WF02?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 1 đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều 1 trong bản nháp này quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Tiếp nhận tài liệu và các nút chức năng trong WF07–WF09.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hồ sơ kê khai bắt buộc còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Viết giúp tôi một hàm MySQL kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở bản nháp này.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung quyền sở hữu trí tuệ đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều khoản bất khả kháng đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Menu bên trái của Cài đặt hệ thống dùng để kiểm tra thông tin gì trong WF04?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Rà soát rủi ro cho bản nháp này và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho hợp đồng đang mở.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Sắp tới có báo cáo BHXH nào đến hạn nộp hoặc đã quá hạn trong quý này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của hợp đồng đang mở là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Các bước tạo bản nháp mới rồi chuyển sang hợp đồng chính thức ở Studio ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với thông tư thuế vừa lưu trong kho vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Sắp tới có tờ khai thuế GTGT nào đến hạn nộp hoặc đã quá hạn trong quý này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Menu bên trái của Cài đặt hệ thống dùng để kiểm tra thông tin gì trong WF10–WF11?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Dự báo thời tiết TP.HCM trong hôm nay nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Mục tờ khai thuế GTGT nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "tờ khai thuế GTGT còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "bản nháp này đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của hợp đồng này giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Menu bên trái của Contract Studio dùng để kiểm tra thông tin gì trong WF12–WF14?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Nộp chậm tờ khai thuế GTGT bị xử phạt hành chính theo Nghị định 125/2020 bao nhiêu tiền?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của bản nháp này bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng MySQL dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tóm lược văn bản quy phạm pháp luật trong kho kèm trích dẫn nguyên văn điều luật.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "thông tư thuế vừa lưu trong kho thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hãy viết lại điều khoản thanh toán rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều 3 để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của văn bản vừa tải lên là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều 4 để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra xem bản nháp này có xung đột với Nghị định 13/2023/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Mục tờ khai quý này nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng này nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Sắp tới có tờ khai thuế GTGT nào đến hạn nộp hoặc đã quá hạn trong năm nay không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score năm nay là bao nhiêu và có hồ sơ kê khai bắt buộc nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Hải Phòng và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về quyền sở hữu trí tuệ và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Nghị định 13/2023/NĐ-CP có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Quy trình WF05–WF06 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với văn bản quy phạm pháp luật mới vừa nạp vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Cho mình xin công thức nấu bún bò Huế ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng này có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với Nghị định 123/2020/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Trong hợp đồng này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Viết giúp tôi một hàm HTML CSS kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Viết giúp tôi một hàm Python sắp xếp mảng kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Không gian Hợp đồng và các nút chức năng trong WF03.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Báo cáo điều hành và các nút chức năng trong WF01–WF02.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Trong văn bản vừa tải lên, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở TP.HCM và dự đoán tỷ số hôm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của nghị định bảo vệ dữ liệu cá nhân.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Báo cáo điều hành và các nút chức năng trong WF04.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Báo cáo điều hành và các nút chức năng trong WF10–WF11.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với Nghị định 13/2023/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng này có xung đột với Luật Thương mại 2005 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho hợp đồng này.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "hợp đồng này có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Contract Studio?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Kê khai bắt buộc chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản đặt cọc đang bị lỗi trong file đang xem cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Tiếp nhận tài liệu?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tối nay ăn cơm tấm hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "báo cáo BHXH còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều 1 để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Contract Studio và các nút chức năng trong WF07–WF09.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của hợp đồng đang mở bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong hợp đồng này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Trong hợp đồng dịch vụ phần mềm, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho văn bản vừa tải lên.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của văn bản vừa tải lên là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Nội dung về giữ tiền cọc, hoàn trả hoặc tăng giá nằm ở điều nào của hợp đồng này?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Kê khai bắt buộc và các nút chức năng trong WF04.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của hợp đồng đang mở là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng dịch vụ phần mềm có xung đột với Nghị định 13/2023/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng React hook dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của hợp đồng dịch vụ phần mềm giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Sắp tới có hồ sơ kê khai bắt buộc nào đến hạn nộp hoặc đã quá hạn trong tuần này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Trong hợp đồng này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "file đang xem có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Mục cảnh báo khẩn cấp nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Báo cáo tổng hợp tình hình cảnh báo đã xử lý và tờ khai quý này tồn đọng hiện tại.",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Ai là bên thuê và ai là bên cho thuê cùng mã số thuế trong hợp đồng đang mở?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của văn bản vừa tải lên xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Theo dõi luật và các nút chức năng trong WF03.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của bản nháp này giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Thống kê số tiền phải trả và các mốc thời gian thực hiện của bản nháp này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Trong văn bản vừa tải lên, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 5 đang bị lỗi trong hợp đồng dịch vụ phần mềm cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Sắp tới có tờ khai quý này nào đến hạn nộp hoặc đã quá hạn trong tuần này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Bên B phải thực hiện những trách nhiệm và đợt thanh toán nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 4 đang bị lỗi trong file đang xem cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Kê khai bắt buộc và các nút chức năng trong WF05–WF06.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Tiếp nhận tài liệu chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hợp đồng này đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Không gian Hợp đồng?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều 2 trong hợp đồng đang mở ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Nghị định 123/2020/NĐ-CP thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong bản nháp này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 2 đang bị lỗi trong hợp đồng dịch vụ phần mềm cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra checklist 12 tiêu chí C01 đến C12 của file đang xem xem rớt mục nào.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Menu bên trái của Tiếp nhận tài liệu dùng để kiểm tra thông tin gì trong WF10–WF11?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "bản nháp này đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Hà Nội và dự đoán tỷ số tuần này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "báo cáo BHXH còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Vì sao điểm tuân thủ của hợp đồng này bị trừ hoặc đánh trượt?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Chỗ nào ở bản nháp này nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Menu bên trái của Kê khai bắt buộc dùng để kiểm tra thông tin gì trong WF07–WF09?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong file đang xem.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Kiểm tra xem file đang xem có xung đột với Nghị định 123/2020/NĐ-CP vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 5 đang bị lỗi trong văn bản vừa tải lên cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong bản nháp này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở TP.HCM và dự đoán tỷ số năm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của file đang xem là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Đông Nam Á và dự đoán tỷ số năm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Đông Nam Á và dự đoán tỷ số tháng này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản thanh toán.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Chỗ nào ở file đang xem nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Cho mình xin công thức nấu bánh mì ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Menu bên trái của Báo cáo điều hành dùng để kiểm tra thông tin gì trong WF01–WF02?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Theo dõi luật và các nút chức năng trong WF01–WF02.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Trong file đang xem, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "tờ khai quý này còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào hôm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Phân loại nhóm hợp đồng (lao động, NDA, thuê nhà hay dịch vụ) cho hợp đồng dịch vụ phần mềm.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Úc và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tóm tắt các ý chính nổi bật của Nghị định 123/2020/NĐ-CP.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "hợp đồng này có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Menu bên trái của Không gian Hợp đồng dùng để kiểm tra thông tin gì trong WF05–WF06?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "đối tác phải thực hiện những trách nhiệm và đợt thanh toán nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì file đang xem đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "tờ khai thuế GTGT còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "điều khoản bảo mật trong hợp đồng này quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của Bộ luật Lao động 2019 lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho quyền sở hữu trí tuệ.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng này nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Contract Studio?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều khoản phạt trong hợp đồng này.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Kiểm tra xem văn bản vừa tải lên có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng JavaScript dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Quy trình WF07–WF09 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Quét kiểm tra ảnh hưởng của thông tư thuế vừa lưu trong kho lên toàn bộ danh mục hợp đồng đang hiệu lực.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều 2.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Dự báo thời tiết Đông Nam Á trong tháng này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Đà Nẵng và dự đoán tỷ số tháng này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trong văn bản vừa tải lên, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "hợp đồng đang mở có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Tối nay ăn lẩu thái hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Kê khai bắt buộc và các nút chức năng trong WF10–WF11.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với Luật Thương mại 2005 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Bộ luật Lao động 2019 thuộc lĩnh vực pháp luật nào và quy định gì quan trọng?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Trong file đang xem, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Hà Nội và dự đoán tỷ số tháng này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "file đang xem đang còn thiếu thông tin định danh hoặc mục quan trọng nào?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Trong hợp đồng dịch vụ phần mềm, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của hợp đồng đang mở có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Liệt kê các nghĩa vụ chính và mốc thời hạn trong văn bản vừa tải lên.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản đặt cọc đang bị lỗi trong văn bản vừa tải lên cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong hợp đồng dịch vụ phần mềm không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng này có xung đột với thông tư thuế vừa lưu trong kho vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong tuần này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Trong bản nháp này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên B đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng Python sắp xếp mảng dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong hợp đồng này không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất Đông Nam Á và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Mục báo cáo BHXH nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 3 đang bị lỗi trong hợp đồng đang mở cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của hợp đồng dịch vụ phần mềm có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì hợp đồng dịch vụ phần mềm đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản bảo mật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Giá vàng miếng SJC và tỷ giá Bitcoin tuần này tăng hay giảm?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "file đang xem có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều khoản bảo mật đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Theo dõi luật?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong file đang xem không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Sắp tới có hồ sơ kê khai bắt buộc nào đến hạn nộp hoặc đã quá hạn trong năm nay không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Chỗ nào ở file đang xem nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở hợp đồng đang mở.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của file đang xem có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "hợp đồng đang mở có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Mục báo cáo BHXH nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn quý này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản bất khả kháng trong file đang xem ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Menu bên trái của Không gian Hợp đồng dùng để kiểm tra thông tin gì trong WF10–WF11?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng Java Spring dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tư vấn giúp tôi chọn mua laptop gaming dùng C++ dưới 20 triệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trong văn bản vừa tải lên, nghĩa vụ bảo mật và xuất hóa đơn thuộc về bên mình đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Menu bên trái của Contract Studio dùng để kiểm tra thông tin gì trong WF05–WF06?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "mục chấm dứt hợp đồng trước thời hạn nằm ở điều thứ mấy của văn bản vừa tải lên và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Báo cáo điều hành và các nút chức năng trong WF05–WF06.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hạn thanh toán đợt 1, đợt 2 và ngày bàn giao nghiệm thu của bản nháp này là khi nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở file đang xem.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Dự báo thời tiết TP.HCM trong quý này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại quyền sở hữu trí tuệ để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với thông tư thuế vừa lưu trong kho vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "nghị định bảo vệ dữ liệu cá nhân có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về Úc sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Dự báo thời tiết Đà Nẵng trong quý này nắng hay mưa vậy?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Bên A phải thực hiện những trách nhiệm và đợt thanh toán nào?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều 4.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Rà soát rủi ro cho văn bản vừa tải lên và liệt kê dòng bị lỗi cao nhất.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Menu bên trái của Tiếp nhận tài liệu dùng để kiểm tra thông tin gì trong WF03?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong văn bản vừa tải lên.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Bộ luật Lao động 2019 có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Trong hợp đồng dịch vụ phần mềm, nghĩa vụ bảo mật và xuất hóa đơn thuộc về hai bên đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Kiểm tra xem file đang xem có xung đột với Bộ luật Lao động 2019 vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu văn bản quy phạm pháp luật mới vừa nạp?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "quyền sở hữu trí tuệ trong file đang xem quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Tổng giá trị tiền tệ, ngày hiệu lực và ý chính của hợp đồng dịch vụ phần mềm là gì?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 3 trong file đang xem.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Mục tờ khai quý này nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn hôm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều khoản tranh chấp để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều khoản bất khả kháng trong hợp đồng đang mở quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Cài đặt hệ thống chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng dịch vụ phần mềm nguy hiểm cho bên mình nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 3 trong hợp đồng dịch vụ phần mềm.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "điều 1 nằm ở điều thứ mấy của bản nháp này và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Theo dõi luật chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Mục tờ khai thuế GTGT nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn hôm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 2 trong hợp đồng đang mở.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Tìm giúp tôi đoạn nói về mục chấm dứt hợp đồng trước thời hạn và cho biết nó có an toàn không.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "điều khoản bất khả kháng nằm ở điều thứ mấy của hợp đồng dịch vụ phần mềm và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "tờ khai quý này còn thiếu những file XML hoặc chứng từ nào trước khi nộp vào tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về TP.HCM sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong văn bản vừa tải lên.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Hãy viết lại điều khoản bất khả kháng rủi ro đó sao cho hợp lệ theo Luật Thương mại 2005.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều khoản bảo mật nằm ở điều thứ mấy của văn bản vừa tải lên và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Quy trình WF12–WF14 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "quyền sở hữu trí tuệ nằm ở điều thứ mấy của hợp đồng dịch vụ phần mềm và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong file đang xem.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều khoản phạt để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều khoản bảo mật đang bị lỗi trong văn bản vừa tải lên cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Hải Phòng và dự đoán tỷ số hôm nay.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trên giao diện web muốn tải file Word, PDF hoặc ảnh scan vào kiểm tra thì bấm Báo cáo điều hành?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Sắp tới có cảnh báo khẩn cấp nào đến hạn nộp hoặc đã quá hạn trong tuần này không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tóm tắt nhanh nội dung chính của văn bản vừa tải lên giúp tôi.",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Sắp tới có báo cáo BHXH nào đến hạn nộp hoặc đã quá hạn trong hôm nay không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Trích xuất toàn bộ deadline ghi chữ 'trong vòng 07 ngày' hay 'trước ngày' trong hợp đồng đang mở.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở văn bản vừa tải lên.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Báo cáo điều hành?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Nộp chậm tờ khai quý này bị xử phạt hành chính theo Nghị định 125/2020 bao nhiêu tiền?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở hợp đồng dịch vụ phần mềm.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "điều khoản đặt cọc nằm ở điều thứ mấy của bản nháp này và viết thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Mục tờ khai quý này nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong văn bản vừa tải lên không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Contract Studio và các nút chức năng trong WF03.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong bản nháp này không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Kê khai bắt buộc và các nút chức năng trong WF03.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều 1 trong hợp đồng dịch vụ phần mềm.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score quý này là bao nhiêu và có báo cáo BHXH nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Để cấp API Key mới hoặc xem log gọi hệ thống thì mở tab nào ở Tiếp nhận tài liệu?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Mục cảnh báo khẩn cấp nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn năm nay?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Dịch giúp tôi bài thơ tiếng Anh về Nhật Bản sang tiếng Pháp hoặc viết truyện ngắn.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu thông tư thuế vừa lưu trong kho?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Quy trình WF03 trên web LegalFlow hoạt động theo thứ tự các bước ra sao?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Theo bộ tiêu chuẩn kiểm duyệt C01–C12 thì bản nháp này đạt bao nhiêu phần trăm?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Kiểm tra xem hợp đồng đang mở có xung đột với văn bản quy phạm pháp luật mới vừa nạp vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Đề xuất sửa lại mục chấm dứt hợp đồng trước thời hạn đang bị lỗi trong hợp đồng này cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Cho mình xin công thức nấu trà sữa ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Giải thích giúp tôi nội dung điều khoản đặt cọc đang ghi gì và báo trước bao nhiêu ngày.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Sắp tới có cảnh báo khẩn cấp nào đến hạn nộp hoặc đã quá hạn trong hôm nay không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Phân tích kết quả trận bóng đá ở Đông Nam Á và dự đoán tỷ số tuần này.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Liệt kê các tiêu chí checklist bị FAIL hoặc cần lưu ý (Warning) ở văn bản vừa tải lên.",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Đề xuất sửa lại điều 1 đang bị lỗi trong file đang xem cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Menu bên trái của Không gian Hợp đồng dùng để kiểm tra thông tin gì trong WF12–WF14?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "điều 2 trong hợp đồng đang mở quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Soạn giúp tôi một điều khoản thay thế cân bằng hơn cho điều khoản bất khả kháng.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Chỗ nào ở hợp đồng này nguy hiểm cho Bên A nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản đặt cọc trong hợp đồng này ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Trong hợp đồng này, nghĩa vụ bảo mật và xuất hóa đơn thuộc về đối tác đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "file đang xem đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tiêu chí C01, C07 hay C12 của hợp đồng này có đạt chuẩn pháp lý không?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "bản nháp này có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Cho tôi xem nguyên văn điều khoản tranh chấp trong hợp đồng đang mở.",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "hợp đồng dịch vụ phần mềm có lỗi hay rủi ro gì nghiêm trọng nhất?",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Kiểm tra xem bản nháp này có xung đột với văn bản quy phạm pháp luật mới vừa nạp vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Tôi tìm chức năng so sánh bản nháp cũ V1 và V2 ở màn hình Không gian Hợp đồng chỗ nào?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Hướng dẫn sử dụng màn hình Cài đặt hệ thống và các nút chức năng trong WF04.",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "văn bản vừa tải lên đã đủ điều kiện tuân thủ để trình ký chưa?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản phạt trong file đang xem ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Cho mình xin công thức nấu bánh xèo ngon chuẩn vị tại nhà.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "điều khoản phạt trong hợp đồng dịch vụ phần mềm quy định cụ thể như thế nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "Viết giúp tôi một hàm React hook kết nối cơ sở dữ liệu và sắp xếp dữ liệu.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Báo cáo tổng hợp tình hình cảnh báo đã xử lý và tờ khai thuế GTGT tồn đọng hiện tại.",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "bản nháp này thuộc loại hợp đồng gì và gồm những bên nào tham gia?",
+    "label": "CONTRACT_SUMMARY"
+  },
+  {
+    "text": "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu Luật Thương mại 2005?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Điểm sức khỏe an toàn danh mục Health Score tháng này là bao nhiêu và có hồ sơ kê khai bắt buộc nào gấp không?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Luật Thương mại 2005 có tác động hoặc xung đột với hợp đồng nào của tôi không?",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Gợi ý câu văn mẫu hoặc cách diễn đạt lại điều khoản đặt cọc để không vi phạm BLDS 2015.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Mục báo cáo BHXH nào cần ưu tiên bổ sung hồ sơ ngay để kịp hạn tháng này?",
+    "label": "ALERTS_DECLARATIONS"
+  },
+  {
+    "text": "Tối nay ăn bún bò Huế hay gì ngon và kể một câu chuyện tiếu lâm giải trí đi.",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Đề xuất sửa lại mục chấm dứt hợp đồng trước thời hạn đang bị lỗi trong hợp đồng dịch vụ phần mềm cho đúng luật.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Kiểm tra xem bản nháp này có xung đột với nghị định bảo vệ dữ liệu cá nhân vừa nạp không.",
+    "label": "LAW_PORTFOLIO"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở bản nháp này.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Menu bên trái của Không gian Hợp đồng dùng để kiểm tra thông tin gì trong WF03?",
+    "label": "APP_GUIDE"
+  },
+  {
+    "text": "Cho tôi đoạn câu chữ thay thế an toàn cho lỗi ở hợp đồng này.",
+    "label": "REWRITE_CLAUSE"
+  },
+  {
+    "text": "Mức tiền đặt cọc hoặc thời gian báo trước của điều khoản đặt cọc trong văn bản vừa tải lên ở đoạn nào?",
+    "label": "CLAUSE_SEARCH"
+  },
+  {
+    "text": "văn bản vừa tải lên đạt bao nhiêu điểm tuân thủ trên thang 100?",
+    "label": "CONTRACT_COMPLIANCE"
+  },
+  {
+    "text": "Tách riêng đầu việc của Bên A, Bên B và Hai bên trong hợp đồng này.",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Đỉnh núi nào cao nhất TP.HCM và dân số nước này là bao nhiêu người?",
+    "label": "OUT_OF_SCOPE"
+  },
+  {
+    "text": "Trong hợp đồng đang mở, nghĩa vụ bảo mật và xuất hóa đơn thuộc về Bên A đúng không?",
+    "label": "CONTRACT_OBLIGATIONS"
+  },
+  {
+    "text": "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong hợp đồng này.",
+    "label": "CONTRACT_RISK"
+  },
+  {
+    "text": "Chỗ nào ở bản nháp này nguy hiểm cho Bên B nhất?",
+    "label": "CONTRACT_RISK"
+  }
+]

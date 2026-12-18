@@ -9,13 +9,27 @@ const { createStudioRouter } = require('./src/routes/studio');
 const { createLawsRouter } = require('./src/routes/laws');
 const { createComplianceRouter } = require('./src/routes/compliance');
 const { checkN8nHealth, createWorkflowsRouter } = require('./src/routes/workflows');
+const { createAssistantRouter } = require('./src/routes/assistant');
+const { checkAiHealth, getAiWorkflowMode } = require('./src/aiClient');
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const vercelOrigins = [
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+  process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+];
+
+const rawAllowedOrigins = [
+  process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'),
+  process.env.FRONTEND_URL || '',
+  ...vercelOrigins,
+].join(',');
+
 const allowedOrigins = new Set(
-  (process.env.CORS_ALLOWED_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'))
+  rawAllowedOrigins
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 );
 
@@ -26,7 +40,7 @@ app.set(
   !trustProxy ? 1 : trustProxy === 'false' ? false : (Number.isNaN(Number(trustProxy)) ? trustProxy : Number(trustProxy)),
 );
 app.use((req, res, next) => {
-  const origin = req.get('origin');
+  const origin = req.get('origin')?.replace(/\/+$/, '');
   if (!origin) return next();
 
   if (!allowedOrigins.has(origin)) {
@@ -43,27 +57,29 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '15mb' }));
 
-// Health endpoints remain public for container healthchecks & CI smoke checks
-app.get('/health', asyncRoute(async (_req, res) => {
+async function buildHealthPayload() {
   await pool.query('SELECT 1');
-  const n8n = await checkN8nHealth();
-  res.json({
+  const [n8n, ai] = await Promise.all([checkN8nHealth(), checkAiHealth()]);
+  const automationMode = getAiWorkflowMode();
+  return {
     ok: true,
     service: 'legalflow-api',
     database: 'postgresql',
     n8n: n8n.online,
-  });
+    aiEngine: ai.online,
+    aiModelVersion: ai.modelVersion,
+    automationMode,
+    automationReady: Boolean(n8n.online || (ai.online && automationMode !== 'n8n_only')),
+  };
+}
+
+// Health endpoints remain public for container healthchecks & CI smoke checks
+app.get('/health', asyncRoute(async (_req, res) => {
+  res.json(await buildHealthPayload());
 }));
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
-  await pool.query('SELECT 1');
-  const n8n = await checkN8nHealth();
-  res.json({
-    ok: true,
-    service: 'legalflow-api',
-    database: 'postgresql',
-    n8n: n8n.online,
-  });
+  res.json(await buildHealthPayload());
 }));
 
 // Authenticate Bearer sessions or trusted internal n8n calls
@@ -86,6 +102,7 @@ app.use(createStudioRouter());
 app.use(createLawsRouter());
 app.use(createComplianceRouter());
 app.use(createWorkflowsRouter());
+app.use(createAssistantRouter());
 
 // 404 fallback for unknown /api routes
 app.use('/api', (_req, _res, next) => {
@@ -141,7 +158,7 @@ async function start() {
 
 if (require.main === module) {
   start().catch((error) => {
-    console.error('Unable to start LegalFlow API:', error.message);
+    console.error('Unable to start LegalFlow API:', error?.message || error?.code || error);
     process.exit(1);
   });
 }

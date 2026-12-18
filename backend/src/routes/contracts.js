@@ -224,9 +224,14 @@ function createContractsRouter() {
         if (userId && cur.user_id && cur.user_id !== userId) {
           throw new HttpError(403, 'Bạn không có quyền chỉnh sửa hợp đồng này.', 'FORBIDDEN');
         }
-        const nextStart = parsed.start !== undefined ? parsed.start : cur.start_date;
-        const nextEnd = parsed.end !== undefined ? parsed.end : cur.end_date;
-        if (nextStart && nextEnd && String(nextEnd) < String(nextStart)) {
+        const toIsoDateOnly = (val) => {
+          if (!val) return '';
+          if (val instanceof Date) return val.toISOString().slice(0, 10);
+          return String(val).slice(0, 10);
+        };
+        const nextStart = parsed.start !== undefined ? parsed.start : toIsoDateOnly(cur.start_date);
+        const nextEnd = parsed.end !== undefined ? parsed.end : toIsoDateOnly(cur.end_date);
+        if (nextStart && nextEnd && nextEnd < nextStart) {
           throw new HttpError(400, 'Ngày kết thúc phải từ ngày bắt đầu trở đi.', 'INVALID_DATE_RANGE');
         }
         const { rows } = await client.query(
@@ -759,7 +764,10 @@ function createContractsRouter() {
                 risk_impact AS "riskImpact", diff_stats AS "diffStats",
                 model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
          FROM contract_comparisons
-         WHERE contract_id_v1 = $1 OR contract_id_v2 = $1
+         WHERE contract_id_v1 = $1
+            OR contract_id_v2 = $1
+            OR contract_id_v1 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
+            OR contract_id_v2 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
          ORDER BY created_at DESC`,
         [id],
       ),

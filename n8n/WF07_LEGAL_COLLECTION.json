@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nconst apiDocId = String(input.body?.apiDocId || input.apiDocId || '').trim();\nreturn [{ json: { apiDocId, inputValid: Boolean(apiDocId) } }];"
+        "jsCode": "const input = $input.first()?.json || {};\nconst apiDocId = String(input.body?.apiDocId || input.apiDocId || '').trim();\nconst userId = String(input.body?.userId || input.userId || input.headers?.['x-legalflow-user-id'] || '').trim();\nreturn [{ json: { apiDocId, userId, inputValid: Boolean(apiDocId) } }];"
       },
       "id": "wf07-node-02-validate",
       "name": "02 - Kiểm tra mã văn bản",
@@ -78,7 +78,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://backend:3001/api/legal-documents/' + encodeURIComponent($json.apiDocId) }}",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/legal-documents/' + encodeURIComponent($json.apiDocId) }}",
         "options": {
           "timeout": 70000,
           "response": {
@@ -97,6 +97,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
         }
@@ -113,7 +117,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const response = $input.first()?.json || {};\nconst doc = response.data;\nif (!doc?.apiId || !doc.code || !doc.title) {\n  throw new Error('API không trả metadata hợp lệ cho văn bản đã chọn.');\n}\nreturn [{ json: {\n  apiDocId: doc.apiId,\n  code: String(doc.code).trim(),\n  title: String(doc.title).trim(),\n  issuer: doc.issuer || '',\n  field: doc.field || '',\n  status: doc.status || 'Chưa xác định',\n  type: doc.type || '',\n  issueDate: doc.issueDate || '',\n  effectiveDate: doc.effectiveDate || '',\n  sourceUrl: doc.sourceUrl || '',\n  summary: doc.summary || '',\n  content: doc.content || '',\n  isStored: Boolean(doc.isStored),\n  apiPayload: doc.apiPayload || null,\n  source: 'api.dulieuphapluat.vn',\n} }];"
+        "jsCode": "const response = $input.first()?.json || {};\nconst doc = response.data;\nif (!doc?.apiId || !doc.code || !doc.title) {\n  throw new Error('API không trả metadata hợp lệ cho văn bản đã chọn.');\n}\nconst reqMeta = $('02 - Kiểm tra mã văn bản').first()?.json || {};\nreturn [{ json: {\n  userId: reqMeta.userId || '',\n  apiDocId: doc.apiId,\n  code: String(doc.code).trim(),\n  title: String(doc.title).trim(),\n  issuer: doc.issuer || '',\n  field: doc.field || '',\n  status: doc.status || 'Chưa xác định',\n  type: doc.type || '',\n  issueDate: doc.issueDate || '',\n  effectiveDate: doc.effectiveDate || '',\n  sourceUrl: doc.sourceUrl || '',\n  summary: doc.summary || '',\n  content: doc.content || '',\n  isStored: Boolean(doc.isStored),\n  apiPayload: doc.apiPayload || null,\n  source: 'api.dulieuphapluat.vn',\n} }];"
       },
       "id": "wf07-node-06-normalize",
       "name": "06 - Chuẩn hóa metadata API",
@@ -197,7 +201,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://backend:3001/api/legal-research",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/legal-research' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -212,6 +216,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
         },
@@ -239,7 +247,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const doc = $('10 - Làm sạch nội dung có sẵn').first().json;\nconst response = $input.first()?.json || {};\nconst research = response.data;\nif (!response.success || typeof research?.researchContent !== 'string' || !research.researchContent.trim() || !Array.isArray(research.sources) || research.sources.length === 0) {\n  throw new Error('Tavily không trích xuất được nội dung trang cho văn bản đã chọn.');\n}\nconst text = `${doc.title} ${doc.field} ${research.researchContent}`.toLowerCase();\nlet field = doc.field || 'Chưa phân loại';\nif (text.includes('lao động') || text.includes('tiền lương')) field = 'Lao động & Tiền lương';\nelse if (text.includes('dữ liệu') || text.includes('điện tử') || text.includes('công nghệ')) field = 'Công nghệ & Dữ liệu';\nelse if (text.includes('đất đai') || text.includes('bất động sản')) field = 'Bất động sản & Đất đai';\nelse if (text.includes('thương mại') || text.includes('đầu tư') || text.includes('xây dựng')) field = 'Thương mại & Dịch vụ';\nconst slug = doc.code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nreturn [{ json: {\n  id: 'law-' + slug,\n  code: doc.code,\n  title: doc.title,\n  issuer: doc.issuer,\n  issueDate: doc.issueDate || null,\n  effectiveDate: doc.effectiveDate || null,\n  field,\n  status: doc.status,\n  summary: doc.summary,\n  researchSummary: '',\n  researchContent: research.researchContent,\n  researchSources: research.sources,\n  contentStatus: research.contentStatus,\n  content: research.researchContent,\n  sourceUrl: doc.sourceUrl,\n  source: doc.source,\n  apiPayload: doc.apiPayload,\n} }];"
+        "jsCode": "const doc = $('10 - Làm sạch nội dung có sẵn').first().json;\nconst response = $input.first()?.json || {};\nconst research = response.data;\nif (!response.success || typeof research?.researchContent !== 'string' || !research.researchContent.trim() || !Array.isArray(research.sources) || research.sources.length === 0) {\n  throw new Error('Tavily không trích xuất được nội dung trang cho văn bản đã chọn.');\n}\nconst text = `${doc.title} ${doc.field} ${research.researchContent}`.toLowerCase();\nlet field = doc.field || 'Chưa phân loại';\nif (text.includes('lao động') || text.includes('tiền lương')) field = 'Lao động & Tiền lương';\nelse if (text.includes('dữ liệu') || text.includes('điện tử') || text.includes('công nghệ')) field = 'Công nghệ & Dữ liệu';\nelse if (text.includes('đất đai') || text.includes('bất động sản')) field = 'Bất động sản & Đất đai';\nelse if (text.includes('thương mại') || text.includes('đầu tư') || text.includes('xây dựng')) field = 'Thương mại & Dịch vụ';\nconst slug = doc.code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nreturn [{ json: {\n  userId: doc.userId || $('02 - Kiểm tra mã văn bản').first()?.json?.userId || '',\n  id: 'law-' + slug,\n  code: doc.code,\n  title: doc.title,\n  issuer: doc.issuer,\n  issueDate: doc.issueDate || null,\n  effectiveDate: doc.effectiveDate || null,\n  field,\n  status: doc.status,\n  summary: doc.summary,\n  researchSummary: '',\n  researchContent: research.researchContent,\n  researchSources: research.sources,\n  contentStatus: research.contentStatus,\n  content: research.researchContent,\n  sourceUrl: doc.sourceUrl,\n  source: doc.source,\n  apiPayload: doc.apiPayload,\n} }];"
       },
       "id": "wf07-node-12-record",
       "name": "12 - Chuẩn hóa nội dung Tavily cho database",
@@ -253,7 +261,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://backend:3001/api/laws",
+        "url": "={{ ($env.LEGALFLOW_API_URL || 'http://backend:3001') + '/api/laws' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -268,6 +276,10 @@
             {
               "name": "x-legalflow-service",
               "value": "n8n-internal"
+            },
+            {
+              "name": "x-legalflow-user-id",
+              "value": "={{ $json.userId || '' }}"
             }
           ]
         },

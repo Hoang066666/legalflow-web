@@ -2,6 +2,9 @@ const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, writeAuditLog } = require('../db');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
+const { checkAiHealth, getAiWorkflowMode } = require('../aiClient');
+const { AI_WORKFLOW_CODES, executeAiWorkflow } = require('../aiWorkflows');
+const { ingestLawByApiDocId } = require('./laws');
 
 const WORKFLOW_CATALOG = [
   {
@@ -9,10 +12,10 @@ const WORKFLOW_CATALOG = [
     name: 'Tiếp nhận & xử lý tài liệu',
     phase: 1,
     phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
-    owner: 'Đạt · Nhóm trưởng',
+    owner: 'Bộ phận Pháp chế · Tiếp nhận & Rà soát',
     page: 'upload',
     webhookPath: 'legalflow-wf01-v3',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Nhận nội dung tài liệu (TXT/DOCX/PDF đã tách chữ), chuẩn hóa đánh số dòng và lưu tài liệu nguồn.',
     steps: [
       'Nhận tệp/văn bản qua Webhook',
@@ -26,10 +29,10 @@ const WORKFLOW_CATALOG = [
     name: 'Trích xuất điều khoản hợp đồng',
     phase: 1,
     phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
-    owner: 'Đạt · Nhóm trưởng',
+    owner: 'Bộ phận Pháp chế · Tiếp nhận & Rà soát',
     page: 'upload',
     webhookPath: 'legalflow-wf02-v3',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Bóc tách văn bản hợp đồng thành cấu trúc Điều 1..N kèm số dòng bắt đầu/kết thúc và lưu vào bảng contract_clauses.',
     steps: [
       'Nhận danh sách dòng đã chuẩn hóa từ WF01',
@@ -43,10 +46,10 @@ const WORKFLOW_CATALOG = [
     name: 'Phân tích điều khoản & rủi ro hợp đồng',
     phase: 1,
     phaseTitle: 'Tiếp nhận & Rà soát sơ bộ',
-    owner: 'Đạt · Nhóm trưởng',
+    owner: 'Bộ phận Pháp chế · Tiếp nhận & Rà soát',
     page: 'contracts',
     webhookPath: 'legalflow-wf03-groq-v1',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Sử dụng AI Groq rà soát các điều khoản bất lợi, trần phạt vượt luật định hoặc thiếu điều khoản trọng yếu và lưu vào contract_risk_reviews.',
     steps: [
       'Nhận danh sách điều khoản hợp đồng',
@@ -60,10 +63,10 @@ const WORKFLOW_CATALOG = [
     name: 'Soạn thảo hợp đồng từ mẫu chuẩn',
     phase: 2,
     phaseTitle: 'Soạn thảo & Quản trị phiên bản',
-    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    owner: 'Bộ phận Pháp chế · Soạn thảo & Phiên bản',
     page: 'studio',
     webhookPath: 'wf04-contract-draft-v2',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Nạp mẫu hợp đồng từ contract_templates, ánh xạ biến thông tin các bên và tạo bản nháp lưu vào contract_drafts.',
     steps: [
       'Đọc template từ public.contract_templates',
@@ -77,10 +80,10 @@ const WORKFLOW_CATALOG = [
     name: 'Tóm tắt, phân loại & gắn nhãn hợp đồng',
     phase: 2,
     phaseTitle: 'Soạn thảo & Quản trị phiên bản',
-    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    owner: 'Bộ phận Pháp chế · Soạn thảo & Phiên bản',
     page: 'studio',
     webhookPath: 'legalflow-wf05-summary-v2',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Tóm tắt nội dung cốt lõi, trích xuất quyền/nghĩa vụ, đánh giá mức rủi ro sơ bộ và lưu vào contract_summaries.',
     steps: [
       'Nạp nội dung từ contractId/draftId hoặc văn bản nhập tay',
@@ -94,10 +97,10 @@ const WORKFLOW_CATALOG = [
     name: 'So sánh phiên bản hợp đồng',
     phase: 2,
     phaseTitle: 'Soạn thảo & Quản trị phiên bản',
-    owner: 'Đan Trường · Soạn thảo & Quản lý',
+    owner: 'Bộ phận Pháp chế · Soạn thảo & Phiên bản',
     page: 'studio',
     webhookPath: 'legalflow-wf06-compare',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Đối chiếu 2 phiên bản hợp đồng/bản nháp, liệt kê điều khoản thêm/xóa/sửa, đánh giá tác động rủi ro và lưu vào contract_comparisons.',
     steps: [
       'Tải nội dung V1 và V2 từ DB hoặc văn bản trực tiếp',
@@ -111,10 +114,10 @@ const WORKFLOW_CATALOG = [
     name: 'Thu thập văn bản pháp luật chính thống',
     phase: 3,
     phaseTitle: 'Giám sát pháp lý & Tác động',
-    owner: 'Sang · Theo dõi pháp luật',
+    owner: 'Bộ phận Pháp chế · Cập nhật pháp luật',
     page: 'laws',
     webhookPath: 'wf07-legal-collection',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Đồng bộ chi tiết văn bản từ dulieuphapluat.vn, trích xuất nguồn chính thống qua Tavily và lưu vào bảng laws.',
     steps: [
       'Lấy chi tiết văn bản qua Backend API /api/legal-documents',
@@ -128,10 +131,10 @@ const WORKFLOW_CATALOG = [
     name: 'Tóm tắt văn bản pháp luật bằng AI',
     phase: 3,
     phaseTitle: 'Giám sát pháp lý & Tác động',
-    owner: 'Sang · Theo dõi pháp luật',
+    owner: 'Bộ phận Pháp chế · Cập nhật pháp luật',
     page: 'laws',
     webhookPath: 'wf08-law-summary',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Tóm tắt văn bản đã trích xuất bằng GroqCloud, đối chiếu trích dẫn nguyên văn từ nguồn Tavily và lưu vào bảng laws.',
     steps: [
       'Tải nội dung đã xác minh từ PostgreSQL',
@@ -145,10 +148,10 @@ const WORKFLOW_CATALOG = [
     name: 'Phân tích tác động văn bản pháp luật lên hợp đồng',
     phase: 3,
     phaseTitle: 'Giám sát pháp lý & Tác động',
-    owner: 'Sang · Theo dõi pháp luật',
+    owner: 'Bộ phận Pháp chế · Cập nhật pháp luật',
     page: 'laws',
     webhookPath: 'wf09-impact-analysis',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Quét danh mục hợp đồng đang hiệu lực đối chiếu văn bản luật mới, phân loại HIGH/MEDIUM/LOW và gửi cảnh báo rủi ro cao sang WF12.',
     steps: [
       'Lấy ngữ cảnh luật & danh sách hợp đồng đang hiệu lực',
@@ -162,10 +165,10 @@ const WORKFLOW_CATALOG = [
     name: 'Kiểm tra checklist tuân thủ hợp đồng',
     phase: 4,
     phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
-    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    owner: 'Bộ phận Tuân thủ & Tài chính',
     page: 'compliance',
     webhookPath: 'wf10-compliance-check',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Kiểm tra hợp đồng theo bộ tiêu chí pháp lý (trần phạt 8%, VNĐ, thẩm quyền ký, NDA...) và lưu vào contract_compliance_checks.',
     steps: [
       'Nhận nội dung hợp đồng và bộ tiêu chí đánh giá',
@@ -179,10 +182,10 @@ const WORKFLOW_CATALOG = [
     name: 'Theo dõi thời hạn & nghĩa vụ hợp đồng',
     phase: 4,
     phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
-    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    owner: 'Bộ phận Tuân thủ & Tài chính',
     page: 'deadlines',
     webhookPath: 'wf11-deadlines-extract',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Trích xuất mốc thanh toán, nghiệm thu, bảo hành, gia hạn và đồng bộ danh sách nghĩa vụ vào contract_obligations.',
     steps: [
       'Nhận nội dung hợp đồng hoặc yêu cầu đồng bộ',
@@ -196,10 +199,10 @@ const WORKFLOW_CATALOG = [
     name: 'Tổng hợp cảnh báo & báo cáo điều hành',
     phase: 4,
     phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
-    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    owner: 'Bộ phận Tuân thủ & Tài chính',
     page: 'reports',
     webhookPath: 'wf12-alert-ingestion',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Tổng hợp cảnh báo từ tuân thủ (WF10), thời hạn (WF11), tác động luật (WF09) và kê khai (WF14) vào contract_alerts và tạo báo cáo điều hành.',
     steps: [
       'Quét nghĩa vụ quá hạn/sắp hạn, vi phạm tuân thủ, tác động luật và kê khai',
@@ -213,10 +216,10 @@ const WORKFLOW_CATALOG = [
     name: 'Kê khai bắt buộc định kỳ (Thuế, BHXH, Lao động)',
     phase: 4,
     phaseTitle: 'Tuân thủ, Thời hạn & Cảnh báo',
-    owner: 'Hoàng · Tuân thủ & Thời hạn',
+    owner: 'Bộ phận Tuân thủ & Tài chính',
     page: 'declarations',
     webhookPath: 'wf14-declarations-check',
-      allowedRoles: ['admin', 'user'],
+    allowedRoles: ['admin', 'user'],
     purpose: 'Kiểm tra đủ tài liệu đính kèm của hồ sơ kê khai định kỳ, tính số ngày còn lại theo UTC+7 và đẩy cảnh báo quá hạn/sắp hạn.',
     steps: [
       'Đọc danh sách tờ khai từ mandatory_declarations',
@@ -228,6 +231,24 @@ const WORKFLOW_CATALOG = [
 ];
 
 const WORKFLOW_MAP = new Map(WORKFLOW_CATALOG.map((w) => [w.code, w]));
+
+function toByteStringHeader(value) {
+  const str = String(value ?? '');
+  return /^[\x00-\xff]*$/.test(str) ? str : encodeURIComponent(str);
+}
+
+function getValidatedHeaderSecret(envName) {
+  const value = process.env[envName]?.trim();
+  if (!value) return '';
+  if (!/^[\x00-\xff]+$/.test(value)) {
+    throw new HttpError(
+      500,
+      `Biến môi trường ${envName} trên máy chủ chứa ký tự không hợp lệ (có dấu tiếng Việt hoặc Unicode). Vui lòng kiểm tra và nhập lại đúng giá trị trên Vercel.`,
+      'INVALID_SERVER_CONFIG',
+    );
+  }
+  return value;
+}
 
 function getN8nBaseUrl() {
   return (process.env.N8N_URL || process.env.N8N_INTERNAL_URL || 'http://n8n:5678').replace(/\/+$/, '');
@@ -245,6 +266,46 @@ async function checkN8nHealth() {
   } catch (err) {
     return { online: false, error: err.message, url: baseUrl };
   }
+}
+
+function summarizeJsonForDb(value, maxBytes = 8000) {
+  const safe = value === undefined ? {} : value;
+  let serialized = '';
+  try {
+    serialized = JSON.stringify(safe);
+  } catch {
+    return JSON.stringify({ _unserializable: true });
+  }
+  if (serialized.length <= maxBytes) {
+    return serialized;
+  }
+  const previewBudget = Math.max(128, maxBytes - 200);
+  return JSON.stringify({
+    _truncated: true,
+    originalLength: serialized.length,
+    preview: serialized.slice(0, previewBudget),
+  });
+}
+
+function extractWorkflowErrorMessage(parsedBody, statusCode, code) {
+  const primary = Array.isArray(parsedBody) ? (parsedBody[0]?.json || parsedBody[0] || {}) : parsedBody;
+  if (typeof primary?.message === 'string' && primary.message.trim()) {
+    return primary.message.trim();
+  }
+  if (typeof primary?.error === 'string' && primary.error.trim()) {
+    return primary.error.trim();
+  }
+  if (primary?.error && typeof primary.error === 'object') {
+    if (typeof primary.error.message === 'string' && primary.error.message.trim()) {
+      return primary.error.message.trim();
+    }
+    try {
+      return JSON.stringify(primary.error);
+    } catch {
+      // fall through to default
+    }
+  }
+  return `n8n trả mã HTTP ${statusCode} cho ${code}.`;
 }
 
 function createWorkflowsRouter() {
@@ -275,10 +336,11 @@ function createWorkflowsRouter() {
     res.json(rows.map((r) => ({ ...r, payload: parseJson(r.payload, {}) })));
   }));
 
-  router.get('/api/workflows/catalog', requireAuth, asyncRoute(async (req, res) => {
+  router.get('/api/workflows/catalog', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
-    const [n8nHealth, latestRunsRes, recentRunsRes] = await Promise.all([
+    const [n8nHealth, aiHealth, latestRunsRes, recentRunsRes] = await Promise.all([
       checkN8nHealth(),
+      checkAiHealth(),
       pool.query(`
         SELECT DISTINCT ON (workflow_code)
           id, workflow_code AS "workflowCode", trigger_source AS "triggerSource",
@@ -308,18 +370,21 @@ function createWorkflowsRouter() {
     const latestByCode = new Map(latestRunsRes.rows.map((r) => [r.workflowCode, r]));
     const workflows = WORKFLOW_CATALOG.map((wf) => ({
       ...wf,
+      aiSupported: AI_WORKFLOW_CODES.has(wf.code),
       lastRun: latestByCode.get(wf.code) || null,
     }));
 
     res.json({
       n8n: n8nHealth,
-      note: 'Hệ thống định nghĩa 13 luồng nghiệp vụ từ WF01–WF12 và WF14 (mã WF13 không được sử dụng trong kiến trúc).',
+      aiEngine: aiHealth,
+      mode: getAiWorkflowMode(),
+      note: 'Hệ thống hỗ trợ 13 luồng nghiệp vụ WF01–WF12 và WF14 (tích hợp AI tự huấn luyện cục bộ thay/dự phòng cho Groq).',
       workflows,
       recentRuns: recentRunsRes.rows,
     });
   }));
 
-  router.get('/api/workflows/runs', requireAuth, asyncRoute(async (req, res) => {
+  router.get('/api/workflows/runs', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const code = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 40, 1), 100);
@@ -352,14 +417,16 @@ function createWorkflowsRouter() {
     if (!wf) {
       throw new HttpError(404, `Không tìm thấy quy trình ${code}.`, 'WORKFLOW_NOT_FOUND');
     }
-    if (!wf.allowedRoles.includes(req.user.role)) {
-      throw new HttpError(403, `Vai trò "${req.user.role}" không được phép kích hoạt ${code}.`, 'FORBIDDEN_ROLE');
+    const effectiveRole = req.user.role === 'admin' ? 'admin' : 'user';
+    if (!wf.allowedRoles.includes(effectiveRole)) {
+      throw new HttpError(403, `Vai trò "${effectiveRole}" không được phép kích hoạt ${code}.`, 'FORBIDDEN_ROLE');
     }
 
     const userId = getScopeUserId(req);
-    const payload = (req.body && typeof req.body === 'object' && !Array.isArray(req.body))
-      ? { userId, ...req.body }
-      : { userId };
+    const bodyObj = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const payload = userId && !req.user.isService
+      ? { ...bodyObj, userId }
+      : { ...(userId ? { userId } : {}), ...bodyObj };
     const timeoutMs = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
     const runId = `run-${randomUUID().slice(0, 12)}`;
     const startedMs = Date.now();
@@ -372,24 +439,99 @@ function createWorkflowsRouter() {
         userId,
         code,
         String(req.get('x-trigger-source') || 'UI').slice(0, 50),
-        JSON.stringify(payload).slice(0, 8000),
+        summarizeJsonForDb(payload, 8000),
         req.user.username,
       ],
     );
+
+    const mode = getAiWorkflowMode();
+    const canUseAi = AI_WORKFLOW_CODES.has(code) && mode !== 'n8n_only';
+    const hasConfiguredN8n = Boolean(String(process.env.N8N_URL || process.env.N8N_INTERNAL_URL || '').trim());
+
+    async function completeRunWithResult(resultData, engineName, logSummary) {
+      const durationMs = Date.now() - startedMs;
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'SUCCESS', output_summary = $2::jsonb, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, summarizeJsonForDb(resultData, 16000), durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTED', 'SUCCESS', `${logSummary} (${durationMs}ms)`, {
+        runId,
+        engine: engineName,
+        by: req.user.username,
+      }, userId);
+      return res.json({
+        ok: true,
+        runId,
+        workflowCode: code,
+        engine: engineName,
+        durationMs,
+        data: resultData,
+      });
+    }
+
+    async function completeWithAi() {
+      const aiResult = await executeAiWorkflow(code, payload, {
+        userId,
+        username: req.user.username,
+      });
+      return completeRunWithResult(aiResult, 'legalflow-ai', `Thực thi ${code} thành công qua AI tự huấn luyện`);
+    }
+
+    async function completeLocalWf07() {
+      const wf07Result = await ingestLawByApiDocId(payload.apiDocId, userId, req.user.username);
+      return completeRunWithResult(wf07Result, 'legalflow-backend', 'Thực thi WF07 thành công qua Backend Tavily/API');
+    }
+
+    async function failWorkflowRun(errMsg, outputSummary = null) {
+      const durationMs = Date.now() - startedMs;
+      await pool.query(
+        `UPDATE workflow_runs
+         SET status = 'FAILED', error_message = $2, output_summary = $3::jsonb, duration_ms = $4, finished_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [runId, errMsg, outputSummary ? summarizeJsonForDb(outputSummary, 16000) : null, durationMs],
+      );
+      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
+    }
+
+    if (code === 'WF07' && mode !== 'n8n_only' && !hasConfiguredN8n) {
+      try {
+        return await completeLocalWf07();
+      } catch (wf07Err) {
+        await failWorkflowRun(wf07Err.message);
+        throw wf07Err;
+      }
+    }
+
+    if (canUseAi && mode === 'ai_primary') {
+      try {
+        return await completeWithAi();
+      } catch (aiErr) {
+        if (aiErr?.code === 'AI_SERVICE_UNREACHABLE' && hasConfiguredN8n) {
+          console.warn(`[${code}] AI Service unreachable, attempting n8n fallback:`, aiErr.message);
+        } else {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
+    }
 
     const n8nBaseUrl = getN8nBaseUrl();
     const targetUrl = `${n8nBaseUrl}/webhook/${wf.webhookPath}`;
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'x-legalflow-triggered-by': req.user.username,
-      ...(userId ? { 'x-legalflow-user-id': userId } : {}),
+      'x-legalflow-triggered-by': toByteStringHeader(req.user.username),
+      ...(userId ? { 'x-legalflow-user-id': toByteStringHeader(userId) } : {}),
     };
-    if (process.env.N8N_WEBHOOK_SECRET?.trim()) {
-      headers['x-n8n-webhook-secret'] = process.env.N8N_WEBHOOK_SECRET.trim();
+    const webhookSecret = getValidatedHeaderSecret('N8N_WEBHOOK_SECRET');
+    if (webhookSecret) {
+      headers['x-n8n-webhook-secret'] = webhookSecret;
     }
-    if (process.env.INTERNAL_API_SECRET?.trim()) {
-      headers['x-legalflow-internal-key'] = process.env.INTERNAL_API_SECRET.trim();
+    const internalSecret = getValidatedHeaderSecret('INTERNAL_API_SECRET');
+    if (internalSecret) {
+      headers['x-legalflow-internal-key'] = internalSecret;
     }
 
     let n8nResp;
@@ -403,19 +545,29 @@ function createWorkflowsRouter() {
       });
       rawText = await n8nResp.text();
     } catch (err) {
-      const durationMs = Date.now() - startedMs;
-      const errMsg = err.name === 'TimeoutError' || err.name === 'AbortError'
+      if (code === 'WF07' && mode !== 'n8n_only') {
+        try {
+          return await completeLocalWf07();
+        } catch (wf07Err) {
+          await failWorkflowRun(wf07Err.message);
+          throw wf07Err;
+        }
+      }
+      if (canUseAi) {
+        try {
+          return await completeWithAi();
+        } catch (aiErr) {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
+      const isTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
+      const errMsg = isTimeout
         ? `Webhook ${code} quá thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
         : `Không kết nối được n8n Engine tại ${n8nBaseUrl} (${err.cause?.code || err.message}).`;
 
-      await pool.query(
-        `UPDATE workflow_runs
-         SET status = 'FAILED', error_message = $2, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [runId, errMsg, durationMs],
-      );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
-      throw new HttpError(err.name === 'TimeoutError' ? 504 : 502, errMsg, 'N8N_UNREACHABLE');
+      await failWorkflowRun(errMsg);
+      throw new HttpError(isTimeout ? 504 : 502, errMsg, 'N8N_UNREACHABLE');
     }
 
     let parsedBody = {};
@@ -428,25 +580,33 @@ function createWorkflowsRouter() {
     }
 
     const durationMs = Date.now() - startedMs;
-    const isExplicitFailure = !n8nResp.ok || parsedBody?.success === false || parsedBody?.status === 'ERROR' || parsedBody?.status === 'FAILED';
+    const primaryBody = Array.isArray(parsedBody) ? (parsedBody[0]?.json || parsedBody[0] || {}) : parsedBody;
+    const isExplicitFailure = !n8nResp.ok
+      || primaryBody?.ok === false
+      || primaryBody?.success === false
+      || primaryBody?.status === 'ERROR'
+      || primaryBody?.status === 'FAILED';
 
     if (isExplicitFailure) {
-      const errMsg = parsedBody?.message || parsedBody?.error || `n8n trả mã HTTP ${n8nResp.status} cho ${code}.`;
-      await pool.query(
-        `UPDATE workflow_runs
-         SET status = 'FAILED', error_message = $2, output_summary = $3::jsonb, duration_ms = $4, finished_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [runId, String(errMsg), JSON.stringify(parsedBody).slice(0, 16000), durationMs],
-      );
-      await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', String(errMsg), { runId, by: req.user.username }, userId);
-      throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, String(errMsg), 'N8N_WORKFLOW_FAILED');
+      const errMsg = extractWorkflowErrorMessage(parsedBody, n8nResp.status, code);
+      const isAiUpstreamErr = n8nResp.status >= 500 || /groq|429|413|rate_limit|tpm|json/i.test(errMsg);
+      if (canUseAi && isAiUpstreamErr) {
+        try {
+          return await completeWithAi();
+        } catch (aiErr) {
+          await failWorkflowRun(aiErr.message);
+          throw aiErr;
+        }
+      }
+      await failWorkflowRun(errMsg, parsedBody);
+      throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, errMsg, 'N8N_WORKFLOW_FAILED');
     }
 
     await pool.query(
       `UPDATE workflow_runs
        SET status = 'SUCCESS', output_summary = $2::jsonb, duration_ms = $3, finished_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
-      [runId, JSON.stringify(parsedBody).slice(0, 16000), durationMs],
+      [runId, summarizeJsonForDb(parsedBody, 16000), durationMs],
     );
     await writeAuditLog(pool, code, 'WORKFLOW_EXECUTED', 'SUCCESS', `Thực thi ${code} thành công (${durationMs}ms)`, {
       runId,
@@ -468,5 +628,7 @@ function createWorkflowsRouter() {
 module.exports = {
   WORKFLOW_CATALOG,
   checkN8nHealth,
+  summarizeJsonForDb,
+  extractWorkflowErrorMessage,
   createWorkflowsRouter,
 };

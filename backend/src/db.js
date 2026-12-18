@@ -1,9 +1,28 @@
 const { Pool } = require('pg');
 
-const databaseConfig = process.env.DATABASE_URL
-  ? { connectionString: process.env.DATABASE_URL }
+function normalizeConnectionString(rawUrl) {
+  if (!rawUrl) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    // pg@8.13.x does not support channel_binding query param added by Neon dashboard URLs
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+const rawDatabaseUrl = process.env.DATABASE_URL ? normalizeConnectionString(process.env.DATABASE_URL.trim()) : '';
+const shouldUseSsl =
+  process.env.PGSSLMODE !== 'disable' &&
+  (process.env.PGSSLMODE === 'require' ||
+    /[?&]sslmode=(require|verify-ca|verify-full)/i.test(rawDatabaseUrl) ||
+    /\.neon\.tech/i.test(rawDatabaseUrl));
+
+const databaseConfig = rawDatabaseUrl
+  ? { connectionString: rawDatabaseUrl }
   : {
-    host: process.env.PGHOST || process.env.POSTGRES_HOST || 'localhost',
+    host: process.env.PGHOST || process.env.POSTGRES_HOST || '127.0.0.1',
     port: Number(process.env.PGPORT || process.env.POSTGRES_PORT || 5432),
     database: process.env.PGDATABASE || process.env.POSTGRES_DB || 'legalflow',
     user: process.env.PGUSER || process.env.POSTGRES_USER || 'postgres',
@@ -12,10 +31,16 @@ const databaseConfig = process.env.DATABASE_URL
 
 const pool = new Pool({
   ...databaseConfig,
-  connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 5000),
-  ssl: process.env.PGSSLMODE === 'require'
+  max: process.env.VERCEL ? Number(process.env.PG_POOL_MAX || 5) : Number(process.env.PG_POOL_MAX || 20),
+  connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 10000),
+  keepAlive: true,
+  ssl: shouldUseSsl
     ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' }
     : undefined,
+});
+
+pool.on('error', (err) => {
+  console.error('PostgreSQL pool background error:', err.message);
 });
 
 class HttpError extends Error {

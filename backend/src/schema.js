@@ -443,8 +443,9 @@ async function ensureSchema() {
 
   // Migrate former department roles into the single standard user role.
   await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
-  await pool.query(`UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user')`);
-  await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'))`);
+  await pool.query("UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user')");
+  await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'))");
+  await pool.query("ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user'");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (
@@ -744,7 +745,7 @@ async function ensureSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contract_alerts (
       id SERIAL PRIMARY KEY,
-      alert_id VARCHAR(64) UNIQUE NOT NULL,
+      alert_id VARCHAR(64) NOT NULL,
       user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
       source VARCHAR(50) NOT NULL,
@@ -765,6 +766,8 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
       ADD COLUMN IF NOT EXISTS description TEXT
   `);
+  await pool.query('ALTER TABLE contract_alerts DROP CONSTRAINT IF EXISTS contract_alerts_alert_id_key');
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_contract_alerts_user_alert_id ON contract_alerts (COALESCE(user_id, ''), alert_id)");
   await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_alerts_user_id ON contract_alerts(user_id)');
 
   await pool.query(`

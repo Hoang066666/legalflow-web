@@ -1,0 +1,1601 @@
+{
+  "model_version": "legalflow-ml-v5.2-chat",
+  "trained_at": "2026-12-12T09:32:42.901083+00:00",
+  "algorithm": "A/B Selected: TF-IDF / Multilingual-E5 ONNX / Hybrid FeatureUnion + Calibrated LinearSVC + LegalFlow Rule Engine (R01-R13)",
+  "tasks": {
+    "contract_classifier": {
+      "task": "contracts",
+      "selected_architecture": "e5_onnx",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9667,
+          "golden_f1_macro": 0.9664,
+          "golden_error_count": 1
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9667,
+          "golden_f1_macro": 0.9664,
+          "golden_error_count": 1
+        }
+      },
+      "model_file": "contract_classifier.joblib",
+      "total_unique_samples": 298,
+      "custom_samples_added": 0,
+      "train_size": 238,
+      "test_size": 60,
+      "golden_size": 30,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "LABOR",
+          "NDA",
+          "RENTAL",
+          "SALES",
+          "SERVICE"
+        ],
+        "matrix": [
+          [
+            6,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "SALES": 42,
+        "RENTAL": 57,
+        "NDA": 48,
+        "SERVICE": 87,
+        "LABOR": 64
+      },
+      "per_class": {
+        "LABOR": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "NDA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "RENTAL": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "SALES": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "SERVICE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        }
+      }
+    },
+    "clause_risk_classifier": {
+      "task": "clauses",
+      "selected_architecture": "hybrid_tfidf_e5",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "e5_onnx": {
+          "split_accuracy": 0.996,
+          "split_f1_macro": 0.997,
+          "golden_accuracy": 0.8871,
+          "golden_f1_macro": 0.8873,
+          "golden_error_count": 7
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        }
+      },
+      "model_file": "clause_risk_classifier.joblib",
+      "total_unique_samples": 1240,
+      "custom_samples_added": 0,
+      "train_size": 992,
+      "test_size": 248,
+      "golden_size": 62,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "dispute_ip_restriction",
+          "missing_verification",
+          "payment_currency_risk",
+          "safe_standard",
+          "unfair_termination_penalty",
+          "unilateral_price_access"
+        ],
+        "matrix": [
+          [
+            10,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            10,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            10,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            12,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            10,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            10
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "unfair_termination_penalty": 220,
+        "unilateral_price_access": 160,
+        "dispute_ip_restriction": 150,
+        "safe_standard": 360,
+        "payment_currency_risk": 150,
+        "missing_verification": 200
+      },
+      "per_class": {
+        "dispute_ip_restriction": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        },
+        "missing_verification": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        },
+        "payment_currency_risk": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        },
+        "safe_standard": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 12
+        },
+        "unfair_termination_penalty": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        },
+        "unilateral_price_access": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        }
+      }
+    },
+    "obligation_classifier": {
+      "task": "obligations",
+      "selected_architecture": "hybrid_tfidf_e5",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9722,
+          "golden_f1_macro": 0.972,
+          "golden_error_count": 1
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        }
+      },
+      "model_file": "obligation_classifier.joblib",
+      "total_unique_samples": 650,
+      "custom_samples_added": 0,
+      "train_size": 520,
+      "test_size": 130,
+      "golden_size": 36,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "compliance",
+          "delivery",
+          "other_general",
+          "payment",
+          "renewal",
+          "warranty"
+        ],
+        "matrix": [
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            6,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "compliance": 110,
+        "renewal": 110,
+        "payment": 110,
+        "delivery": 110,
+        "warranty": 110,
+        "other_general": 100
+      },
+      "per_class": {
+        "compliance": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "delivery": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "other_general": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "payment": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "renewal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "warranty": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        }
+      }
+    },
+    "law_domain_classifier": {
+      "task": "law_domains",
+      "selected_architecture": "hybrid_tfidf_e5",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        }
+      },
+      "model_file": "law_domain_classifier.joblib",
+      "total_unique_samples": 330,
+      "custom_samples_added": 0,
+      "train_size": 264,
+      "test_size": 66,
+      "golden_size": 24,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "BAT_DONG_SAN",
+          "CONG_NGHE_DU_LIEU",
+          "DOANH_NGHIEP_DAU_TU",
+          "LAO_DONG_TIEN_LUONG",
+          "THUE_HOA_DON",
+          "THUONG_MAI_DICH_VU"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "THUONG_MAI_DICH_VU": 55,
+        "DOANH_NGHIEP_DAU_TU": 55,
+        "BAT_DONG_SAN": 55,
+        "LAO_DONG_TIEN_LUONG": 55,
+        "CONG_NGHE_DU_LIEU": 55,
+        "THUE_HOA_DON": 55
+      },
+      "per_class": {
+        "BAT_DONG_SAN": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        },
+        "CONG_NGHE_DU_LIEU": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        },
+        "DOANH_NGHIEP_DAU_TU": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        },
+        "LAO_DONG_TIEN_LUONG": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        },
+        "THUE_HOA_DON": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        },
+        "THUONG_MAI_DICH_VU": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4
+        }
+      }
+    },
+    "compliance_criterion_classifier": {
+      "task": "compliance_criteria",
+      "selected_architecture": "hybrid_tfidf_e5",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        }
+      },
+      "model_file": "compliance_criterion_classifier.joblib",
+      "total_unique_samples": 780,
+      "custom_samples_added": 0,
+      "train_size": 624,
+      "test_size": 156,
+      "golden_size": 39,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07",
+          "C08",
+          "C09",
+          "C10",
+          "C11",
+          "C12",
+          "OTHER"
+        ],
+        "matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "C01": 60,
+        "C02": 60,
+        "C06": 60,
+        "C05": 60,
+        "C07": 60,
+        "C04": 60,
+        "C11": 60,
+        "C10": 60,
+        "C03": 60,
+        "C08": 60,
+        "OTHER": 60,
+        "C12": 60,
+        "C09": 60
+      },
+      "per_class": {
+        "C01": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C02": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C03": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C04": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C05": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C06": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C07": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C09": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C10": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C11": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "C12": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "OTHER": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        }
+      }
+    },
+    "party_role_classifier": {
+      "task": "party_roles",
+      "selected_architecture": "hybrid_tfidf_e5",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9583,
+          "golden_f1_macro": 0.9582,
+          "golden_error_count": 1
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        }
+      },
+      "model_file": "party_role_classifier.joblib",
+      "total_unique_samples": 300,
+      "custom_samples_added": 0,
+      "train_size": 240,
+      "test_size": 60,
+      "golden_size": 24,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "BOTH",
+          "PARTY_A",
+          "PARTY_B"
+        ],
+        "matrix": [
+          [
+            8,
+            0,
+            0
+          ],
+          [
+            0,
+            8,
+            0
+          ],
+          [
+            0,
+            0,
+            8
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "BOTH": 100,
+        "PARTY_A": 100,
+        "PARTY_B": 100
+      },
+      "per_class": {
+        "BOTH": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 8
+        },
+        "PARTY_A": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 8
+        },
+        "PARTY_B": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 8
+        }
+      }
+    },
+    "clause_section_classifier": {
+      "task": "clause_sections",
+      "selected_architecture": "e5_onnx",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9333,
+          "golden_f1_macro": 0.9314,
+          "golden_error_count": 2
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 1.0,
+          "golden_f1_macro": 1.0,
+          "golden_error_count": 0
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9667,
+          "golden_f1_macro": 0.9657,
+          "golden_error_count": 1
+        }
+      },
+      "model_file": "clause_section_classifier.joblib",
+      "total_unique_samples": 500,
+      "custom_samples_added": 0,
+      "train_size": 400,
+      "test_size": 100,
+      "golden_size": 30,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 1.0,
+      "golden_f1_macro": 1.0,
+      "cv5_f1_mean": 1.0,
+      "cv5_f1_std": 0.0,
+      "confusion_matrix": {
+        "labels": [
+          "ACCEPTANCE_WARRANTY",
+          "CONFIDENTIALITY_IP",
+          "DISPUTE_GENERAL",
+          "DURATION_RENEWAL",
+          "FORCE_MAJEURE",
+          "PARTIES_PREAMBLE",
+          "PENALTY_LIABILITY",
+          "PRICE_PAYMENT",
+          "SCOPE_DELIVERABLE",
+          "TERMINATION"
+        ],
+        "matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ]
+        ]
+      },
+      "golden_errors": [],
+      "class_counts": {
+        "TERMINATION": 50,
+        "DISPUTE_GENERAL": 50,
+        "FORCE_MAJEURE": 50,
+        "SCOPE_DELIVERABLE": 50,
+        "PARTIES_PREAMBLE": 50,
+        "PRICE_PAYMENT": 50,
+        "CONFIDENTIALITY_IP": 50,
+        "PENALTY_LIABILITY": 50,
+        "DURATION_RENEWAL": 50,
+        "ACCEPTANCE_WARRANTY": 50
+      },
+      "per_class": {
+        "ACCEPTANCE_WARRANTY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "CONFIDENTIALITY_IP": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "DISPUTE_GENERAL": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "DURATION_RENEWAL": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "FORCE_MAJEURE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "PARTIES_PREAMBLE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "PENALTY_LIABILITY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "PRICE_PAYMENT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "SCOPE_DELIVERABLE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        },
+        "TERMINATION": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        }
+      }
+    },
+    "chatbot_intent_classifier": {
+      "task": "chat_intents",
+      "selected_architecture": "e5_onnx",
+      "ab_comparison": {
+        "tfidf": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9,
+          "golden_f1_macro": 0.8879,
+          "golden_error_count": 6
+        },
+        "e5_onnx": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9833,
+          "golden_f1_macro": 0.9832,
+          "golden_error_count": 1
+        },
+        "hybrid_tfidf_e5": {
+          "split_accuracy": 1.0,
+          "split_f1_macro": 1.0,
+          "golden_accuracy": 0.9167,
+          "golden_f1_macro": 0.9112,
+          "golden_error_count": 5
+        }
+      },
+      "model_file": "chatbot_intent_classifier.joblib",
+      "total_unique_samples": 600,
+      "custom_samples_added": 0,
+      "train_size": 480,
+      "test_size": 120,
+      "golden_size": 60,
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "golden_accuracy": 0.9833,
+      "golden_f1_macro": 0.9832,
+      "cv5_f1_mean": 0.9981,
+      "cv5_f1_std": 0.0038,
+      "confusion_matrix": {
+        "labels": [
+          "ALERTS_DECLARATIONS",
+          "APP_GUIDE",
+          "CLAUSE_SEARCH",
+          "CONTRACT_COMPLIANCE",
+          "CONTRACT_OBLIGATIONS",
+          "CONTRACT_RISK",
+          "CONTRACT_SUMMARY",
+          "LAW_PORTFOLIO",
+          "OUT_OF_SCOPE",
+          "REWRITE_CLAUSE"
+        ],
+        "matrix": [
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        ]
+      },
+      "golden_errors": [
+        {
+          "index": 4,
+          "text": "Có dòng nào ghi giá thuê bằng chữ khác với giá bằng số không?",
+          "expected": "CONTRACT_RISK",
+          "predicted": "CONTRACT_SUMMARY",
+          "confidence": 0.3646
+        }
+      ],
+      "class_counts": {
+        "CONTRACT_RISK": 61,
+        "CONTRACT_OBLIGATIONS": 65,
+        "CONTRACT_SUMMARY": 42,
+        "LAW_PORTFOLIO": 65,
+        "ALERTS_DECLARATIONS": 65,
+        "REWRITE_CLAUSE": 65,
+        "OUT_OF_SCOPE": 65,
+        "CLAUSE_SEARCH": 65,
+        "CONTRACT_COMPLIANCE": 42,
+        "APP_GUIDE": 65
+      },
+      "per_class": {
+        "ALERTS_DECLARATIONS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "APP_GUIDE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "CLAUSE_SEARCH": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "CONTRACT_COMPLIANCE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "CONTRACT_OBLIGATIONS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "CONTRACT_RISK": {
+          "precision": 1.0,
+          "recall": 0.8333,
+          "f1": 0.9091,
+          "support": 6
+        },
+        "CONTRACT_SUMMARY": {
+          "precision": 0.8571,
+          "recall": 1.0,
+          "f1": 0.9231,
+          "support": 6
+        },
+        "LAW_PORTFOLIO": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "OUT_OF_SCOPE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "REWRITE_CLAUSE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        }
+      }
+    }
+  },
+  "workflow_benchmark": {
+    "totalCases": 13,
+    "passedCases": 13,
+    "passRate": 1.0,
+    "cases": [
+      {
+        "workflow": "WF03",
+        "case": "Cross-line contradiction, >8% penalty, missing Bên B MST & waive court",
+        "passed": true,
+        "detail": "rule_codes=['R02_PENALTY_OVER_8_PCT', 'R04_MISSING_ENTITY_ID', 'R08_WAIVE_COURT_RIGHTS', 'R10_CROSS_CLAUSE_CONTRADICTION']"
+      },
+      {
+        "workflow": "WF05",
+        "case": "Classify SERVICE/contract, extract amounts & missing info",
+        "passed": true,
+        "detail": "risk=HIGH, missing=1"
+      },
+      {
+        "workflow": "WF06",
+        "case": "Detect removed Điều 3 exclusivity & modified value",
+        "passed": true,
+        "detail": "removed=1, modified=2, risk=HIGH"
+      },
+      {
+        "workflow": "WF08",
+        "case": "Long-law summarization reaches Điều 72 past first 60 sentences",
+        "passed": true,
+        "detail": "field=CONG_NGHE_DU_LIEU, picks=6"
+      },
+      {
+        "workflow": "WF09",
+        "case": "Detect personal-data conflict under NĐ 13/2023/NĐ-CP",
+        "passed": true,
+        "detail": "risk=HIGH, conflict=True"
+      },
+      {
+        "workflow": "WF10",
+        "case": "Multi-line C01 missing Bên B MST & C12 waived court rights both FAIL",
+        "passed": true,
+        "detail": "C01=fail, C12=fail, score=54"
+      },
+      {
+        "workflow": "WF11",
+        "case": "Extract relative/recurring deadlines and party responsibility",
+        "passed": true,
+        "detail": "count=2, deadlines=[['hàng tháng', 'trước ngày 15/11/2026'], ['trong vòng 12 tháng', 'trong vòng 24 giờ']]"
+      },
+      {
+        "workflow": "WF12",
+        "case": "Portfolio Health Score = 85 & live counts match",
+        "passed": true,
+        "detail": "score=85, plan=1"
+      },
+      {
+        "workflow": "WF14",
+        "case": "Audit overdue tax declaration vs ready BHXH declaration",
+        "passed": true,
+        "detail": "summary={'total': 2, 'overdueCount': 1, 'dueSoonCount': 0, 'readyCount': 1, 'missingDocsTotal': 1, 'overallRisk': 'CRITICAL'}"
+      },
+      {
+        "workflow": "WF01/02",
+        "case": "Ingest BOM-free lines & parse Điều 1..2 with ML section tags",
+        "passed": true,
+        "detail": "clauses=2, sec=['SCOPE_DELIVERABLE', 'PRICE_PAYMENT']"
+      },
+      {
+        "workflow": "WF03+",
+        "case": "Detect R11 deposit-months mismatch, R12 VAT conflict, R13 end<=start",
+        "passed": true,
+        "detail": "rule_codes=['R05_MISSING_DISPUTE_CLAUSE', 'R11_DEPOSIT_MONTHS_MISMATCH', 'R12_VAT_OR_FEE_CONTRADICTION', 'R13_DATE_ORDER_CONFLICT']"
+      },
+      {
+        "workflow": "WF04",
+        "case": "Draft compliant SERVICE contract & safely rewrite >8% penalty clause",
+        "passed": true,
+        "detail": "draftLines=8, fixIssue=R02_PENALTY_OVER_8_PCT"
+      },
+      {
+        "workflow": "CHAT",
+        "case": "Scoped web chatbox answers contract issues & blocks off-topic prompts",
+        "passed": true,
+        "detail": "inIntent=CONTRACT_RISK, outIntent=OUT_OF_SCOPE"
+      }
+    ]
+  }
+}

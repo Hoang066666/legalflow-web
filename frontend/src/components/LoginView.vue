@@ -1,9 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Scale, Lock, User, Mail, Building2, LogIn, UserPlus, ShieldCheck, Eye, EyeOff } from 'lucide-vue-next';
-import { apiRequest, setSession } from '../utils/apiClient.js';
+import { authState, apiRequest, resolveApiUrl, setSession } from '../utils/apiClient.js';
 
 const emit = defineEmits(['authenticated']);
+
+onMounted(() => {
+  // Đánh thức nhẹ Backend khi chạy trên dịch vụ Free có cơ chế tự ngủ
+  fetch(resolveApiUrl('/api/health'), { cache: 'no-store', signal: AbortSignal.timeout(65000) }).catch(() => null);
+});
 
 const mode = ref('login');
 const username = ref('');
@@ -85,15 +90,15 @@ async function handleSubmit() {
         </div>
       </div>
 
-      <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px;">
+      <p class="muted" style="margin: 10px 0 18px; font-size: 13.5px; line-height: 1.55;">
         Đăng nhập để quản lý hợp đồng, tuân thủ và quy trình tự động của doanh nghiệp.
       </p>
 
-      <div class="tabs" style="margin-bottom: 18px;">
-        <button type="button" :class="{ selected: mode === 'login' }" @click="switchMode('login')">
+      <div class="tabs" role="tablist" aria-label="Phương thức truy cập" style="margin-bottom: 18px;">
+        <button type="button" role="tab" :aria-selected="!isRegister" :class="{ selected: !isRegister }" @click="switchMode('login')">
           <LogIn :size="15" /> Đăng nhập
         </button>
-        <button type="button" :class="{ selected: isRegister }" @click="switchMode('register')">
+        <button type="button" role="tab" :aria-selected="isRegister" :class="{ selected: isRegister }" @click="switchMode('register')">
           <UserPlus :size="15" /> Đăng ký
         </button>
       </div>
@@ -169,12 +174,15 @@ async function handleSubmit() {
         <p v-if="isRegister" class="muted" style="margin: -2px 0 0; font-size: 12px;">
           Tài khoản đăng ký mới có quyền <b>Người dùng</b>. Chỉ Admin được cấp quyền quản trị.
         </p>
+        <p v-if="loading && authState.wakingUp" class="muted" role="status" style="font-size: 12.5px; margin: 0;">
+          Máy chủ đang khởi động lại sau thời gian nghỉ (có thể mất 30–60 giây ở lượt đầu), vui lòng giữ nguyên trang...
+        </p>
         <p v-if="errorMsg" class="form-error" role="alert">{{ errorMsg }}</p>
         <p v-if="successMsg" class="form-success" role="status">{{ successMsg }}</p>
 
         <button type="submit" class="button primary" style="width: 100%; justify-content: center;" :disabled="loading">
           <ShieldCheck :size="17" />
-          {{ loading ? 'Đang xử lý...' : (isRegister ? 'Tạo tài khoản Người dùng' : 'Đăng nhập') }}
+          {{ loading ? (authState.wakingUp ? 'Đang khởi động máy chủ...' : 'Đang xử lý...') : (isRegister ? 'Tạo tài khoản Người dùng' : 'Đăng nhập') }}
         </button>
       </form>
     </div>
