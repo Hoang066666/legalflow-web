@@ -1,6 +1,23 @@
 const { HttpError } = require('./db');
 
-const AI_MODEL_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 60000;
+const RAW_AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 60000;
+const AI_MODEL_TIMEOUT_MS = process.env.VERCEL ? Math.min(RAW_AI_TIMEOUT_MS, 40000) : RAW_AI_TIMEOUT_MS;
+
+function shouldFastProbeAi(baseUrl) {
+  return !/onrender\.com|herokuapp\.com|hf\.space/i.test(String(baseUrl || ''));
+}
+
+async function ensureAiReachable(baseUrl) {
+  if (!shouldFastProbeAi(baseUrl)) return;
+  const health = await checkAiHealth();
+  if (!health.online) {
+    throw new HttpError(
+      502,
+      `Không kết nối được máy chủ AI tại ${baseUrl} (${health.error || `HTTP ${health.statusCode || 'unreachable'}`}). Hãy kiểm tra AI Studio trên VPS và cập nhật AI_SERVICE_URL.`,
+      'AI_SERVICE_UNREACHABLE',
+    );
+  }
+}
 
 function getAiServiceUrl() {
   return String(process.env.AI_SERVICE_URL || '').trim().replace(/\/+$/, '');
@@ -86,6 +103,8 @@ async function checkAiHealth() {
 
 async function callAiEndpoint(pathname, payload, timeoutMs = AI_MODEL_TIMEOUT_MS) {
   const { baseUrl, apiKey } = assertAiConfigured();
+  const effectiveTimeout = process.env.VERCEL ? Math.min(timeoutMs, 40000) : timeoutMs;
+  await ensureAiReachable(baseUrl);
   const cleanPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const url = `${baseUrl}${cleanPath}`;
 
@@ -100,7 +119,7 @@ async function callAiEndpoint(pathname, payload, timeoutMs = AI_MODEL_TIMEOUT_MS
         'X-API-Key': apiKey,
       },
       body: JSON.stringify(payload ?? {}),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(effectiveTimeout),
     });
     rawText = await resp.text();
   } catch (err) {
@@ -141,6 +160,8 @@ async function callAiEndpoint(pathname, payload, timeoutMs = AI_MODEL_TIMEOUT_MS
 
 async function callAiFileIngest(buffer, fileName, mimeType = 'application/octet-stream', timeoutMs = 90000) {
   const { baseUrl, apiKey } = assertAiConfigured();
+  const effectiveTimeout = process.env.VERCEL ? Math.min(timeoutMs, 45000) : timeoutMs;
+  await ensureAiReachable(baseUrl);
   const form = new FormData();
   const blob = new Blob([buffer], { type: mimeType || 'application/octet-stream' });
   form.append('file', blob, fileName || 'document.txt');
@@ -155,7 +176,7 @@ async function callAiFileIngest(buffer, fileName, mimeType = 'application/octet-
         'X-API-Key': apiKey,
       },
       body: form,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(effectiveTimeout),
     });
     rawText = await resp.text();
   } catch (err) {

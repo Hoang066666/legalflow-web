@@ -427,7 +427,8 @@ function createWorkflowsRouter() {
     const payload = userId && !req.user.isService
       ? { ...bodyObj, userId }
       : { ...(userId ? { userId } : {}), ...bodyObj };
-    const timeoutMs = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
+    const requestedTimeout = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
+    const timeoutMs = process.env.VERCEL ? Math.min(requestedTimeout, 45000) : requestedTimeout;
     const runId = `run-${randomUUID().slice(0, 12)}`;
     const startedMs = Date.now();
 
@@ -495,12 +496,15 @@ function createWorkflowsRouter() {
       await writeAuditLog(pool, code, 'WORKFLOW_EXECUTE_FAILED', 'FAILED', errMsg, { runId, by: req.user.username }, userId);
     }
 
-    if (code === 'WF07' && mode !== 'n8n_only' && !hasConfiguredN8n) {
-      try {
-        return await completeLocalWf07();
-      } catch (wf07Err) {
-        await failWorkflowRun(wf07Err.message);
-        throw wf07Err;
+    if (code === 'WF07' && mode !== 'n8n_only') {
+      const n8nReady = hasConfiguredN8n ? (await checkN8nHealth()).online : false;
+      if (!n8nReady) {
+        try {
+          return await completeLocalWf07();
+        } catch (wf07Err) {
+          await failWorkflowRun(wf07Err.message);
+          throw wf07Err;
+        }
       }
     }
 
@@ -508,8 +512,16 @@ function createWorkflowsRouter() {
       try {
         return await completeWithAi();
       } catch (aiErr) {
-        if (aiErr?.code === 'AI_SERVICE_UNREACHABLE' && hasConfiguredN8n) {
-          console.warn(`[${code}] AI Service unreachable, attempting n8n fallback:`, aiErr.message);
+        const isConnectivityErr = aiErr?.code === 'AI_SERVICE_UNREACHABLE' || aiErr?.code === 'AI_SERVICE_TIMEOUT';
+        if (isConnectivityErr && hasConfiguredN8n) {
+          const n8nHealth = await checkN8nHealth();
+          if (n8nHealth.online) {
+            console.warn(`[${code}] AI Service unreachable, attempting n8n fallback:`, aiErr.message);
+          } else {
+            const combinedMsg = `${aiErr.message} Đồng thời n8n Engine tại ${n8nHealth.url} cũng không kết nối được (${n8nHealth.error || 'unreachable'}).`;
+            await failWorkflowRun(combinedMsg);
+            throw new HttpError(503, combinedMsg, 'AI_AND_N8N_UNREACHABLE');
+          }
         } else {
           await failWorkflowRun(aiErr.message);
           throw aiErr;
@@ -518,6 +530,30 @@ function createWorkflowsRouter() {
     }
 
     const n8nBaseUrl = getN8nBaseUrl();
+    if (hasConfiguredN8n) {
+      const n8nHealth = await checkN8nHealth();
+      if (!n8nHealth.online) {
+        if (code === 'WF07' && mode !== 'n8n_only') {
+          try {
+            return await completeLocalWf07();
+          } catch (wf07Err) {
+            await failWorkflowRun(wf07Err.message);
+            throw wf07Err;
+          }
+        }
+        if (canUseAi) {
+          try {
+            return await completeWithAi();
+          } catch (aiErr) {
+            await failWorkflowRun(aiErr.message);
+            throw aiErr;
+          }
+        }
+        const fastErrMsg = `Không kết nối được n8n Engine tại ${n8nBaseUrl} (${n8nHealth.error || 'unreachable'}).`;
+        await failWorkflowRun(fastErrMsg);
+        throw new HttpError(503, fastErrMsg, 'N8N_UNREACHABLE');
+      }
+    }
     const targetUrl = `${n8nBaseUrl}/webhook/${wf.webhookPath}`;
     const headers = {
       'Content-Type': 'application/json',

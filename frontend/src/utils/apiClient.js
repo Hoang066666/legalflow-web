@@ -138,10 +138,18 @@ export async function apiRequest(url, options = {}) {
     if (resp.status === 401 && !skipAuth) {
       clearSession();
     }
-    const errMsg = json?.message || json?.error || `Máy chủ trả mã lỗi HTTP ${resp.status}.`;
-    throw new ApiError(errMsg, {
+    const nestedErr = typeof json?.error === 'string'
+      ? json.error
+      : (json?.error?.message || json?.detail || '');
+    let errMsg = (typeof json?.message === 'string' && json.message)
+      || nestedErr
+      || `Máy chủ trả mã lỗi HTTP ${resp.status}.`;
+    if (resp.status === 504 && /error occurred with your deployment/i.test(errMsg)) {
+      errMsg = 'Máy chủ xử lý quá thời gian chờ (HTTP 504). Vui lòng kiểm tra kết nối AI/n8n trong cấu hình máy chủ.';
+    }
+    throw new ApiError(String(errMsg), {
       status: resp.status,
-      code: json?.code || `HTTP_${resp.status}`,
+      code: json?.code || json?.error?.code || `HTTP_${resp.status}`,
       data: json,
     });
   }
