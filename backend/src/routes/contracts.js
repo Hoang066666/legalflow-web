@@ -362,7 +362,7 @@ function createContractsRouter() {
   router.put('/api/contracts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleContractUpdate));
   router.patch('/api/contracts/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(handleContractUpdate));
 
-  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
+  router.post('/api/contracts/reset-demo', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req) || req.user.id;
     const client = await pool.connect();
     try {

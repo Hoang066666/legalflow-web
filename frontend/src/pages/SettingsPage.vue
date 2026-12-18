@@ -26,7 +26,7 @@ const pwdBusy = ref(false);
 const users = ref([]);
 const usersLoading = ref(false);
 const showCreateUser = ref(false);
-const newUser = ref({ username: '', email: '', fullName: '', department: 'Cá nhân', role: 'user', password: '' });
+const newUser = ref({ username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'user', password: '' });
 const adminMsg = ref('');
 const adminErr = ref('');
 
@@ -119,7 +119,7 @@ async function createUser() {
   adminMsg.value = '';
   try {
     await apiRequest('/api/users', { method: 'POST', body: newUser.value });
-    newUser.value = { username: '', email: '', fullName: '', department: 'Cá nhân', role: 'user', password: '' };
+    newUser.value = { username: '', email: '', fullName: '', department: 'Phòng Pháp chế', role: 'user', password: '' };
     showCreateUser.value = false;
     await loadUsers();
     adminMsg.value = 'Đã tạo tài khoản mới thành công.';
@@ -283,8 +283,8 @@ async function confirmRestoreDatabase() {
       <section class="panel">
         <div class="section-head">
           <div>
-            <h3>Quản lý tài khoản & Phân quyền</h3>
-            <p class="muted">Quản trị viên có thể tạo tài khoản mới, chuyển đổi quyền (Quản trị viên / Người dùng) hoặc khóa tài khoản.</p>
+            <h3>Quản lý tài khoản & Phân quyền (Admin)</h3>
+            <p class="muted">Quản trị viên có thể tạo tài khoản, cấp quyền Admin / Người dùng hoặc khóa tài khoản.</p>
           </div>
           <button class="button primary" @click="showCreateUser = !showCreateUser">
             <UserPlus :size="15" /> Tạo tài khoản
@@ -303,17 +303,17 @@ async function confirmRestoreDatabase() {
             </label>
             <label>
               <span>Email *</span>
-              <input v-model="newUser.email" type="email" required placeholder="ten@example.com" />
+              <input v-model="newUser.email" type="email" required placeholder="ten@congty.vn" />
             </label>
             <label>
-              <span>Đơn vị / Cá nhân</span>
-              <input v-model="newUser.department" placeholder="Cá nhân hoặc tên công ty" />
+              <span>Phòng ban</span>
+              <input v-model="newUser.department" placeholder="Phòng Pháp chế" />
             </label>
             <label>
               <span>Vai trò</span>
               <select v-model="newUser.role">
                 <option value="user">Người dùng</option>
-                <option value="admin">Quản trị viên</option>
+                <option value="admin">Admin</option>
               </select>
             </label>
             <label>
@@ -351,7 +351,7 @@ async function confirmRestoreDatabase() {
                     @change="updateUserField(u, { role: $event.target.value })"
                   >
                     <option value="user">Người dùng</option>
-                    <option value="admin">Quản trị viên</option>
+                    <option value="admin">Admin</option>
                   </select>
                 </td>
                 <td>

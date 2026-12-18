@@ -472,7 +472,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveItems = $input.all();\nconst saveOut = saveItems[0]?.json || {};\nconst persistedToDb = Boolean(saveOut.id || saveOut.ok || (Array.isArray(saveOut.clauses) && saveOut.clauses.length > 0));\nreturn [{ json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } }];"
+        "jsCode": "const pkg = $(\"13. Đóng gói điều khoản\").first().json;\nconst saveItems = $input.all();\nconst saveOut = saveItems[0]?.json || {};\nconst persistedToDb = Array.isArray(saveOut) || Boolean(saveOut.id || saveOut.ok || (Array.isArray(saveOut.clauses) && saveOut.clauses.length > 0));\nreturn [{ json: { ...pkg, persistedToDb: Boolean(pkg.contractId && persistedToDb && !saveOut.error) } }];"
       }
     }
   ],

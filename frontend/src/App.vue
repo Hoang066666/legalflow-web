@@ -101,7 +101,16 @@ const current = computed(() => {
   return nav.value.find((n) => n.id === view.value) || nav.value[0];
 });
 
-const roleLabel = computed(() => (isAdmin.value ? 'Quản trị viên' : 'Người dùng'));
+const roleLabel = computed(() => {
+  const map = {
+    admin: 'Quản trị viên (Admin)',
+    user: 'Người dùng',
+    legal: 'Người dùng',
+    finance: 'Người dùng',
+    viewer: 'Người dùng',
+  };
+  return map[authState.user?.role] || authState.user?.role || '';
+});
 
 let toastTimer;
 let healthTimer;

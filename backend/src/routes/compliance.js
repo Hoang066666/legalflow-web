@@ -725,7 +725,7 @@ function createComplianceRouter() {
     res.json(rows.map(mapDeclaration));
   }));
 
-  router.post('/api/declarations/reset-demo', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
+  router.post('/api/declarations/reset-demo', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req) || req.user.id;
     await seedDemoDeclarations(true, userId);
     const { rows } = await pool.query(

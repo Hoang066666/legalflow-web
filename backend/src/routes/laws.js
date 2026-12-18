@@ -44,7 +44,7 @@ function mapLaw(row) {
     summaryUpdatedAt: row.summary_updated_at || null,
     keyChanges: parseJson(row.key_changes, []),
     researchSummary: row.research_summary || '',
-    researchContent: row.research_content || '',
+    researchContent: row.research_content || row.content || '',
     researchSources: parseJson(row.research_sources, []),
     contentStatus: row.content_status || 'PREVIEW_ONLY',
     content: row.content || '',
@@ -1320,11 +1320,12 @@ function createLawsRouter() {
 
   router.post('/api/laws/manual', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
+    const manualContent = String(req.body?.content || '').trim();
     const manualInput = {
       ...req.body,
       source: 'Nhập thủ công',
       researchSummary: null,
-      researchContent: null,
+      researchContent: String(req.body?.researchContent || manualContent).trim() || null,
       researchSources: [],
       contentStatus: 'PREVIEW_ONLY',
     };
