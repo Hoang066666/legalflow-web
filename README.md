@@ -110,6 +110,8 @@ docker compose up -d --force-recreate n8n
 
 Giữ khóa ở phía máy chủ. Chỉ cấp quyền chỉnh sửa workflow cho quản trị viên tin cậy vì WF08 đọc khóa từ biến môi trường. Trước khi dùng kết quả WF08/WF09, hãy kiểm tra workflow đã được kích hoạt, cấu hình đúng thông tin kết nối và chạy thử toàn bộ luồng.
 
+Hai webhook WF08/WF09 dùng xác thực Header Auth qua credential `LegalFlow Webhook Header Auth` (`x-n8n-webhook-secret` = `N8N_WEBHOOK_SECRET`). Sau khi import JSON, tạo/chọn credential này trong n8n cho node Webhook. URL nội bộ khi các workflow gọi WF12 lấy từ `N8N_INTERNAL_URL` (mặc định Docker `http://n8n:5678`; môi trường HTTPS đặt URL đầy đủ không có dấu `/` cuối).
+
 ## Ghi chú triển khai
 
 - Dùng ổ lưu trữ lâu dài và sử dụng tính năng Sao lưu / Phục hồi JSON tại trang **Cài đặt** (hoặc `GET /api/admin/backup`) cho PostgreSQL. Cấu hình `DATABASE_URL` hoặc `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `INTERNAL_API_SECRET` ở backend.

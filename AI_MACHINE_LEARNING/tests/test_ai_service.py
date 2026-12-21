@@ -570,7 +570,14 @@ def test_v5_1_noise_filter_negation_liability_pdf_ocr(tmp_path: Path):
     # 4. PDF text extraction (/v1/contracts/ingest-file) & Scanned PDF/PNG OCR (/admin/upload-extract)
     pdf_doc = pymupdf.open()
     pg = pdf_doc.new_page(width=760, height=340)
-    pg.insert_font(fontname="arial", fontfile=r"C:\Windows\Fonts\arial.ttf")
+    font_candidates = [
+        r"C:\Windows\Fonts\arial.ttf",
+        "/usr/share/fonts/truetype/msttcorefonts/arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    font_file = next((path for path in font_candidates if Path(path).exists()), None)
+    if font_file:
+        pg.insert_font(fontname="arial", fontfile=font_file)
     pg.insert_text(
         (30, 55),
         "HỢP ĐỒNG DỊCH VỤ\nBên A: Công ty TNHH Sao Việt, MST: 0101234567\nĐiều 2: Giá trị 15.000.000 VNĐ, phạt vi phạm 20%.",

@@ -208,7 +208,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/wf12-alert-ingestion",
+        "url": "={{ ($env.N8N_INTERNAL_URL || $env.N8N_URL || 'http://n8n:5678') + '/webhook/wf12-alert-ingestion' }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ userId: $('Bước 06 - Code (Tổng hợp Kiểm tra & Cảnh báo WF12)').first().json.userId || '', source: 'declaration', alerts: $('Bước 06 - Code (Tổng hợp Kiểm tra & Cảnh báo WF12)').first().json.wf12Alerts, today: $('Bước 06 - Code (Tổng hợp Kiểm tra & Cảnh báo WF12)').first().json.todayVNStr, recipientEmail: $('Bước 06 - Code (Tổng hợp Kiểm tra & Cảnh báo WF12)').first().json.recipientEmail, sendEmail: $('Bước 06 - Code (Tổng hợp Kiểm tra & Cảnh báo WF12)').first().json.sendEmail }) }}",

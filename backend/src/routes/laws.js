@@ -2,6 +2,8 @@ const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, asyncRoute, parseJson, optionalIsoDate, writeAuditLog } = require('../db');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
+const { stripHtmlAndDecode, cleanLegalText, cleanExtractedLegalText } = require('../legalTextCleaner');
+const { isCitationFound } = require('../citationMatcher');
 
 const apiBaseUrl = (process.env.LEGAL_API_BASE_URL || 'https://api.dulieuphapluat.vn/v1').replace(/\/+$/, '');
 const configuredLegalApiTimeoutMs = Number(process.env.LEGAL_API_TIMEOUT_MS);
@@ -27,6 +29,42 @@ function cleanDateCandidate(value, fieldLabel) {
   return optionalIsoDate(raw, fieldLabel);
 }
 
+const VALID_IMPACT_LEVELS = ['high', 'medium', 'low', 'unassessed'];
+
+function normalizeImpactLevel(value, { strict = false } = {}) {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return 'unassessed';
+  if (VALID_IMPACT_LEVELS.includes(raw)) return raw;
+  if (strict) {
+    throw new HttpError(400, 'Mức độ tác động không hợp lệ (chỉ hỗ trợ high, medium, low, unassessed).', 'INVALID_IMPACT_LEVEL');
+  }
+  return 'unassessed';
+}
+
+function cleanMetadataText(value, maxLength = 1000) {
+  if (value === undefined || value === null) return '';
+  return stripHtmlAndDecode(String(value)).replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+function isUniqueViolation(error) {
+  return error?.code === '23505' || /duplicate key value violates unique constraint/i.test(String(error?.message || ''));
+}
+
+function duplicateLawError(code) {
+  return new HttpError(409, `Văn bản ${code} đã tồn tại trong kho dữ liệu.`, 'LAW_ALREADY_EXISTS');
+}
+
+async function findDuplicateLaw(executor, userId, code, excludeId = null) {
+  const params = [userId || null, code];
+  let sql = 'SELECT id, code FROM laws WHERE COALESCE(user_id, \'\') = COALESCE($1, \'\') AND code = $2';
+  if (excludeId) {
+    params.push(excludeId);
+    sql += ' AND id <> $3';
+  }
+  sql += ' LIMIT 1';
+  return executor.query(sql, params);
+}
+
 function mapLaw(row) {
   return {
     id: row.id,
@@ -39,16 +77,16 @@ function mapLaw(row) {
     source: row.source || '',
     sourceUrl: row.source_url || '',
     status: row.status || '',
-    summary: row.summary || '',
+    summary: cleanMetadataText(row.summary || '', 20000),
     summaryStatus: row.summary_status || 'NOT_SUMMARIZED',
     summaryUpdatedAt: row.summary_updated_at || null,
     keyChanges: parseJson(row.key_changes, []),
     researchSummary: row.research_summary || '',
-    researchContent: row.research_content || row.content || '',
+    researchContent: cleanLegalText(row.research_content || '') || cleanLegalText(row.content || ''),
     researchSources: parseJson(row.research_sources, []),
     contentStatus: row.content_status || 'PREVIEW_ONLY',
-    content: row.content || '',
-    impactLevel: row.impact_level || 'medium',
+    content: cleanLegalText(row.content || ''),
+    impactLevel: normalizeImpactLevel(row.impact_level),
     actionRequired: row.action_required || '',
     affectedContractTypes: parseJson(row.affected_contract_types, []),
     affectedDemoContractIds: parseJson(row.affected_demo_contract_ids, []),
@@ -67,36 +105,43 @@ function normalizeLaw(input) {
     throw new HttpError(400, 'Law payload must be an object.', 'INVALID_PAYLOAD');
   }
 
-  const code = String(input.code || '').trim();
-  const title = String(input.title || '').trim();
+  const code = cleanMetadataText(input.code || '', 100).trim();
+  const title = cleanMetadataText(input.title || '', 2000).trim();
   if (!code || !title) {
     throw new HttpError(400, 'Số hiệu và tên văn bản là bắt buộc.', 'REQUIRED_FIELDS');
   }
 
   const jsonArray = (value) => JSON.stringify(Array.isArray(value) ? value : []);
+  const impactLevel = normalizeImpactLevel(input.impactLevel, { strict: true });
+  const content = cleanExtractedLegalText(input.content || '') || null;
+  const researchContent = cleanExtractedLegalText(input.researchContent || '') || null;
+  const status = cleanMetadataText(input.status || '', 100) || 'Chưa xác định';
+  const field = cleanMetadataText(input.field || '', 100) || null;
+  const source = cleanMetadataText(input.source || '', 255) || 'api.dulieuphapluat.vn (WF07)';
+  const sourceUrl = cleanMetadataText(input.sourceUrl || '', 1000) || null;
   return {
     id: input.id || `law-${randomUUID()}`,
     code,
     title,
-    issuer: input.issuer || null,
+    issuer: cleanMetadataText(input.issuer || '', 255) || null,
     issueDate: cleanDateCandidate(input.issueDate, 'Ngày ban hành'),
     effectiveDate: cleanDateCandidate(input.effectiveDate, 'Ngày có hiệu lực'),
-    field: input.field || null,
-    source: input.source || 'api.dulieuphapluat.vn (WF07)',
-    sourceUrl: input.sourceUrl || null,
-    status: input.status || 'Chưa xác định',
-    summary: input.summary || null,
-    researchSummary: input.researchSummary || null,
+    field,
+    source,
+    sourceUrl,
+    status,
+    summary: cleanMetadataText(input.summary || '', 20000) || null,
+    researchSummary: cleanMetadataText(input.researchSummary || '', 20000) || null,
     keyChanges: JSON.stringify(Array.isArray(input.keyChanges) ? input.keyChanges : []),
-    researchContent: input.researchContent || null,
+    researchContent,
     researchSources: JSON.stringify(Array.isArray(input.researchSources) ? input.researchSources : []),
-    contentStatus: input.contentStatus || 'PREVIEW_ONLY',
-    content: input.content || null,
-    impactLevel: input.impactLevel || 'medium',
-    actionRequired: input.actionRequired || null,
+    contentStatus: cleanMetadataText(input.contentStatus || '', 30) || 'PREVIEW_ONLY',
+    content,
+    impactLevel,
+    actionRequired: cleanMetadataText(input.actionRequired || '', 10000) || null,
     affectedContractTypes: jsonArray(input.affectedContractTypes),
     affectedDemoContractIds: jsonArray(input.affectedDemoContractIds),
-    impactAssessment: input.impactAssessment || null,
+    impactAssessment: cleanMetadataText(input.impactAssessment || '', 20000) || null,
     apiPayload: input.apiPayload == null ? null : JSON.stringify(input.apiPayload),
   };
 }
@@ -188,8 +233,9 @@ async function fetchLegalApi(pathname, query) {
 
 function mapApiDocument(doc) {
   const asName = (value) => (typeof value === 'string' ? value : value?.name || '');
-  const content = [doc.content, doc.content_preview, doc.fulltext, doc.full_text, doc.text]
+  const rawContent = [doc.content, doc.content_preview, doc.fulltext, doc.full_text, doc.text]
     .find((value) => typeof value === 'string') || '';
+  const content = cleanExtractedLegalText(rawContent) || (rawContent.trim().length <= 600 ? rawContent.trim() : '');
   return {
     apiId: doc.id || '',
     code: doc.code || '',
@@ -334,56 +380,6 @@ function hasMatchingLegalTitle(value, title) {
   return matched >= threshold;
 }
 
-function cleanExtractedLegalText(value) {
-  const boilerplate = [
-    /^image\s*\d+\s*$/i,
-    /^cơ sở dữ liệu quốc gia về pháp luật$/i,
-    /^đơn vị chủ quản\s*:?$/i,
-    /^điện thoại\s*:?/i,
-    /^fax\s*:?/i,
-    /^địa chỉ\s*:?/i,
-    /^số 60 trần phú\b/i,
-    /^in bài viết$/i,
-    /^các bài viết khác$/i,
-    /^trang chủ$/i,
-    /^giới thiệu$/i,
-    /^tin tức(\s*[-–]\s*sự kiện)?$/i,
-    /^hỏi đáp(\s*pháp luật)?$/i,
-    /^liên hệ(\s*với chúng tôi)?$/i,
-    /^tìm kiếm(\s*nâng cao|\s*văn bản)?$/i,
-    /^đăng nhập(\s*tài khoản)?$/i,
-    /^đăng ký(\s*tài khoản)?$/i,
-    /^chia sẻ(\s*lên|\s*qua)?\s*(facebook|zalo|twitter|linkedin|email)?$/i,
-    /^(facebook|zalo|twitter|youtube|rss)$/i,
-    /^danh sách các bộ(\s*,\s*cơ quan ngang bộ)?$/i,
-    /^cổng thông tin điện tử\b/i,
-    /^cơ quan ban hành\s*:?$/i,
-    /^(văn bản liên quan|văn bản hết hiệu lực|văn bản cùng loại|tài liệu đính kèm)$/i,
-    /^(tải về|tải file đính kèm|tiếng việt|english|xem nhanh|thu gọn|mở rộng|lưu văn bản|theo dõi văn bản)$/i,
-    /^(hỗ trợ trực tuyến|bản quyền thuộc về|ghi rõ nguồn|văn phòng chính phủ)$/i,
-    /^(\[?(trang chủ|công báo|văn bản|tin tức|liên hệ|đăng nhập|chia sẻ)\]?(\([^)]*\))?\s*[\|•»›-]*\s*)+$/i,
-    /^[-•*]?\s*[\p{L}\s.]+\d{1,2}°\s*-\s*\d{1,2}°(?:\s*icon)?$/iu,
-    /^\d{1,2}°\s*-\s*\d{1,2}°\s*(?:icon)?$/i,
-    /^(?:xem cỡ chữ|đọc bài viết|in trang|cỡ chữ|tin tức liên quan|thông báo|liên kết website|cùng chuyên mục)/i,
-  ];
-  const lines = String(value || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\bImage\s+\d+\b/gi, ' ')
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter((line) => line && !boilerplate.some((pattern) => pattern.test(line)));
-  const uniqueLines = [];
-  const seen = new Set();
-  for (const line of lines) {
-    const key = line.toLocaleLowerCase('vi');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    uniqueLines.push(line);
-  }
-  return uniqueLines.join('\n').trim();
-}
-
 function limitWords(value, wordLimit) {
   const text = String(value || '').trim();
   const wordMatches = [...text.matchAll(/\S+/g)];
@@ -404,10 +400,17 @@ function parseVnDateFromText(labelRegex, text) {
 
 function inferLawField(text) {
   const lower = String(text || '').toLocaleLowerCase('vi');
-  if (/(lao động|tiền lương|bảo hiểm xã hội|công đoàn|nhân sự)/i.test(lower)) return 'Lao động & Tiền lương';
-  if (/(dữ liệu|điện tử|công nghệ|an ninh mạng|viễn thông)/i.test(lower)) return 'Công nghệ & Dữ liệu';
-  if (/(đất đai|bất động sản|nhà ở|xây dựng|kinh doanh bất động sản)/i.test(lower)) return 'Bất động sản & Đất đai';
-  if (/(thương mại|doanh nghiệp|đầu tư|thuế|dân sự|đấu thầu)/i.test(lower)) return 'Thương mại & Dịch vụ';
+  if (/(giao\s*thông|vận\s*tải|đường\s*bộ|đường\s*thủy|hàng\s*không|đường\s*sắt|phương\s*tiện|đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b|\bbgtvt\b)/i.test(lower)) {
+    return 'Thương mại & Dịch vụ';
+  }
+  if (/(dữ\s*liệu|công\s*nghệ|an\s*ninh\s*mạng|viễn\s*thông|chuyển\s*đổi\s*số|phần\s*mềm|máy\s*tính)/i.test(lower)) {
+    return 'Công nghệ & Dữ liệu';
+  }
+  if (/(thuế|hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|phí|lệ\s*phí)/i.test(lower)) return 'Thuế & Hóa đơn';
+  if (/(lao\s*động|tiền\s*lương|bảo\s*hiểm\s*xã\s*hội|công\s*đoàn|nhân\s*sự)/i.test(lower)) return 'Lao động & Tiền lương';
+  if (/(đất\s*đai|bất\s*động\s*sản|nhà\s*ở|xây\s*dựng|kinh\s*doanh\s*bất\s*động\s*sản)/i.test(lower)) return 'Bất động sản & Đất đai';
+  if (/(doanh\s*nghiệp|đầu\s*tư|dân\s*sự|đấu\s*thầu|phá\s*sản)/i.test(lower)) return 'Doanh nghiệp & Đầu tư';
+  if (/(thương\s*mại|dịch\s*vụ)/i.test(lower)) return 'Thương mại & Dịch vụ';
   return 'Pháp luật Việt Nam';
 }
 
@@ -746,10 +749,7 @@ async function ingestLawByApiDocId(apiDocId, userId, username = 'admin') {
   }
 
   const resolvedDoc = await resolveLegalDocumentById(cleanApiDocId);
-  const existing = await pool.query(
-    'SELECT id, code FROM laws WHERE COALESCE(user_id, \'\') = COALESCE($1, \'\') AND code = $2 LIMIT 1',
-    [userId || null, resolvedDoc.code],
-  );
+  const existing = await findDuplicateLaw(pool, userId, resolvedDoc.code);
   if (existing.rows.length) {
     return {
       status: 'ALREADY_STORED',
@@ -790,7 +790,9 @@ async function ingestLawByApiDocId(apiDocId, userId, username = 'admin') {
     apiPayload: resolvedDoc.apiPayload || null,
   });
 
-  const { rows } = await pool.query(
+  let rows;
+  try {
+    ({ rows } = await pool.query(
     `INSERT INTO laws (
        id, user_id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
        summary, research_summary, key_changes, research_content, research_sources, content_status, content,
@@ -810,7 +812,21 @@ async function ingestLawByApiDocId(apiDocId, userId, username = 'admin') {
       normalized.actionRequired, normalized.affectedContractTypes, normalized.affectedDemoContractIds,
       normalized.impactAssessment, normalized.apiPayload,
     ],
-  );
+    ));
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      const existingLaw = await findDuplicateLaw(pool, userId, normalized.code);
+      if (existingLaw.rows.length) {
+        return {
+          status: 'ALREADY_STORED',
+          lawId: existingLaw.rows[0].id,
+          lawCode: existingLaw.rows[0].code,
+        };
+      }
+      throw duplicateLawError(normalized.code);
+    }
+    throw error;
+  }
 
   await writeAuditLog(pool, 'WF07', 'LAW_INGESTED', 'SUCCESS', `Thu thập văn bản ${rows[0].code} qua WF07`, {
     lawId: rows[0].id,
@@ -938,12 +954,19 @@ function createLawsRouter() {
 
   router.get('/api/laws/:id/wf09-impacts', requireAuth, asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
-    const lawResult = await pool.query('SELECT id FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [req.params.id, userId]);
-    if (!lawResult.rows.length) {
-      throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
-    }
-    const [impactResult, scanResult] = await Promise.all([
-      pool.query(
+    const client = await pool.connect();
+    let lawResult;
+    let impactResult;
+    let scanResult;
+    try {
+      lawResult = await client.query('SELECT id FROM laws WHERE id = $1 AND ($2::text IS NULL OR user_id = $2)', [req.params.id, userId]);
+      if (!lawResult.rows.length) {
+        throw new HttpError(404, 'Không tìm thấy văn bản pháp luật.', 'LAW_NOT_FOUND');
+      }
+      // Sequential queries on one pooled client: avoids opening parallel
+      // connections per request (which saturated the pool and triggered
+      // "timeout exceeded when trying to connect" under UI polling).
+      impactResult = await client.query(
         `SELECT i.contract_id AS "contractId", c.title AS "contractTitle",
                 c.partner, c.type AS "contractType", c.stage, i.risk_level AS "riskLevel",
                 i.matched_clause AS "matchedClause", i.impact_assessment AS "impactAssessment",
@@ -954,8 +977,8 @@ function createLawsRouter() {
          WHERE i.law_id = $1
          ORDER BY CASE i.risk_level WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END, c.title`,
         [req.params.id],
-      ),
-      pool.query(
+      );
+      scanResult = await client.query(
         `SELECT created_at AS "scannedAt",
                 payload->>'totalContractsScanned' AS "totalContractsScanned",
                 payload->>'affectedContractsCount' AS "affectedContractsCount",
@@ -969,8 +992,10 @@ function createLawsRouter() {
          ORDER BY id DESC
          LIMIT 1`,
         [req.params.id],
-      ),
-    ]);
+      );
+    } finally {
+      client.release();
+    }
     const scan = scanResult.rows[0];
     res.json({
       success: true,
@@ -1196,7 +1221,7 @@ function createLawsRouter() {
           'TAVILY_SOURCE_CONTENT_REQUIRED',
         );
       }
-      const normalizedSource = law.research_content.normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+      const citationSource = cleanLegalText(law.research_content) || law.research_content;
       const validatedChanges = keyChanges.map((item, index) => {
         if (!item || typeof item !== 'object' || Array.isArray(item)) {
           throw new HttpError(400, `Điểm đáng chú ý ${index + 1} không hợp lệ.`, 'INVALID_KEY_CHANGE');
@@ -1205,11 +1230,10 @@ function createLawsRouter() {
         const change = typeof item.change === 'string' ? item.change.trim() : '';
         const note = typeof item.note === 'string' ? item.note.trim() : '';
         const citation = typeof item.citation === 'string' ? item.citation.trim() : '';
-        const normalizedCitation = citation.normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi');
         if (!clause || !change || !citation || citation.length < 10 || citation.length > 1200) {
           throw new HttpError(400, `Điểm đáng chú ý ${index + 1} thiếu căn cứ hoặc trường bắt buộc.`, 'INVALID_KEY_CHANGE');
         }
-        if (!normalizedSource.includes(normalizedCitation)) {
+        if (!isCitationFound(citation, citationSource)) {
           throw new HttpError(422, `Không xác minh được trích dẫn ở điểm đáng chú ý ${index + 1}.`, 'CITATION_NOT_FOUND');
         }
         return { clause, change, note, citation };
@@ -1331,7 +1355,11 @@ function createLawsRouter() {
     };
 
     const law = normalizeLaw(manualInput);
-    const { rows } = await pool.query(
+    const duplicate = await findDuplicateLaw(pool, userId, law.code);
+    if (duplicate.rows.length) throw duplicateLawError(law.code);
+    let rows;
+    try {
+      ({ rows } = await pool.query(
       `INSERT INTO laws (
          id, user_id, code, title, issuer, issue_date, effective_date,
          field, source, source_url, status, summary,
@@ -1354,7 +1382,11 @@ function createLawsRouter() {
         law.impactLevel, law.actionRequired, law.affectedContractTypes,
         law.affectedDemoContractIds, law.impactAssessment, law.apiPayload,
       ],
-    );
+      ));
+    } catch (error) {
+      if (isUniqueViolation(error)) throw duplicateLawError(law.code);
+      throw error;
+    }
     await writeAuditLog(pool, 'WF07', 'LAW_CREATED_MANUAL', 'SUCCESS', `Thêm văn bản pháp luật ${rows[0].code}`, {
       lawId: rows[0].id,
       by: req.user.username,
@@ -1366,20 +1398,17 @@ function createLawsRouter() {
     const userId = getScopeUserId(req);
     const law = normalizeLaw(req.body);
 
-    const dupCode = await pool.query(
-      'SELECT id FROM laws WHERE COALESCE(user_id, \'\') = COALESCE($1, \'\') AND code = $2 LIMIT 1',
-      [userId || null, law.code],
-    );
-    if (dupCode.rows.length) {
-      throw new HttpError(409, `Văn bản ${law.code} đã tồn tại trong kho dữ liệu.`, 'LAW_ALREADY_EXISTS');
-    }
+    const dupCode = await findDuplicateLaw(pool, userId, law.code);
+    if (dupCode.rows.length) throw duplicateLawError(law.code);
 
     const dupId = await pool.query('SELECT id, user_id FROM laws WHERE id = $1 LIMIT 1', [law.id]);
     if (dupId.rows.length) {
       law.id = `${String(law.id).slice(0, 50)}-${randomUUID().slice(0, 8)}`;
     }
 
-    const { rows } = await pool.query(
+    let rows;
+    try {
+      ({ rows } = await pool.query(
       `INSERT INTO laws (
          id, user_id, code, title, issuer, issue_date, effective_date, field, source, source_url, status,
          summary, research_summary, key_changes, research_content, research_sources, content_status, content,
@@ -1398,7 +1427,11 @@ function createLawsRouter() {
         law.researchSources, law.contentStatus, law.content, law.impactLevel, law.actionRequired,
         law.affectedContractTypes, law.affectedDemoContractIds, law.impactAssessment, law.apiPayload,
       ],
-    );
+      ));
+    } catch (error) {
+      if (isUniqueViolation(error)) throw duplicateLawError(law.code);
+      throw error;
+    }
     await writeAuditLog(pool, 'WF07', 'LAW_INGESTED', 'SUCCESS', `Thu thập văn bản pháp luật ${rows[0].code}`, {
       lawId: rows[0].id,
       by: req.user.username,
@@ -1419,8 +1452,14 @@ function createLawsRouter() {
     }
 
     const currentLaw = mapLaw(currentResult.rows[0]);
+    const ownerUserId = currentResult.rows[0].user_id || null;
     const law = normalizeLaw({ ...currentLaw, ...req.body, id: req.params.id });
-    const { rows } = await pool.query(
+    const duplicate = await findDuplicateLaw(pool, ownerUserId, law.code, req.params.id);
+    if (duplicate.rows.length) throw duplicateLawError(law.code);
+
+    let rows;
+    try {
+      ({ rows } = await pool.query(
       `UPDATE laws SET
          code = $2, title = $3, issuer = $4, issue_date = $5, effective_date = $6, field = $7,
          source = $8, source_url = $9, status = $10, summary = $11, research_summary = $12,
@@ -1437,7 +1476,11 @@ function createLawsRouter() {
         law.researchSources, law.contentStatus, law.content, law.impactLevel, law.actionRequired,
         law.affectedContractTypes, law.affectedDemoContractIds, law.impactAssessment, law.apiPayload,
       ],
-    );
+      ));
+    } catch (error) {
+      if (isUniqueViolation(error)) throw duplicateLawError(law.code);
+      throw error;
+    }
     res.json(mapLaw(rows[0]));
   }));
 

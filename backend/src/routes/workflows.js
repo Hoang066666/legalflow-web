@@ -427,7 +427,13 @@ function createWorkflowsRouter() {
     const payload = userId && !req.user.isService
       ? { ...bodyObj, userId }
       : { ...(userId ? { userId } : {}), ...bodyObj };
-    const requestedTimeout = Math.min(Math.max(Number(req.query.timeoutMs) || 90000, 5000), 180000);
+    const timeoutConfig = code === 'WF08'
+      ? { defaultMs: 180000, maxMs: 240000 }
+      : { defaultMs: 90000, maxMs: 180000 };
+    const requestedTimeout = Math.min(
+      Math.max(Number(req.query.timeoutMs) || timeoutConfig.defaultMs, 5000),
+      timeoutConfig.maxMs,
+    );
     const timeoutMs = process.env.VERCEL ? Math.min(requestedTimeout, 45000) : requestedTimeout;
     const runId = `run-${randomUUID().slice(0, 12)}`;
     const startedMs = Date.now();

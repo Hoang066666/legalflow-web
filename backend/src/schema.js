@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { pool } = require('./db');
+const { cleanLegalText } = require('./legalTextCleaner');
 
 const DEFAULT_CRITERIA = [
   {
@@ -489,7 +490,7 @@ async function ensureSchema() {
       research_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
       content_status VARCHAR(30) NOT NULL DEFAULT 'PREVIEW_ONLY',
       content TEXT,
-      impact_level VARCHAR(20) NOT NULL DEFAULT 'medium',
+      impact_level VARCHAR(20) NOT NULL DEFAULT 'unassessed',
       action_required TEXT,
       affected_contract_types JSONB NOT NULL DEFAULT '[]'::jsonb,
       affected_demo_contract_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -510,13 +511,14 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS research_content TEXT,
       ADD COLUMN IF NOT EXISTS research_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS content_status VARCHAR(30) NOT NULL DEFAULT 'PREVIEW_ONLY',
-      ADD COLUMN IF NOT EXISTS impact_level VARCHAR(20) NOT NULL DEFAULT 'medium',
+      ADD COLUMN IF NOT EXISTS impact_level VARCHAR(20) NOT NULL DEFAULT 'unassessed',
       ADD COLUMN IF NOT EXISTS action_required TEXT,
       ADD COLUMN IF NOT EXISTS affected_contract_types JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS affected_demo_contract_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS impact_assessment TEXT,
       ADD COLUMN IF NOT EXISTS api_payload JSONB
   `);
+  await pool.query("ALTER TABLE laws ALTER COLUMN impact_level SET DEFAULT 'unassessed'");
   await pool.query('ALTER TABLE laws DROP CONSTRAINT IF EXISTS laws_code_key');
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_laws_user_code ON laws (COALESCE(user_id, ''), code)");
   await pool.query('CREATE INDEX IF NOT EXISTS idx_laws_user_id ON laws(user_id)');
@@ -896,10 +898,52 @@ async function ensureSchema() {
   await seedDefaultUsers();
   await seedDefaultTemplates();
   await seedDefaultCriteria();
+  await cleanStoredLaws();
+}
+
+async function cleanStoredLaws() {
+  const { rows } = await pool.query(
+    'SELECT id, content, research_content, content_status FROM laws ORDER BY id',
+  );
+  let updatedCount = 0;
+
+  for (const row of rows) {
+    const originalContent = typeof row.content === 'string' ? row.content : '';
+    const originalResearch = typeof row.research_content === 'string' ? row.research_content : '';
+    const cleanedContent = cleanLegalText(originalContent);
+    const cleanedResearch = cleanLegalText(originalResearch);
+    const contentChanged = cleanedContent !== originalContent.trim();
+    const researchChanged = cleanedResearch !== originalResearch.trim();
+    if (!contentChanged && !researchChanged) continue;
+
+    const nextContent = cleanedContent || null;
+    const nextResearch = cleanedResearch || null;
+    let nextStatus = row.content_status || 'PREVIEW_ONLY';
+    const extractedStatuses = new Set(['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS', 'SEARCH_RAW_CONTENT']);
+
+    if (!nextResearch || nextResearch.length < 100) {
+      if (extractedStatuses.has(nextStatus)) nextStatus = 'PREVIEW_ONLY';
+    } else if (researchChanged && !extractedStatuses.has(nextStatus)) {
+      // Dirty research cleaned down to a genuine legal body (e.g. 713/QD-UBND)
+      // becomes usable for WF08 summaries.
+      nextStatus = 'TAVILY_EXTRACTED';
+    }
+
+    await pool.query(
+      `UPDATE laws
+       SET content = $2, research_content = $3, content_status = $4, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [row.id, nextContent, nextResearch, nextStatus],
+    );
+    updatedCount += 1;
+  }
+
+  return updatedCount;
 }
 
 module.exports = {
   ensureSchema,
+  cleanStoredLaws,
   seedDemoDeclarations,
   hashPassword,
   verifyPassword,
