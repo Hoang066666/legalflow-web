@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { pool, HttpError, parseJson, writeAuditLog } = require('./db');
-const { callAiEndpoint } = require('./aiClient');
+const { callAiEndpoint, getWf08TimeoutMs } = require('./aiClient');
+const { isCitationFound } = require('./citationMatcher');
 
 const AI_WORKFLOW_CODES = new Set([
   'WF01', 'WF02', 'WF03', 'WF04', 'WF05', 'WF06',
@@ -649,9 +650,8 @@ async function runWf08(payload, userId, username) {
     text: sourceText,
     law_title: law.title || '',
     law_code: law.code || '',
-  });
+  }, getWf08TimeoutMs());
 
-  const normalizedSource = sourceText.normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi');
   const validatedChanges = (Array.isArray(data.keyChanges) ? data.keyChanges : [])
     .map((k) => ({
       clause: String(k.clause || 'Điều khoản').slice(0, 160),
@@ -659,7 +659,7 @@ async function runWf08(payload, userId, username) {
       note: String(k.note || '').slice(0, 2000),
       citation: String(k.citation || '').slice(0, 1200),
     }))
-    .filter((k) => k.citation.length >= 10 && normalizedSource.includes(k.citation.normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('vi')));
+    .filter((k) => k.citation.length >= 10 && isCitationFound(k.citation, sourceText));
 
   const summary = String(data.summary || '').trim();
   if (summary.length < 30) {
