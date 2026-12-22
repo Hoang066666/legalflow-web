@@ -144,6 +144,8 @@ def build_chatbot_intent_dataset(seed: int = 42, data_dir: Path | None = None) -
             "{doc} có lỗi hay rủi ro gì nghiêm trọng nhất?",
             "Kiểm tra giúp tôi các điểm bất lợi và sai sót trong {doc}.",
             "Có phát hiện mức phạt vượt 8% hay mâu thuẫn số tiền trong {doc} không?",
+            "Trong {doc} có chỗ nào tiền bằng chữ khác hoặc mâu thuẫn với số tiền bằng số không?",
+            "Kiểm tra xem đơn giá bằng chữ và đơn giá bằng số trong {doc} có chênh lệch hay sai khác nhau không.",
             "{doc} có vi phạm quyền khởi kiện tòa án hay thiếu mã số thuế không?",
             "Rà soát rủi ro cho {doc} và liệt kê dòng bị lỗi cao nhất.",
             "Hợp đồng vừa upload có bẫy pháp lý hoặc mâu thuẫn ngày hiệu lực/VAT không?",
@@ -157,6 +159,8 @@ def build_chatbot_intent_dataset(seed: int = 42, data_dir: Path | None = None) -
             "Giải thích giúp tôi nội dung {cl} đang ghi gì và báo trước bao nhiêu ngày.",
             "{cl} nằm ở điều thứ mấy của {doc} và viết thế nào?",
             "Mức tiền đặt cọc hoặc thời gian báo trước của {cl} trong {doc} ở đoạn nào?",
+            "Quy định về giải quyết tranh chấp bằng trọng tài VIAC hay Tòa án trong {doc} ở mục nào?",
+            "Giải thích điều khoản giải quyết bất đồng qua trọng tài hoặc tòa án trong {doc}.",
         ],
         "CONTRACT_SUMMARY": [
             "Tóm tắt nhanh nội dung chính của {doc} giúp tôi.",
@@ -201,7 +205,11 @@ def build_chatbot_intent_dataset(seed: int = 42, data_dir: Path | None = None) -
             "Quét kiểm tra ảnh hưởng của {law} lên toàn bộ danh mục hợp đồng đang hiệu lực.",
             "Tóm lược văn bản quy phạm pháp luật trong kho kèm trích dẫn nguyên văn điều luật.",
             "Hợp đồng nào bị vướng quy định mới hoặc chịu rủi ro cao khi đối chiếu {law}?",
-            "Kiểm tra xem {doc} có xung đột với {law} vừa nạp không.",
+            "Kiểm tra xem {doc} có xung đột hay vi phạm {law} vừa nạp không.",
+            "Điều khoản bảo mật và không thu thập lưu trữ dữ liệu khách hàng trong {doc} có vi phạm {law} không?",
+            "Đối chiếu nội dung không lưu dữ liệu cá nhân trong {doc} với {law} xem có hợp lệ không.",
+            "Quy định {law} vừa ban hành có gây xung đột với điều khoản xuất hóa đơn hay thanh toán hiện tại không?",
+            "So sánh thông tư thuế mới hoặc văn bản luật với {cl} hiện tại trong {doc} xem có điểm nào trái luật.",
         ],
         "ALERTS_DECLARATIONS": [
             "Hiện tại hệ thống đang có những cảnh báo đỏ khẩn cấp (CRITICAL) nào trong {per}?",
@@ -236,7 +244,7 @@ def build_chatbot_intent_dataset(seed: int = 42, data_dir: Path | None = None) -
     }
     samples: list[dict[str, str]] = []
     for intent, pats in intent_patterns.items():
-        samples.extend(_expand_chat_samples(pats, intent, 65, rng))
+        samples.extend(_expand_chat_samples(pats, intent, 75, rng))
     rng.shuffle(samples)
 
     if data_dir is not None:

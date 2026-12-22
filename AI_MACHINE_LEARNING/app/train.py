@@ -230,17 +230,33 @@ def _train_and_benchmark_task(
                 },
             }
 
-    # Build precomputed full matrix for 5-fold CV, then fit clean end-to-end Pipeline
-    if best_mode == "tfidf":
-        X_full = _build_feature_union("tfidf").fit_transform(texts)
-    elif best_mode == "e5_onnx":
-        X_full = X_e5_train_all
-    else:
-        X_tfidf_full = _build_feature_union("tfidf").fit_transform(texts)
-        X_full = hstack([X_tfidf_full, csr_matrix(X_e5_train_all * 1.6)]).tocsr()
-
+    # 5-fold CV khong ro ri du lieu (fit TF-IDF ben trong tung fold; E5 ONNX la pretrained dong bang)
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    cv_scores = cross_val_score(_build_classifier(), X_full, labels, cv=cv, scoring="f1_macro")
+    if best_mode == "tfidf":
+        cv_scores = cross_val_score(
+            Pipeline([("features", _build_feature_union("tfidf")), ("clf", _build_classifier())]),
+            texts,
+            labels,
+            cv=cv,
+            scoring="f1_macro",
+        )
+    elif best_mode == "e5_onnx":
+        cv_scores = cross_val_score(_build_classifier(), X_e5_train_all, labels, cv=cv, scoring="f1_macro")
+    else:
+        assert X_e5_train_all is not None
+        fold_scores: list[float] = []
+        labels_arr = np.array(labels)
+        for tr_idx, va_idx in cv.split(texts, labels_arr):
+            tfidf_fold = _build_feature_union("tfidf")
+            X_tr_tf = tfidf_fold.fit_transform([texts[i] for i in tr_idx])
+            X_va_tf = tfidf_fold.transform([texts[i] for i in va_idx])
+            X_tr_fold = hstack([X_tr_tf, csr_matrix(X_e5_train_all[tr_idx] * 1.6)]).tocsr()
+            X_va_fold = hstack([X_va_tf, csr_matrix(X_e5_train_all[va_idx] * 1.6)]).tocsr()
+            fold_clf = _build_classifier()
+            fold_clf.fit(X_tr_fold, labels_arr[tr_idx])
+            preds_fold = fold_clf.predict(X_va_fold)
+            fold_scores.append(float(f1_score(labels_arr[va_idx], preds_fold, average="macro")))
+        cv_scores = np.array(fold_scores, dtype=np.float64)
 
     final_pipe = Pipeline([("features", _build_feature_union(best_mode)), ("clf", _build_classifier())])
     final_pipe.fit(texts, labels)

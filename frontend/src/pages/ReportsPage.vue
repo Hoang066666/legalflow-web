@@ -29,8 +29,9 @@ import {
   autoAggregateAlertsFromWorkflows,
   calculateExecutiveSummary
 } from '../data/reports.js';
-import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
+import { apiRequest, executeWorkflow, canEditFinance, authState } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
+import { todayVN } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: {
@@ -39,7 +40,7 @@ const props = defineProps({
   },
   today: {
     type: String,
-    default: () => new Date().toISOString().slice(0, 10)
+    default: () => todayVN()
   }
 });
 
@@ -164,7 +165,11 @@ async function syncFromBackend(silent = false) {
 let reportPollTimer = null;
 onMounted(() => {
   syncFromBackend();
-  reportPollTimer = setInterval(() => syncFromBackend(true), 8000);
+  reportPollTimer = setInterval(() => {
+    if (!document.hidden && !isAggregating.value && !isCreatingAlert.value && !isSavingEditAlert.value) {
+      syncFromBackend(true);
+    }
+  }, 8000);
 });
 
 onUnmounted(() => {
@@ -502,7 +507,7 @@ const FUNNEL_BLUEPRINT = [
 const convergenceSources = computed(() => {
   return FUNNEL_BLUEPRINT.map(src => {
     const items = alerts.value.filter(a => a.source === src.id);
-    const openItems = items.filter(a => a.status !== 'resolved');
+    const openItems = items.filter(a => !['resolved', 'dismissed'].includes(a.status));
     const criticalCount = openItems.filter(a => a.severity === 'critical').length;
     return {
       ...src,
@@ -520,7 +525,7 @@ function toggleFunnelSource(sourceId) {
 const derivedActionPlan = computed(() => {
   if (aiActionPlan.value.length) return aiActionPlan.value;
   return alerts.value
-    .filter(a => a.status !== 'resolved' && (a.severity === 'critical' || a.severity === 'warning'))
+    .filter(a => !['resolved', 'dismissed'].includes(a.status) && (a.severity === 'critical' || a.severity === 'warning'))
     .slice(0, 8)
     .map(a => ({
       title: `[${a.contractTitle}] ${a.title}`,
@@ -600,7 +605,7 @@ function printReport() {
         </button>
       </div>
       <p v-else class="muted" style="font-size: 11px; margin: 10px 0 0;">
-        Chế độ chỉ xem: chỉ vai trò Kế toán, Pháp chế hoặc Quản trị viên mới có quyền xử lý hoặc tạo cảnh báo.
+        Chế độ chỉ xem: tài khoản hiện tại chỉ được xem và không có quyền xử lý hoặc tạo cảnh báo.
       </p>
 
       <!-- Banner thông báo & Lỗi -->
@@ -761,6 +766,7 @@ function printReport() {
             <option value="new">Mới phát hiện</option>
             <option value="in_progress">Đang xử lý</option>
             <option value="resolved">Đã khắc phục</option>
+            <option value="dismissed">Đã bỏ qua</option>
           </select>
 
           <button
@@ -797,7 +803,7 @@ function printReport() {
             'sev-critical': alt.severity === 'critical',
             'sev-warning': alt.severity === 'warning',
             'sev-info': alt.severity === 'info',
-            'is-resolved': alt.status === 'resolved'
+            'is-resolved': alt.status === 'resolved' || alt.status === 'dismissed'
           }"
         >
           <div class="alert-card-top">
@@ -828,7 +834,7 @@ function printReport() {
 
               <!-- Badge trạng thái giải quyết -->
               <span class="status-tag" :class="'status-' + alt.status">
-                {{ alt.status === 'new' ? 'Mới phát hiện' : (alt.status === 'in_progress' ? 'Đang xử lý' : 'Đã giải quyết') }}
+                {{ alt.status === 'new' ? 'Mới phát hiện' : (alt.status === 'in_progress' ? 'Đang xử lý' : (alt.status === 'dismissed' ? 'Đã bỏ qua' : 'Đã giải quyết')) }}
               </span>
             </div>
 
@@ -895,6 +901,14 @@ function printReport() {
               >
                 <CheckCircle2 :size="13" /> Đã khắc phục
               </button>
+              <button
+                class="btn-status-toggle"
+                :class="{ active: alt.status === 'dismissed' }"
+                :disabled="!canEditFinance"
+                @click="setAlertStatus(alt, 'dismissed')"
+              >
+                Bỏ qua
+              </button>
             </div>
 
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -938,7 +952,7 @@ function printReport() {
           <div class="header-left">
             <div class="org-name">LEGALFLOW ENTERPRISE SYSTEM</div>
             <div class="sub-org">PHÒNG PHÁP CHẾ & QUẢN TRỊ RỦI RO HỢP ĐỒNG</div>
-            <div class="doc-code">Số: 12/BC-PC/2026</div>
+            <div class="doc-code">Số: {{ today.split('-')[1] || '01' }}/BC-PC/{{ today.split('-')[0] || '2026' }}</div>
           </div>
           <div class="header-right">
             <div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b></div>
@@ -951,7 +965,7 @@ function printReport() {
           <h1 class="dossier-title">BÁO CÁO ĐIỀU HÀNH TỔNG HỢP</h1>
           <h2 class="dossier-subtitle">RÀ SOÁT RỦI RO PHÁP LÝ & TIẾN ĐỘ THỜI HẠN DANH MỤC HỢP ĐỒNG</h2>
           <div class="dossier-meta">
-            <span><b>Người lập báo cáo:</b> Bộ phận Pháp chế & Quản lý Tuân thủ</span>
+            <span><b>Người lập báo cáo:</b> {{ authState.user?.fullName || authState.user?.username || 'Bộ phận Pháp chế & Quản lý Tuân thủ' }}</span>
             <span><b>Kính gửi:</b> Ban Giám đốc & Hội đồng Quản trị</span>
           </div>
         </div>
@@ -1028,7 +1042,7 @@ function printReport() {
                 <td class="text-risk font-bold">{{ a.financialRisk || '—' }}</td>
                 <td>
                   <span class="status-tag" :class="'status-' + a.status">
-                    {{ a.status === 'new' ? 'Mới' : (a.status === 'in_progress' ? 'Đang xử lý' : 'Đã xong') }}
+                    {{ a.status === 'new' ? 'Mới' : (a.status === 'in_progress' ? 'Đang xử lý' : (a.status === 'dismissed' ? 'Đã bỏ qua' : 'Đã xong')) }}
                   </span>
                 </td>
               </tr>
@@ -1185,6 +1199,7 @@ function printReport() {
                   <option value="new">Mới phát hiện</option>
                   <option value="in_progress">Đang xử lý</option>
                   <option value="resolved">Đã khắc phục</option>
+                  <option value="dismissed">Đã bỏ qua</option>
                 </select>
               </label>
             </div>
@@ -1555,6 +1570,12 @@ function printReport() {
   background: rgba(16, 185, 129, 0.14);
   color: #16a34a;
   border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.status-dismissed {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--color-text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
 .alert-time {

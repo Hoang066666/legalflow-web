@@ -217,9 +217,11 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
  */
 export function calculateExecutiveSummary(contracts = [], alerts = [], obligations = []) {
   const totalContracts = contracts.length;
-  const criticalCount = alerts.filter(a => a.severity === 'critical' && a.status !== 'resolved').length;
-  const warningCount = alerts.filter(a => a.severity === 'warning' && a.status !== 'resolved').length;
+  const isClosed = (a) => ['resolved', 'dismissed'].includes(a.status);
+  const criticalCount = alerts.filter(a => a.severity === 'critical' && !isClosed(a)).length;
+  const warningCount = alerts.filter(a => a.severity === 'warning' && !isClosed(a)).length;
   const resolvedCount = alerts.filter(a => a.status === 'resolved').length;
+  const dismissedCount = alerts.filter(a => a.status === 'dismissed').length;
   const inProgressCount = alerts.filter(a => a.status === 'in_progress').length;
 
   // Tính điểm sức khỏe danh mục: 100 - (critical * 15) - (warning * 5)
@@ -237,7 +239,7 @@ export function calculateExecutiveSummary(contracts = [], alerts = [], obligatio
   }
 
   // Danh sách các hợp đồng bị ảnh hưởng
-  const affectedContractIds = new Set(alerts.filter(a => a.status !== 'resolved').map(a => a.contractId));
+  const affectedContractIds = new Set(alerts.filter(a => !isClosed(a)).map(a => a.contractId));
 
   return {
     totalContracts,
@@ -245,6 +247,7 @@ export function calculateExecutiveSummary(contracts = [], alerts = [], obligatio
     warningCount,
     inProgressCount,
     resolvedCount,
+    dismissedCount,
     totalAlerts: alerts.length,
     healthScore,
     healthStatus,

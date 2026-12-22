@@ -776,10 +776,11 @@ def generate_portfolio_executive_report(
 ) -> dict[str, Any]:
     """WF12: Tinh Health Score danh muc hop dong & tong hop bao cao dieu hanh + ke hoach 30 ngay."""
     total_contracts = len(contracts)
-    active_alerts = [a for a in alerts if str(a.get("status", "new")).lower() != "resolved"]
+    active_alerts = [a for a in alerts if str(a.get("status", "new")).lower() not in {"resolved", "dismissed"}]
     critical_count = sum(1 for a in active_alerts if str(a.get("severity", "")).lower() == "critical")
     warning_count = sum(1 for a in active_alerts if str(a.get("severity", "")).lower() == "warning")
     resolved_count = sum(1 for a in alerts if str(a.get("status", "")).lower() == "resolved")
+    dismissed_count = sum(1 for a in alerts if str(a.get("status", "")).lower() == "dismissed")
 
     health_score = max(10, min(100, round(100 - (critical_count * 15 + warning_count * 5))))
     if critical_count > 0 or health_score < 70:
@@ -816,6 +817,7 @@ def generate_portfolio_executive_report(
             "criticalCount": critical_count,
             "warningCount": warning_count,
             "resolvedCount": resolved_count,
+            "dismissedCount": dismissed_count,
             "healthScore": health_score,
             "healthStatus": health_status,
         },

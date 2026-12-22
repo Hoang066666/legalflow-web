@@ -756,7 +756,7 @@ async function ensureSchema() {
       legal_basis TEXT,
       recommendation TEXT,
       assigned_to VARCHAR(100),
-      status VARCHAR(50) DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved')),
+      status VARCHAR(50) DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved', 'dismissed')),
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -767,6 +767,23 @@ async function ensureSchema() {
       ADD COLUMN IF NOT EXISTS description TEXT
   `);
   await pool.query('ALTER TABLE contract_alerts DROP CONSTRAINT IF EXISTS contract_alerts_alert_id_key');
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'contract_alerts'::regclass
+          AND conname = 'contract_alerts_status_check'
+          AND pg_get_constraintdef(oid) ILIKE '%dismissed%'
+      ) THEN
+        ALTER TABLE contract_alerts DROP CONSTRAINT IF EXISTS contract_alerts_status_check;
+        ALTER TABLE contract_alerts ADD CONSTRAINT contract_alerts_status_check
+          CHECK (status IN ('new', 'in_progress', 'resolved', 'dismissed'));
+      END IF;
+    EXCEPTION WHEN duplicate_object THEN
+      NULL;
+    END $$;
+  `);
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_contract_alerts_user_alert_id ON contract_alerts (COALESCE(user_id, ''), alert_id)");
   await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_alerts_user_id ON contract_alerts(user_id)');
 

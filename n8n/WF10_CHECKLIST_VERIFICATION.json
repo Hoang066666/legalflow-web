@@ -32,7 +32,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Bước 02: Chuẩn hóa dữ liệu hợp đồng gửi từ giao diện hoặc mặc định 'demo-1'\nconst raw = $input.first()?.json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\nconst userId = String(body.userId || body.user_id || raw.headers?.['x-legalflow-user-id'] || '').trim();\nconst contractId = String(body.contractId || body.id || 'demo-1').trim();\nconst hasPayload = Boolean(body.title || body.content);\n\nreturn [{\n  json: {\n    userId,\n    contractId,\n    title: String(body.title || ''),\n    partner: String(body.partner || 'Đối tác'),\n    type: String(body.type || 'Dịch vụ'),\n    stage: String(body.stage || 'draft'),\n    startDate: String(body.start || body.start_date || ''),\n    endDate: String(body.end || body.end_date || ''),\n    content: String(body.content || ''),\n    customCriteria: Array.isArray(body.criteria) ? body.criteria : [],\n    hasPayload\n  }\n}];"
+        "jsCode": "// Bước 02: Chuẩn hóa dữ liệu hợp đồng gửi từ giao diện hoặc mặc định 'demo-1'\nconst raw = $input.first()?.json || {};\nconst expectedWebhookSecret = (typeof $env !== 'undefined' && $env.N8N_WEBHOOK_SECRET) ? String($env.N8N_WEBHOOK_SECRET).trim() : '';\nif (expectedWebhookSecret && raw.headers) {\n  const providedSecret = String(raw.headers['x-n8n-webhook-secret'] || raw.headers['X-N8N-Webhook-Secret'] || '').trim();\n  if (providedSecret !== expectedWebhookSecret) {\n    throw new Error('403 FORBIDDEN: Invalid or missing x-n8n-webhook-secret');\n  }\n}\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\nconst userId = String(body.userId || body.user_id || raw.headers?.['x-legalflow-user-id'] || '').trim();\nconst contractId = String(body.contractId || body.id || 'demo-1').trim();\nconst hasPayload = Boolean(body.title || body.content);\n\nreturn [{\n  json: {\n    userId,\n    contractId,\n    title: String(body.title || ''),\n    partner: String(body.partner || 'Đối tác'),\n    type: String(body.type || 'Dịch vụ'),\n    stage: String(body.stage || 'draft'),\n    startDate: String(body.start || body.start_date || ''),\n    endDate: String(body.end || body.end_date || ''),\n    content: String(body.content || ''),\n    customCriteria: Array.isArray(body.criteria) ? body.criteria : [],\n    hasPayload\n  }\n}];"
       },
       "id": "wf10-node-02",
       "name": "Bước 02 - Code (Nhận & Chuẩn hóa Payload UI)",
@@ -220,7 +220,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://127.0.0.1:5678/webhook/wf12-alert-ingestion",
+        "url": "={{ ($env.N8N_INTERNAL_WEBHOOK_BASE || $env.N8N_WEBHOOK_URL || 'http://127.0.0.1:5678').replace(/\\/+$/, '') + '/webhook/wf12-alert-ingestion' }}",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 from typing import Iterable
@@ -36,7 +37,8 @@ class _E5Runtime:
     def __init__(self, model_dir: Path | str | None = None):
         onnx_path, tok_path = ensure_e5_onnx_files(model_dir)
         self.tokenizer = Tokenizer.from_file(str(tok_path))
-        self.tokenizer.enable_truncation(max_length=160)
+        max_len = min(max(int(os.getenv("E5_MAX_LENGTH", "256")), 160), 512)
+        self.tokenizer.enable_truncation(max_length=max_len)
         self.tokenizer.enable_padding(pad_id=1, pad_token="<pad>")
 
         opts = ort.SessionOptions()

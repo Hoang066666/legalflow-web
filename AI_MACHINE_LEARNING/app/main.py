@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import secrets
 import time
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -202,6 +204,8 @@ class ScopedChatInput(BaseModel):
     contract_text: str = Field(default="", max_length=100000)
     contract_title: str = Field(default="", max_length=300)
     law_text: str = Field(default="", max_length=100000)
+    law_code: str = Field(default="", max_length=120)
+    law_title: str = Field(default="", max_length=300)
     contracts: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     alerts: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
     declarations: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
@@ -289,10 +293,34 @@ def _append_custom_samples(data_dir: Path, task: str, items: list[dict[str, str]
     return added, {k: len(v) for k, v in bucket.items()}
 
 
+def _resolve_admin_token(explicit_token: str | None = None) -> str:
+    """Lay token quan tri AI Studio tu tham so, bien moi truong, file .env hoac sinh token tam an toan."""
+    if explicit_token is not None and explicit_token.strip():
+        return explicit_token.strip()
+    env_tok = (os.getenv("AI_ADMIN_TOKEN") or os.getenv("INTERNAL_API_SECRET") or "").strip()
+    if env_tok:
+        return env_tok
+    root_env = Path(__file__).resolve().parent.parent.parent / ".env"
+    if root_env.exists():
+        for raw_line in root_env.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() in {"AI_ADMIN_TOKEN", "INTERNAL_API_SECRET"}:
+                val = v.strip().strip('"').strip("'")
+                if val:
+                    return val
+    ephemeral = f"lf_adm_{secrets.token_urlsafe(24)}"
+    print("[AI Studio Security] Chưa cấu hình AI_ADMIN_TOKEN/INTERNAL_API_SECRET; đã tạo token tạm cho phiên hiện tại.")
+    return ephemeral
+
+
 def create_app(
     *,
     db_path: Path | str | None = None,
     models_dir: Path | str | None = None,
+    admin_token: str | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="LegalFlow AI Machine Learning Service",
@@ -308,11 +336,33 @@ def create_app(
 
     store = ApiKeyStore(db_path=db_path)
     engine = LegalFlowAIEngine(models_dir=models_dir)
+    expected_admin_token = _resolve_admin_token(admin_token)
     app.state.store = store
     app.state.engine = engine
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    def require_admin_auth(
+        authorization: str | None = Header(default=None),
+        x_admin_key: str | None = Header(default=None),
+        x_legalflow_internal_key: str | None = Header(default=None),
+    ) -> None:
+        token = ""
+        if x_admin_key and x_admin_key.strip():
+            token = x_admin_key.strip()
+        elif x_legalflow_internal_key and x_legalflow_internal_key.strip():
+            token = x_legalflow_internal_key.strip()
+        elif authorization and authorization.lower().startswith("bearer "):
+            token = authorization[7:].strip()
+
+        if not token:
+            raise HTTPException(
+                status_code=401,
+                detail="Thiếu khóa quản trị AI Studio (header X-Admin-Key hoặc Authorization: Bearer ...).",
+            )
+        if not secrets.compare_digest(token, expected_admin_token):
+            raise HTTPException(status_code=403, detail="Khóa quản trị AI Studio không hợp lệ.")
 
     def require_api_key(
         request: Request,
@@ -591,6 +641,8 @@ def create_app(
                 contract_text=payload.contract_text,
                 contract_title=payload.contract_title,
                 law_text=payload.law_text,
+                law_code=payload.law_code,
+                law_title=payload.law_title,
                 contracts=payload.contracts,
                 alerts=payload.alerts,
                 declarations=payload.declarations,
@@ -656,9 +708,9 @@ def create_app(
             "usage": {"latency_ms": round(ms, 2)},
         }
 
-    # --- Web UI Admin Endpoints ---
+    # --- Web UI Admin Endpoints (Bat buoc xac thuc Admin Token) ---
     @app.get("/admin/metrics")
-    def admin_metrics():
+    def admin_metrics(_: None = Depends(require_admin_auth)):
         bucket = _read_custom_bucket(DATA_DIR)
         custom_counts = {k: len(v) for k, v in bucket.items()}
         return {
@@ -679,7 +731,7 @@ def create_app(
         }
 
     @app.get("/admin/sample-contract")
-    def admin_sample_contract():
+    def admin_sample_contract(_: None = Depends(require_admin_auth)):
         sample_contracts = [
             {"id": "HD-01", "title": "Hợp đồng Thuê mặt bằng Cầu Giấy", "content": SAMPLE_CONTRACT_TEXT},
             {"id": "HD-02", "title": "Hợp đồng Dịch vụ Phần mềm SaaS", "content": SAMPLE_CONTRACT_V2_TEXT},
@@ -724,34 +776,34 @@ def create_app(
         }
 
     @app.get("/admin/keys")
-    def admin_list_keys():
+    def admin_list_keys(_: None = Depends(require_admin_auth)):
         return {"keys": store.list_keys()}
 
     @app.post("/admin/keys")
-    def admin_create_key(payload: CreateKeyInput):
+    def admin_create_key(payload: CreateKeyInput, _: None = Depends(require_admin_auth)):
         created = store.create_key(payload.name, payload.rate_limit_per_min)
         return {"ok": True, "key": created}
 
     @app.patch("/admin/keys/{key_id}")
-    def admin_toggle_key(key_id: int, payload: ToggleKeyInput):
+    def admin_toggle_key(key_id: int, payload: ToggleKeyInput, _: None = Depends(require_admin_auth)):
         updated = store.set_key_active(key_id, payload.is_active)
         if not updated:
             raise HTTPException(status_code=404, detail="Không tìm thấy API Key.")
         return {"ok": True, "key": updated}
 
     @app.delete("/admin/keys/{key_id}")
-    def admin_delete_key(key_id: int):
+    def admin_delete_key(key_id: int, _: None = Depends(require_admin_auth)):
         ok = store.delete_key(key_id)
         if not ok:
             raise HTTPException(status_code=404, detail="Không tìm thấy API Key.")
         return {"ok": True}
 
     @app.get("/admin/logs")
-    def admin_logs(limit: int = 40):
+    def admin_logs(limit: int = 40, _: None = Depends(require_admin_auth)):
         return {"logs": store.get_recent_logs(limit)}
 
     @app.post("/admin/playground")
-    def admin_playground(payload: PlaygroundInput):
+    def admin_playground(payload: PlaygroundInput, _: None = Depends(require_admin_auth)):
         t0 = time.perf_counter()
         try:
             if payload.task == "wf01_ingest":
@@ -851,7 +903,7 @@ def create_app(
         return {"ok": True, "task": payload.task, "latencyMs": round(ms, 2), "data": data}
 
     @app.post("/admin/chat")
-    def admin_chat(payload: ScopedChatInput):
+    def admin_chat(payload: ScopedChatInput, _: None = Depends(require_admin_auth)):
         t0 = time.perf_counter()
         try:
             data = engine.chat_assistant(
@@ -859,6 +911,8 @@ def create_app(
                 contract_text=payload.contract_text,
                 contract_title=payload.contract_title,
                 law_text=payload.law_text,
+                law_code=payload.law_code,
+                law_title=payload.law_title,
                 contracts=payload.contracts,
                 alerts=payload.alerts,
                 declarations=payload.declarations,
@@ -878,7 +932,7 @@ def create_app(
         return {"ok": True, "latencyMs": round(ms, 2), "data": data}
 
     @app.post("/admin/dataset/sample")
-    def admin_add_sample(payload: CustomSampleInput):
+    def admin_add_sample(payload: CustomSampleInput, _: None = Depends(require_admin_auth)):
         valid_sets = _valid_label_sets()
         if payload.label not in valid_sets[payload.task]:
             raise HTTPException(status_code=400, detail=f"Nhãn '{payload.label}' không hợp lệ cho {payload.task}.")
@@ -886,7 +940,7 @@ def create_app(
         return {"ok": True, "customCounts": counts}
 
     @app.post("/admin/upload-extract")
-    async def admin_upload_extract(file: UploadFile = File(...)):
+    async def admin_upload_extract(file: UploadFile = File(...), _: None = Depends(require_admin_auth)):
         raw = await file.read()
         extracted = _extract_uploaded_document(raw, file.filename or "")
         return {
@@ -896,7 +950,7 @@ def create_app(
         }
 
     @app.post("/admin/dataset/draft-label")
-    def admin_draft_label(payload: DraftLabelInput):
+    def admin_draft_label(payload: DraftLabelInput, _: None = Depends(require_admin_auth)):
         engine._require_ready()
         lines = [item for item in split_lines(payload.text) if len(item["text"]) >= 12][:120]
         if not lines:
@@ -927,12 +981,12 @@ def create_app(
         return {"ok": True, "task": payload.task, "items": drafts}
 
     @app.post("/admin/dataset/batch")
-    def admin_add_batch_samples(payload: BatchSamplesInput):
+    def admin_add_batch_samples(payload: BatchSamplesInput, _: None = Depends(require_admin_auth)):
         added, counts = _append_custom_samples(DATA_DIR, payload.task, payload.items)
         return {"ok": True, "added": added, "customCounts": counts}
 
     @app.post("/admin/retrain")
-    def admin_retrain():
+    def admin_retrain(_: None = Depends(require_admin_auth)):
         metrics = engine.retrain_and_reload(rebuild_base_dataset=False)
         return {"ok": True, "metrics": metrics}
 

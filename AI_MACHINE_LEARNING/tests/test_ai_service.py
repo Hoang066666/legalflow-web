@@ -14,10 +14,16 @@ from app.main import create_app
 from app.rules import check_line_rules, extract_numeric_vnd_amounts, parse_vietnamese_money_words
 from app.train import MODELS_DIR, train_all_models
 
+TEST_ADMIN_TOKEN = "lf-test-admin-secret-2026"
+ADMIN_HEADERS = {"X-Admin-Key": TEST_ADMIN_TOKEN}
+
 
 def test_vietnamese_money_parser_and_rules():
     assert parse_vietnamese_money_words("Mười lăm triệu đồng") == 15_000_000
     assert parse_vietnamese_money_words("Mười hai triệu đồng") == 12_000_000
+    assert parse_vietnamese_money_words("Hai nghìn tỷ đồng") == 2_000_000_000_000
+    assert parse_vietnamese_money_words("Một nghìn năm trăm triệu đồng") == 1_500_000_000
+    assert parse_vietnamese_money_words("Hai tỷ rưỡi") == 2_500_000_000
 
     mismatch = check_line_rules(5, "Giá thuê là 15.000.000 VNĐ/tháng (bằng chữ: Mười hai triệu đồng mỗi tháng).")
     assert any(i.get("rule_code") == "R01_AMOUNT_MISMATCH" for i in mismatch)
@@ -63,7 +69,7 @@ def test_models_trained_and_metrics_healthy():
 
 def test_api_key_lifecycle_and_ml_endpoints(tmp_path: Path):
     test_db = tmp_path / "test_gateway.db"
-    app = create_app(db_path=test_db, models_dir=MODELS_DIR)
+    app = create_app(db_path=test_db, models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
     # 1. Web UI & Health
@@ -71,6 +77,13 @@ def test_api_key_lifecycle_and_ml_endpoints(tmp_path: Path):
     h = client.get("/health")
     assert h.status_code == 200
     assert h.json()["modelsReady"] is True
+
+    # 1b. BUG-21: All /admin/* endpoints must reject missing (401) or wrong (403) admin token
+    assert client.get("/admin/metrics").status_code == 401
+    assert client.get("/admin/keys").status_code == 401
+    assert client.post("/admin/keys", json={"name": "Hack"}).status_code == 401
+    assert client.post("/admin/retrain").status_code == 401
+    assert client.get("/admin/metrics", headers={"X-Admin-Key": "wrong-token"}).status_code == 403
 
     # 2. Missing / Invalid key rejected
     assert client.post("/v1/contracts/classify", json={"text": "Hợp đồng thuê văn phòng dài hạn tại Hà Nội."}).status_code == 401
@@ -80,8 +93,8 @@ def test_api_key_lifecycle_and_ml_endpoints(tmp_path: Path):
         json={"text": "Hợp đồng thuê văn phòng dài hạn tại Hà Nội."},
     ).status_code == 401
 
-    # 3. Create API key via admin endpoint
-    created = client.post("/admin/keys", json={"name": "Test Key", "rate_limit_per_min": 30}).json()["key"]
+    # 3. Create API key via authenticated admin endpoint
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "Test Key", "rate_limit_per_min": 30}).json()["key"]
     raw_key = created["raw_key"]
     assert raw_key.startswith("lf_ai_")
     headers = {"Authorization": f"Bearer {raw_key}"}
@@ -136,11 +149,11 @@ def test_api_key_lifecycle_and_ml_endpoints(tmp_path: Path):
     assert "issues" in r_chat.json()["choices"][0]["message"]["content"]
 
     # 7. Logs recorded
-    logs = client.get("/admin/logs?limit=10").json()["logs"]
+    logs = client.get("/admin/logs?limit=10", headers=ADMIN_HEADERS).json()["logs"]
     assert len(logs) >= 5
 
     # 8. Revoke key -> 403
-    client.patch(f"/admin/keys/{created['id']}", json={"is_active": False})
+    client.patch(f"/admin/keys/{created['id']}", headers=ADMIN_HEADERS, json={"is_active": False})
     r_revoked = client.post("/v1/contracts/classify", headers=headers, json={"text": unseen_rental})
     assert r_revoked.status_code == 403
 
@@ -170,11 +183,11 @@ def test_rules_v2_abbreviations_and_dates():
 
 def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(main_mod, "DATA_DIR", tmp_path)
-    app = create_app(db_path=tmp_path / "studio_test.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "studio_test.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
     # 1. Admin metrics exposes A/B comparison, confusion matrix & golden benchmark
-    m_res = client.get("/admin/metrics")
+    m_res = client.get("/admin/metrics", headers=ADMIN_HEADERS)
     assert m_res.status_code == 200
     m_body = m_res.json()
     assert m_body["ready"] is True
@@ -190,6 +203,7 @@ def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
 
     up_docx = client.post(
         "/admin/upload-extract",
+        headers=ADMIN_HEADERS,
         files={
             "file": (
                 "hop_dong_test.docx",
@@ -206,6 +220,7 @@ def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
     # Also validate .txt extraction & unsupported extension guard
     up_txt = client.post(
         "/admin/upload-extract",
+        headers=ADMIN_HEADERS,
         files={"file": ("sample.txt", "Điều khoản 1: Thanh toán đúng hạn.".encode("utf-8"), "text/plain")},
     )
     assert up_txt.status_code == 200
@@ -213,12 +228,13 @@ def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
 
     up_bad = client.post(
         "/admin/upload-extract",
+        headers=ADMIN_HEADERS,
         files={"file": ("bad.exe", b"MZ", "application/octet-stream")},
     )
     assert up_bad.status_code == 400
 
     # 3. AI pre-labels extracted lines for Human-in-the-loop review
-    draft_res = client.post("/admin/dataset/draft-label", json={"task": "clauses", "text": up_data["text"]})
+    draft_res = client.post("/admin/dataset/draft-label", headers=ADMIN_HEADERS, json={"task": "clauses", "text": up_data["text"]})
     assert draft_res.status_code == 200
     draft_items = draft_res.json()["items"]
     assert len(draft_items) == 2
@@ -227,6 +243,7 @@ def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
     # 4. Batch save approved labels into isolated tmp_path/custom_samples.json
     batch_res = client.post(
         "/admin/dataset/batch",
+        headers=ADMIN_HEADERS,
         json={
             "task": "clauses",
             "items": [
@@ -244,18 +261,18 @@ def test_v2_studio_upload_draft_and_batch(tmp_path: Path, monkeypatch):
     assert (tmp_path / "custom_samples.json").exists()
 
     # Admin metrics reflects customCounts from monkeypatched DATA_DIR
-    m_after = client.get("/admin/metrics").json()
+    m_after = client.get("/admin/metrics", headers=ADMIN_HEADERS).json()
     assert m_after["customCounts"]["clauses"] == 2
 
 
 def test_v3_all_legalflow_ai_workflows(tmp_path: Path):
-    app = create_app(db_path=tmp_path / "v3_gateway.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "v3_gateway.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
-    created = client.post("/admin/keys", json={"name": "Full Workflow Key", "rate_limit_per_min": 100}).json()["key"]
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "Full Workflow Key", "rate_limit_per_min": 100}).json()["key"]
     headers = {"Authorization": f"Bearer {created['raw_key']}"}
 
-    sample_data = client.get("/admin/sample-contract").json()
+    sample_data = client.get("/admin/sample-contract", headers=ADMIN_HEADERS).json()
     sample_v1 = sample_data["text"]
     sample_v2 = sample_data["sampleV2"]
     sample_law = sample_data["sampleLaw"]
@@ -361,10 +378,10 @@ def test_v3_all_legalflow_ai_workflows(tmp_path: Path):
 def test_v4_rules_workflow_endpoints_and_benchmark(tmp_path: Path):
     from app.golden_eval import run_workflow_benchmark
 
-    app = create_app(db_path=tmp_path / "v4_gateway.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "v4_gateway.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
-    created = client.post("/admin/keys", json={"name": "v4 Benchmark Key", "rate_limit_per_min": 100}).json()["key"]
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "v4 Benchmark Key", "rate_limit_per_min": 100}).json()["key"]
     headers = {"Authorization": f"Bearer {created['raw_key']}"}
 
     # 1. Cross-clause contradiction R10 + Waive court rights R08 + One-sided deposit forfeit R09
@@ -422,10 +439,10 @@ def test_v4_rules_workflow_endpoints_and_benchmark(tmp_path: Path):
 
 
 def test_v5_parity_endpoints_and_math_rules(tmp_path: Path):
-    app = create_app(db_path=tmp_path / "v5_gateway.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "v5_gateway.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
-    created = client.post("/admin/keys", json={"name": "v5 Benchmark Key", "rate_limit_per_min": 100}).json()["key"]
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "v5 Benchmark Key", "rate_limit_per_min": 100}).json()["key"]
     headers = {"Authorization": f"Bearer {created['raw_key']}"}
 
     # WF01 Ingest
@@ -507,10 +524,10 @@ def test_v5_parity_endpoints_and_math_rules(tmp_path: Path):
 def test_v5_1_noise_filter_negation_liability_pdf_ocr(tmp_path: Path):
     import pymupdf
 
-    app = create_app(db_path=tmp_path / "v5_1_gateway.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "v5_1_gateway.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
 
-    created = client.post("/admin/keys", json={"name": "v5.1 Upgrade Key", "rate_limit_per_min": 100}).json()["key"]
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "v5.1 Upgrade Key", "rate_limit_per_min": 100}).json()["key"]
     headers = {"Authorization": f"Bearer {created['raw_key']}"}
 
     # 1. WF07 scraped HTML/menu noise filter before WF08 & WF09
@@ -599,6 +616,7 @@ def test_v5_1_noise_filter_negation_liability_pdf_ocr(tmp_path: Path):
 
     r_scan_pdf = client.post(
         "/admin/upload-extract",
+        headers=ADMIN_HEADERS,
         files={"file": ("hop_dong_scan.pdf", scan_pdf_bytes, "application/pdf")},
     )
     assert r_scan_pdf.status_code == 200
@@ -610,6 +628,7 @@ def test_v5_1_noise_filter_negation_liability_pdf_ocr(tmp_path: Path):
 
     r_img = client.post(
         "/admin/upload-extract",
+        headers=ADMIN_HEADERS,
         files={"file": ("hop_dong_scan.png", png_bytes, "image/png")},
     )
     assert r_img.status_code == 200
@@ -620,9 +639,9 @@ def test_v5_1_noise_filter_negation_liability_pdf_ocr(tmp_path: Path):
 
 
 def test_v5_2_scoped_in_app_chatbot(tmp_path: Path):
-    app = create_app(db_path=tmp_path / "v5_2_chat.db", models_dir=MODELS_DIR)
+    app = create_app(db_path=tmp_path / "v5_2_chat.db", models_dir=MODELS_DIR, admin_token=TEST_ADMIN_TOKEN)
     client = TestClient(app)
-    created = client.post("/admin/keys", json={"name": "v5.2 Chat Key", "rate_limit_per_min": 100}).json()["key"]
+    created = client.post("/admin/keys", headers=ADMIN_HEADERS, json={"name": "v5.2 Chat Key", "rate_limit_per_min": 100}).json()["key"]
     headers = {"Authorization": f"Bearer {created['raw_key']}"}
 
     sample_contract = (
@@ -659,7 +678,7 @@ def test_v5_2_scoped_in_app_chatbot(tmp_path: Path):
     assert "C07" in r3.json()["data"]["reply"] and "C12" in r3.json()["data"]["reply"]
 
     # 4. Alerts & declarations via /admin/chat
-    r4 = client.post("/admin/chat", json={**ctx_base, "message": "Tờ khai thuế và cảnh báo khẩn nào sắp trễ?"})
+    r4 = client.post("/admin/chat", headers=ADMIN_HEADERS, json={**ctx_base, "message": "Tờ khai thuế và cảnh báo khẩn nào sắp trễ?"})
     assert r4.status_code == 200 and r4.json()["data"]["intent"] == "ALERTS_DECLARATIONS"
     assert "DEC-GTGT" in r4.json()["data"]["reply"]
 
@@ -668,7 +687,57 @@ def test_v5_2_scoped_in_app_chatbot(tmp_path: Path):
     assert r5.status_code == 200 and r5.json()["data"]["intent"] == "APP_GUIDE"
     assert "Tiếp nhận" in r5.json()["data"]["reply"] or "PDF" in r5.json()["data"]["reply"]
 
-    # 6. Out-of-scope block
+    # 6. BUG-22 regression: amount wording comparison & privacy negation against Decree 13/2023
+    r_money_q = client.post(
+        "/v1/chat/assistant",
+        headers=headers,
+        json={**ctx_base, "message": "Có dòng nào ghi giá thuê bằng chữ khác với giá bằng số không?"},
+    )
+    assert r_money_q.status_code == 200
+    d_mq = r_money_q.json()["data"]
+    assert d_mq["inScope"] is True and d_mq["intent"] == "CONTRACT_RISK"
+
+    r_priv_q = client.post(
+        "/v1/chat/assistant",
+        headers=headers,
+        json={
+            "message": "Hợp đồng cam kết không thu thập và không lưu dữ liệu khách hàng có vi phạm Nghị định 13/2023/NĐ-CP không?",
+            "law_text": "Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân: doanh nghiệp xử lý dữ liệu khách hàng phải xin đồng ý.",
+            "law_code": "13/2023/NĐ-CP",
+            "contracts": [{"id": "HD-OTHER", "title": "Hợp đồng lao động mẫu", "content": "Điều 1: Thử việc 60 ngày lương cơ bản."}],
+        },
+    )
+    assert r_priv_q.status_code == 200
+    d_pq = r_priv_q.json()["data"]
+    assert d_pq["inScope"] is True and d_pq["intent"] == "LAW_PORTFOLIO"
+    assert "không thu thập" in d_pq["reply"].lower() and "Lao động" not in d_pq["reply"]
+
+    # 7. BUG-23 regression: empty MST: (trống) must trigger R04_MISSING_ENTITY_ID
+    empty_id_contract = (
+        "BÊN A: Công ty TNHH Alpha, MST: (trống)\n"
+        "BÊN B: Công ty Cổ phần Beta, MST: 0309998881\n"
+        "Điều 1: Hai bên hợp tác cung cấp dịch vụ phần mềm trong 12 tháng bằng VNĐ."
+    )
+    r_id_chk = client.post("/v1/contracts/analyze-risk", headers=headers, json={"text": empty_id_contract})
+    assert r_id_chk.status_code == 200
+    assert any(i.get("rule_code") == "R04_MISSING_ENTITY_ID" and i.get("line") == 1 for i in r_id_chk.json()["data"]["issues"])
+
+    # 8. BUG-25 regression: dismissed alerts do not penalize WF12 Health Score
+    r_rep_dismissed = client.post(
+        "/v1/reports/executive-summary",
+        headers=headers,
+        json={
+            "contracts": [{"id": "c1", "title": "HĐ 1"}],
+            "alerts": [
+                {"id": "ALT-DIS", "severity": "critical", "status": "dismissed", "title": "Cảnh báo đã bỏ qua"},
+            ],
+        },
+    )
+    assert r_rep_dismissed.status_code == 200
+    assert r_rep_dismissed.json()["data"]["portfolioStats"]["healthScore"] == 100
+    assert r_rep_dismissed.json()["data"]["portfolioStats"]["dismissedCount"] == 1
+
+    # 9. Out-of-scope block
     for off_msg in [
         "Thời tiết Hà Nội hôm nay mưa không?",
         "Viết cho tôi đoạn code Python sắp xếp mảng nhanh và nấu phở bò",

@@ -30,6 +30,7 @@ import {
 } from '../data/deadlines.js';
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
+import { todayVN } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: {
@@ -38,7 +39,7 @@ const props = defineProps({
   },
   today: {
     type: String,
-    default: () => new Date().toISOString().slice(0, 10)
+    default: () => todayVN()
   }
 });
 
@@ -140,7 +141,11 @@ async function syncFromBackend(silent = false) {
 let deadlinePollTimer = null;
 onMounted(() => {
   syncFromBackend();
-  deadlinePollTimer = setInterval(() => syncFromBackend(true), 8000);
+  deadlinePollTimer = setInterval(() => {
+    if (!document.hidden && !isExtracting.value && !isCreatingObligation.value) {
+      syncFromBackend(true);
+    }
+  }, 8000);
 });
 
 onUnmounted(() => {

@@ -37,11 +37,12 @@ import {
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
 import { parseDocument } from '../utils/documentParser.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
+import { todayVN } from '../utils/contracts.js';
 
 const props = defineProps({
   today: {
     type: String,
-    default: () => new Date().toISOString().slice(0, 10)
+    default: () => todayVN()
   }
 });
 
@@ -174,7 +175,11 @@ async function syncFromBackend(silent = false) {
 let pollTimer = null;
 onMounted(() => {
   syncFromBackend();
-  pollTimer = setInterval(() => syncFromBackend(true), 8000);
+  pollTimer = setInterval(() => {
+    if (!document.hidden && !isRunningPrecheck.value && !isSavingDeclaration.value) {
+      syncFromBackend(true);
+    }
+  }, 8000);
 });
 
 onUnmounted(() => {

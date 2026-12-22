@@ -129,6 +129,18 @@
       </div>
     </header>
 
+    <div id="admin-auth-bar" class="card" style="margin-bottom:14px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-color:#3b82f6;">
+      <div style="font-size:12.5px;">
+        <strong>Xác thực Quản trị AI Studio:</strong>
+        <span id="admin-auth-status" style="color:var(--muted);">Chưa nhập Admin Token (AI_ADMIN_TOKEN / INTERNAL_API_SECRET).</span>
+      </div>
+      <div class="row">
+        <input id="admin-token-input" type="password" placeholder="Nhập AI_ADMIN_TOKEN..." style="width:240px; padding:7px 10px;" />
+        <button class="btn btn-primary" style="padding:7px 12px;" onclick="saveAdminToken()">Mở khóa Studio</button>
+        <button class="btn btn-ghost" style="padding:7px 10px;" onclick="clearAdminToken()">Khóa / Xóa token</button>
+      </div>
+    </div>
+
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('playground', this)">1. Thử nghiệm 15 chức năng AI</button>
       <button class="tab-btn" onclick="switchTab('chatbox', this)">2. Chatbox AI nội bộ (Phạm vi Web)</button>
@@ -454,6 +466,53 @@
     let cachedLabels = {};
     let cachedMetrics = {};
     let batchDrafts = [];
+    const ADMIN_TOKEN_KEY = "lf_ai_admin_token";
+
+    function getAdminToken() {
+      return (sessionStorage.getItem(ADMIN_TOKEN_KEY) || "").trim();
+    }
+
+    function updateAdminAuthBanner(unlocked, msg) {
+      const el = document.getElementById("admin-auth-status");
+      if (!el) return;
+      if (unlocked) {
+        el.textContent = msg || "Đã mở khóa Admin Studio trong phiên trình duyệt này.";
+        el.style.color = "#4ade80";
+      } else {
+        el.textContent = msg || "Chưa mở khóa — nhập AI_ADMIN_TOKEN (hoặc INTERNAL_API_SECRET) để thao tác /admin/*.";
+        el.style.color = "#fbbf24";
+      }
+    }
+
+    function saveAdminToken() {
+      const inp = document.getElementById("admin-token-input");
+      const val = (inp?.value || "").trim();
+      if (!val) {
+        updateAdminAuthBanner(false, "Vui lòng nhập token trước khi mở khóa.");
+        return;
+      }
+      sessionStorage.setItem(ADMIN_TOKEN_KEY, val);
+      inp.value = "";
+      loadMetrics();
+    }
+
+    function clearAdminToken() {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      updateAdminAuthBanner(false, "Đã xóa token khỏi phiên hiện tại.");
+    }
+
+    async function adminFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const tok = getAdminToken();
+      if (tok) headers.set("X-Admin-Key", tok);
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401 || res.status === 403) {
+        updateAdminAuthBanner(false, `Truy cập bị từ chối (${res.status}) — cần đúng AI_ADMIN_TOKEN.`);
+      } else if (res.ok && tok) {
+        updateAdminAuthBanner(true);
+      }
+      return res;
+    }
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -508,7 +567,8 @@
     }
 
     async function loadMetrics() {
-      const res = await fetch("/admin/metrics");
+      const res = await adminFetch("/admin/metrics");
+      if (!res.ok) return;
       const data = await res.json();
       cachedLabels = data.labels || {};
       cachedMetrics = data.metrics || {};
@@ -650,7 +710,8 @@
 
     async function loadSample() {
       const task = document.getElementById("pg-task").value;
-      const res = await fetch("/admin/sample-contract");
+      const res = await adminFetch("/admin/sample-contract");
+      if (!res.ok) return;
       const data = await res.json();
       if (task === "compare") {
         document.getElementById("pg-text").value = data.text || "";
@@ -687,7 +748,7 @@
       btn.disabled = true;
       out.innerHTML = "Đang chạy suy luận...";
       try {
-        const res = await fetch("/admin/playground", {
+        const res = await adminFetch("/admin/playground", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ task, text, text_b }),
@@ -937,7 +998,7 @@
       if (info) info.textContent = `Đang đọc & xử lý OCR (nếu là bản scan): ${file.name}...`;
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/admin/upload-extract", { method: "POST", body: fd });
+      const res = await adminFetch("/admin/upload-extract", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
         if (info) info.textContent = "";
@@ -964,7 +1025,7 @@
       const task = document.getElementById("batch-task").value;
       const text = document.getElementById("batch-text").value;
       if (text.trim().length < 10) return alert("Hãy nhập hoặc tải lên nội dung hợp đồng trước.");
-      const res = await fetch("/admin/dataset/draft-label", {
+      const res = await adminFetch("/admin/dataset/draft-label", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, text }),
@@ -1007,7 +1068,7 @@
       const task = document.getElementById("batch-task").value;
       const chosen = batchDrafts.filter(x => x.selected).map(x => ({ text: x.text, label: x.chosen_label }));
       if (!chosen.length) return alert("Hãy tích chọn ít nhất 1 dòng để lưu.");
-      const res = await fetch("/admin/dataset/batch", {
+      const res = await adminFetch("/admin/dataset/batch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, items: chosen }),
@@ -1018,7 +1079,8 @@
     }
 
     async function loadKeys() {
-      const res = await fetch("/admin/keys");
+      const res = await adminFetch("/admin/keys");
+      if (!res.ok) return;
       const data = await res.json();
       const tbody = document.getElementById("keys-tbody");
       tbody.innerHTML = (data.keys || []).map(k => `
@@ -1040,7 +1102,7 @@
     async function createKey() {
       const name = document.getElementById("key-name").value.trim() || "LegalFlow Key";
       const rpm = Number(document.getElementById("key-rpm").value) || 60;
-      const res = await fetch("/admin/keys", {
+      const res = await adminFetch("/admin/keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, rate_limit_per_min: rpm }),
@@ -1067,7 +1129,7 @@
     }
 
     async function toggleKey(id, active) {
-      await fetch(`/admin/keys/${id}`, {
+      await adminFetch(`/admin/keys/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: active }),
@@ -1078,7 +1140,7 @@
 
     async function deleteKey(id) {
       if (!confirm("Xóa vĩnh viễn API Key này?")) return;
-      await fetch(`/admin/keys/${id}`, { method: "DELETE" });
+      await adminFetch(`/admin/keys/${id}`, { method: "DELETE" });
       loadKeys();
       loadMetrics();
     }
@@ -1088,7 +1150,7 @@
       const label = document.getElementById("sample-label").value;
       const text = document.getElementById("sample-text").value;
       const msg = document.getElementById("sample-msg");
-      const res = await fetch("/admin/dataset/sample", {
+      const res = await adminFetch("/admin/dataset/sample", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, label, text }),
@@ -1100,7 +1162,8 @@
     }
 
     async function loadChatSampleContext() {
-      const res = await fetch("/admin/sample-contract");
+      const res = await adminFetch("/admin/sample-contract");
+      if (!res.ok) return;
       const data = await res.json();
       document.getElementById("chat-contract").value = data.text || "";
       document.getElementById("chat-law").value = data.sampleLaw || "";
@@ -1137,7 +1200,7 @@
       } catch {}
 
       try {
-        const res = await fetch("/admin/chat", {
+        const res = await adminFetch("/admin/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1190,7 +1253,7 @@
       btn.disabled = true;
       btn.textContent = "Đang huấn luyện & chấm A/B (~60-90s)...";
       try {
-        const res = await fetch("/admin/retrain", { method: "POST" });
+        const res = await adminFetch("/admin/retrain", { method: "POST" });
         if (res.ok) {
           await loadMetrics();
           alert("Huấn luyện lại toàn bộ 8 Model và chấm điểm A/B hoàn tất!");
@@ -1202,7 +1265,8 @@
     }
 
     async function loadLogs() {
-      const res = await fetch("/admin/logs?limit=40");
+      const res = await adminFetch("/admin/logs?limit=40");
+      if (!res.ok) return;
       const data = await res.json();
       const tbody = document.getElementById("logs-tbody");
       tbody.innerHTML = (data.logs || []).map(l => `
