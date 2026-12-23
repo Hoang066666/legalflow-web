@@ -152,6 +152,24 @@ function createStudioRouter() {
       if (!drafts.length) throw new HttpError(404, 'Không tìm thấy bản nháp.', 'DRAFT_NOT_FOUND');
       const d = drafts[0];
 
+      if (String(d.status || '').toUpperCase() === 'PROMOTED') {
+        throw new HttpError(409, 'Bản nháp này đã được chuyển thành hợp đồng chính thức trước đó.', 'DRAFT_ALREADY_PROMOTED');
+      }
+
+      const toYmd = (val) => {
+        if (!val) return null;
+        if (val instanceof Date) return val.toISOString().slice(0, 10);
+        return String(val).slice(0, 10);
+      };
+      const startYmd = toYmd(d.start_date);
+      const endYmd = toYmd(d.end_date);
+      if (startYmd && endYmd && endYmd < startYmd) {
+        throw new HttpError(400, 'Ngày kết thúc của bản nháp không hợp lệ (nhỏ hơn ngày bắt đầu).', 'INVALID_DATE_RANGE');
+      }
+      if (d.contract_value !== null && d.contract_value !== undefined && Number(d.contract_value) < 0) {
+        throw new HttpError(400, 'Giá trị hợp đồng không được nhỏ hơn 0.', 'INVALID_CONTRACT_VALUE');
+      }
+
       const contractId = req.body?.contractId || `hd-${randomUUID().slice(0, 8)}`;
       const typeLabelMap = { SERVICE: 'Dịch vụ', NDA: 'Dân sự', LABOR: 'Lao động' };
       const title = String(req.body?.title || d.title || `Hợp đồng ${d.contract_type} - ${d.party_b || 'Đối tác'}`).trim().slice(0, 255);
@@ -184,6 +202,9 @@ function createStudioRouter() {
       res.status(201).json(inserted[0]);
     } catch (err) {
       await client.query('ROLLBACK');
+      if (err?.code === '23505') {
+        throw new HttpError(409, 'Mã hợp đồng đã tồn tại trong hệ thống.', 'CONTRACT_ALREADY_EXISTS');
+      }
       throw err;
     } finally {
       client.release();

@@ -9,7 +9,7 @@ import VersionDiffViewer from '../components/VersionDiffViewer.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import { apiRequest, executeWorkflow, canEditLegal } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
-import { dateTimeLabel, riskLabel, riskTone, shortRefCode } from '../utils/contracts.js';
+import { todayVN, dateTimeLabel, riskLabel, riskTone, shortRefCode } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: { type: Array, default: () => [] },
@@ -45,7 +45,7 @@ const wf04Form = ref({
   scope: '',
   contractValue: '',
   paymentTerms: 'Thanh toán 2 đợt (50% tạm ứng, 50% sau nghiệm thu)',
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: todayVN(),
   endDate: '',
   customNotes: '',
 });
@@ -107,15 +107,25 @@ function loadContractIntoWf05(contractId) {
 }
 
 function loadCompareSource(side, sourceId) {
+  if (!sourceId) {
+    if (side === 'v1') {
+      wf06Form.value.contractIdV1 = '';
+      wf06Form.value.contentV1 = '';
+    } else {
+      wf06Form.value.contractIdV2 = '';
+      wf06Form.value.contentV2 = '';
+    }
+    return;
+  }
   const contractMatch = props.contracts.find((x) => x.id === sourceId);
   const draftMatch = drafts.value.find((x) => x.id === sourceId);
   const text = contractMatch?.content || draftMatch?.previewContent || draftMatch?.preview_content || '';
   if (side === 'v1') {
     wf06Form.value.contractIdV1 = sourceId;
-    if (text) wf06Form.value.contentV1 = text;
+    wf06Form.value.contentV1 = text;
   } else {
     wf06Form.value.contractIdV2 = sourceId;
-    if (text) wf06Form.value.contentV2 = text;
+    wf06Form.value.contentV2 = text;
   }
 }
 
@@ -124,12 +134,20 @@ async function runWF04() {
     errorMsg.value = 'Vui lòng nhập đầy đủ Bên A, Bên B và Ngày bắt đầu.';
     return;
   }
+  if (wf04Form.value.endDate && wf04Form.value.endDate < wf04Form.value.startDate) {
+    errorMsg.value = 'Ngày kết thúc phải từ ngày bắt đầu trở đi.';
+    return;
+  }
+  const numericVal = Number(String(wf04Form.value.contractValue || '0').replace(/[^0-9.-]/g, '')) || 0;
+  if (numericVal < 0) {
+    errorMsg.value = 'Giá trị hợp đồng không được nhỏ hơn 0.';
+    return;
+  }
   loading.value = true;
   errorMsg.value = '';
   successMsg.value = '';
   wf04Result.value = null;
   try {
-    const numericVal = Number(String(wf04Form.value.contractValue || '0').replace(/[^0-9.-]/g, '')) || 0;
     const res = await executeWorkflow('WF04', {
       contractType: wf04Form.value.contractType,
       templateId: wf04Form.value.templateId,
@@ -348,10 +366,10 @@ async function runConfirm() {
             <input v-model="wf04Form.startDate" type="date" required />
           </label>
           <label>Ngày kết thúc
-            <input v-model="wf04Form.endDate" type="date" />
+            <input v-model="wf04Form.endDate" type="date" :min="wf04Form.startDate || undefined" />
           </label>
           <label>Giá trị hợp đồng (VNĐ)
-            <input v-model="wf04Form.contractValue" placeholder="Ví dụ: 150000000" />
+            <input v-model="wf04Form.contractValue" type="number" min="0" placeholder="Ví dụ: 150000000" />
           </label>
           <label>Điều khoản thanh toán
             <input v-model="wf04Form.paymentTerms" placeholder="Ví dụ: Thanh toán 2 đợt (50% tạm ứng, 50% nghiệm thu)" />

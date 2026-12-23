@@ -25,9 +25,22 @@ const typeFilter = ref('all');
 const contractTypes = computed(() => [...new Set(props.contracts.map((c) => c.type).filter(Boolean))]);
 const hasActiveFilters = computed(() => Boolean(query.value.trim() || stage.value !== 'all' || typeFilter.value !== 'all'));
 
+function matchesStageOrExpiry(c) {
+  if (stage.value === 'all') return true;
+  if (stage.value === 'expiring') {
+    if (c.stage === 'draft' || c.stage === 'archived' || !c.end) return false;
+    return statusOf(c, props.today).tone === 'warning';
+  }
+  if (stage.value === 'expired') {
+    if (c.stage === 'draft' || c.stage === 'archived' || !c.end) return false;
+    return statusOf(c, props.today).tone === 'danger';
+  }
+  return stage.value === c.stage;
+}
+
 const filtered = computed(() =>
   props.contracts.filter((c) =>
-    (stage.value === 'all' || stage.value === c.stage) &&
+    matchesStageOrExpiry(c) &&
     (typeFilter.value === 'all' || typeFilter.value === c.type) &&
     [c.id, c.title, c.partner, c.type].join(' ').toLocaleLowerCase('vi').includes(query.value.toLocaleLowerCase('vi')),
   ),
@@ -81,12 +94,14 @@ function rowStatus(c) {
         <option value="all">Tất cả loại hợp đồng</option>
         <option v-for="t in contractTypes" :key="t" :value="t">{{ t }}</option>
       </select>
-      <select v-model="stage" aria-label="Lọc giai đoạn">
+      <select v-model="stage" aria-label="Lọc giai đoạn và thời hạn">
         <option value="all">Tất cả trạng thái</option>
         <option value="draft">Bản nháp</option>
         <option value="in_progress">Đang xử lý</option>
         <option value="signed">Đã ký</option>
         <option value="archived">Lưu trữ</option>
+        <option value="expiring">Sắp hết hạn (≤ 30 ngày)</option>
+        <option value="expired">Đã hết hạn</option>
       </select>
     </div>
 

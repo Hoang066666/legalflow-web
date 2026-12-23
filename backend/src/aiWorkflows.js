@@ -343,17 +343,51 @@ async function runWf03(payload, userId, username) {
 }
 
 async function runWf04(payload, userId, username) {
+  if (!payload || typeof payload !== 'object' || Object.keys(payload).length === 0) {
+    throw new HttpError(400, 'Dữ liệu tạo bản nháp hợp đồng (WF04) không được để trống.', 'INVALID_PAYLOAD');
+  }
+
+  const rawPartyA = typeof payload.partyA === 'object' ? payload.partyA?.name : payload.partyA;
+  const rawPartyB = typeof payload.partyB === 'object' ? payload.partyB?.name : payload.partyB;
+  const rawScope = payload.scope;
+  const rawTemplateId = payload.templateId;
+
+  if (
+    !String(rawPartyA || '').trim() &&
+    !String(rawPartyB || '').trim() &&
+    !String(rawScope || '').trim() &&
+    !String(rawTemplateId || '').trim()
+  ) {
+    throw new HttpError(
+      400,
+      'Cần cung cấp ít nhất một trong các thông tin: Bên A, Bên B, phạm vi công việc hoặc mã mẫu hợp đồng.',
+      'MISSING_REQUIRED_FIELDS',
+    );
+  }
+
+  if (payload.contractValue !== undefined && payload.contractValue !== null && payload.contractValue !== '') {
+    const parsedVal = Number(payload.contractValue);
+    if (!Number.isFinite(parsedVal) || parsedVal < 0) {
+      throw new HttpError(400, 'Giá trị hợp đồng không được nhỏ hơn 0.', 'INVALID_CONTRACT_VALUE');
+    }
+  }
+
   const contractType = String(payload.contractType || 'SERVICE').toUpperCase().slice(0, 50);
-  const partyAName = typeof payload.partyA === 'object' ? String(payload.partyA?.name || 'Bên A') : String(payload.partyA || 'Bên A');
-  const partyBName = typeof payload.partyB === 'object' ? String(payload.partyB?.name || 'Bên B') : String(payload.partyB || 'Bên B');
-  const scope = String(payload.scope || 'Thực hiện dịch vụ theo thỏa thuận.').trim();
+  const partyAName = String(rawPartyA || 'Bên A').trim();
+  const partyBName = String(rawPartyB || 'Bên B').trim();
+  const scope = String(rawScope || 'Thực hiện dịch vụ theo thỏa thuận.').trim();
   const startDate = payload.startDate ? String(payload.startDate).slice(0, 10) : todayVnIso();
   const endDate = payload.endDate ? String(payload.endDate).slice(0, 10) : null;
+
+  if (endDate && startDate && endDate < startDate) {
+    throw new HttpError(400, 'Ngày kết thúc phải từ ngày bắt đầu trở đi.', 'INVALID_DATE_RANGE');
+  }
+
   const contractValue = Number(payload.contractValue) || 0;
   const currency = String(payload.currency || 'VND').slice(0, 10);
   const paymentTerms = String(payload.paymentTerms || 'Thanh toán theo tiến độ nghiệm thu').trim();
   const customNotes = String(payload.customNotes || '').trim();
-  const templateId = payload.templateId ? String(payload.templateId).trim() : null;
+  const templateId = rawTemplateId ? String(rawTemplateId).trim() : null;
 
   const tplRes = await pool.query(
     `SELECT id, name, contract_type, template_content
@@ -369,14 +403,40 @@ async function runWf04(payload, userId, username) {
   let resolvedTemplateId = tplRes.rows[0]?.id || templateId;
   if (tplRes.rows.length) {
     const valStr = contractValue > 0 ? `${contractValue.toLocaleString('vi-VN')} ${currency}` : 'Theo thỏa thuận phụ lục';
-    previewContent = tplRes.rows[0].template_content
-      .replaceAll('{{partyA}}', partyAName)
-      .replaceAll('{{partyB}}', partyBName)
-      .replaceAll('{{scope}}', scope)
-      .replaceAll('{{contractValue}}', valStr)
-      .replaceAll('{{paymentTerms}}', paymentTerms)
-      .replaceAll('{{startDate}}', startDate)
-      .replaceAll('{{endDate}}', endDate || 'Khi hoàn thành nghĩa vụ');
+    const placeholderValues = {
+      partyA: partyAName,
+      partyB: partyBName,
+      scope,
+      contractValue: valStr,
+      paymentTerms,
+      startDate,
+      endDate: endDate || 'Khi hoàn thành nghĩa vụ',
+      position: String(payload.position || scope || 'Chuyên viên').trim(),
+      workLocation: String(
+        payload.workLocation || (typeof payload.partyA === 'object' ? payload.partyA?.address : '') || 'Tại trụ sở Bên A',
+      ).trim(),
+      contractTerm: String(
+        payload.contractTerm || (endDate ? `Từ ngày ${startDate} đến ngày ${endDate}` : 'Không xác định thời hạn'),
+      ).trim(),
+      salary: String(payload.salary || valStr).trim(),
+      allowances: String(payload.allowances || 'Theo quy chế của Công ty').trim(),
+      workingHours: String(payload.workingHours || '8 giờ/ngày, 40 giờ/tuần (Thứ Hai - Thứ Sáu)').trim(),
+    };
+
+    const extraSources = [payload.fields, payload];
+    for (const src of extraSources) {
+      if (src && typeof src === 'object') {
+        for (const [k, v] of Object.entries(src)) {
+          if ((typeof v === 'string' || typeof v === 'number') && String(v).trim() && !(k in placeholderValues)) {
+            placeholderValues[k] = String(v).trim();
+          }
+        }
+      }
+    }
+
+    previewContent = tplRes.rows[0].template_content.replace(/{{s*([a-zA-Z0-9_]+)s*}}/g, (_, key) => {
+      return placeholderValues[key] !== undefined ? String(placeholderValues[key]) : 'Theo thỏa thuận các bên';
+    });
     if (customNotes) previewContent += `\n\nGhi chú bổ sung: ${customNotes}`;
   } else {
     const { data } = await callAiEndpoint('/v1/contracts/draft-assist', {
