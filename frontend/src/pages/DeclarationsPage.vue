@@ -176,7 +176,7 @@ let pollTimer = null;
 onMounted(() => {
   syncFromBackend();
   pollTimer = setInterval(() => {
-    if (!document.hidden && !isRunningPrecheck.value && !isSavingDeclaration.value) {
+    if (!document.hidden && !isCheckingWf14.value && !isSavingForm.value && !isSubmittingDecl.value) {
       syncFromBackend(true);
     }
   }, 8000);
