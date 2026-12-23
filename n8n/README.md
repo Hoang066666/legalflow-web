@@ -12,6 +12,12 @@ docker compose up -d --build
 
 The backend is reachable from n8n as `http://backend:3001`. n8n is available at `http://localhost:5678`. Keep `.env` out of Git.
 
+### Webhook authentication and internal n8n URL
+
+- Set a non-empty ASCII `N8N_WEBHOOK_SECRET` in the root `.env` and recreate the backend and n8n containers (`docker compose up -d --force-recreate backend n8n`). The backend sends this value as the `x-n8n-webhook-secret` header when it calls n8n.
+- `WF08_LAW_SUMMARY.json` and `WF09_IMPACT_ANALYSIS.json` use the **Header Auth** credential reference `LegalFlow Webhook Header Auth`. After importing, open credentials in n8n, create/select a **Header Auth** credential with Name `x-n8n-webhook-secret` and Value equal to `N8N_WEBHOOK_SECRET`, then attach it to the WF08 and WF09 Webhook nodes. The exported JSON contains only the credential reference, never the secret value.
+- Workflows that forward alerts to WF12 (WF09, WF10, WF11, WF14) build the URL from `N8N_INTERNAL_URL` (falling back to `N8N_URL`, then the Docker default `http://n8n:5678`). Docker Compose sets `N8N_INTERNAL_URL=http://n8n:5678` by default; for hosted n8n set it to the HTTPS base URL with no trailing slash (for example `https://n8n.example.com`).
+
 ## Member 3 workflows
 
 ### WF07 — Legal document collection
@@ -29,7 +35,7 @@ In development, Vite proxies `/n8n-webhook/*` to n8n. For hosting, configure the
 
 ### WF08 — Legal summary with GroqCloud
 
-- The page sends `{ "lawId": "<saved-law-id>" }` to `POST /webhook/wf08-law-summary`.
+- The page/backend sends `{ "lawId": "<saved-law-id>" }` to `POST /webhook/wf08-law-summary`; the webhook requires the Header Auth credential `LegalFlow Webhook Header Auth` (`x-n8n-webhook-secret`).
 - The WF08 flow validates the request and Groq configuration, reads the saved law through the backend, rejects missing/short source text, chunks long texts, summarizes chunks with GroqCloud, consolidates the result, waits between Groq calls, verifies JSON and source quotations, then saves the result and an audit row in one backend transaction. Chunk requests are spaced 6 seconds apart; failed Groq requests retry up to three times with a 5-second interval.
 - The result is stored in `laws.summary`, `laws.key_changes`, `laws.summary_status`, and `laws.summary_updated_at`. Every notable point must carry a quotation that matches the saved source text. This reduces unsupported citations; it does not guarantee legal correctness.
 - WF08 does not invent a prior-law comparison, call WF09, or save a result when source validation fails.
@@ -46,9 +52,9 @@ WF08 references environment variables in n8n expressions, so `N8N_BLOCK_ENV_ACCE
 
 ### WF09 — Contract impact analysis
 
-The backend/UI invokes WF09 with `{ "lawId": "<saved-law-id>" }`. WF09 reads the law, active contracts, and clauses from PostgreSQL through `GET http://backend:3001/api/wf09/scan-context` (authenticated with `$env.INTERNAL_API_SECRET`), persists per-contract risks and audit results through `POST http://backend:3001/api/wf09/impact-results`, and dispatches high/medium findings to WF12 (`http://n8n:5678/webhook/wf12-alert-ingestion`). Screening and generated addendum text are preliminary heuristics/templates, not legal conclusions. WF08 does not invoke WF09 automatically.
+The backend/UI invokes WF09 with `{ "lawId": "<saved-law-id>" }` to `POST /webhook/wf09-impact-analysis`; the webhook requires the Header Auth credential `LegalFlow Webhook Header Auth` (`x-n8n-webhook-secret`). WF09 reads the law, active contracts, and clauses from PostgreSQL through `GET http://backend:3001/api/wf09/scan-context` (authenticated with `$env.INTERNAL_API_SECRET`), persists per-contract risks and audit results through `POST http://backend:3001/api/wf09/impact-results`, and dispatches high/medium findings to WF12 using `($env.N8N_INTERNAL_URL || $env.N8N_URL || 'http://n8n:5678') + '/webhook/wf12-alert-ingestion'` (never a hardcoded localhost address). Screening and generated addendum text are preliminary heuristics/templates, not legal conclusions. WF08 does not invoke WF09 automatically.
 
-Import `WF09_IMPACT_ANALYSIS.json` into n8n, verify credentials and `$env.INTERNAL_API_SECRET` / `$env.N8N_WEBHOOK_SECRET`, and activate it after testing in the target n8n environment.
+Import `WF09_IMPACT_ANALYSIS.json` into n8n, verify/select the `LegalFlow Webhook Header Auth` credential and `$env.INTERNAL_API_SECRET` / `$env.N8N_WEBHOOK_SECRET`, configure `N8N_INTERNAL_URL` for the target environment, and activate it after testing.
 
 ## Workflow Inventory & Activation Status
 

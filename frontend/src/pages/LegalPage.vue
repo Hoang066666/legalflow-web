@@ -80,7 +80,11 @@ function normalizeLawRecord(record) {
     summaryStatus: record.summaryStatus || "NOT_SUMMARIZED",
     summaryUpdatedAt: record.summaryUpdatedAt || null,
     keyChanges: Array.isArray(record.keyChanges) ? record.keyChanges : [],
-    impactLevel: record.impactLevel || "unassessed",
+    impactLevel: ["high", "medium", "low", "unassessed"].includes(
+      String(record.impactLevel || "").toLowerCase(),
+    )
+      ? String(record.impactLevel).toLowerCase()
+      : "unassessed",
     affectedContractTypes: Array.isArray(record.affectedContractTypes)
       ? record.affectedContractTypes
       : [],
@@ -135,6 +139,7 @@ const wf08Error = ref("");
 const isWf07ResearchRunning = ref(false);
 const wf07ResearchError = ref("");
 let impactRequestId = 0;
+let isPollLoading = false;
 
 async function loadImpactSummary(silent = false) {
   if (!silent) isLoadingImpactSummary.value = true;
@@ -205,7 +210,7 @@ let lawsPollTimer = null;
 onMounted(() => {
   loadLaws();
 
-  lawsPollTimer = setInterval(() => {
+  lawsPollTimer = setInterval(async () => {
     const isBusy =
       selectedLaw.value !== null ||
       showAddModal.value ||
@@ -214,12 +219,19 @@ onMounted(() => {
       isApiSearching.value ||
       isApiIngesting.value ||
       isWf07ResearchRunning.value ||
-      isWf08Running.value;
+      isWf08Running.value ||
+      isScanning.value ||
+      isLoadingLaws.value ||
+      isPollLoading;
 
-    if (!isBusy) {
-      loadLawsSilent();
+    if (isBusy || document.hidden) return;
+    isPollLoading = true;
+    try {
+      await loadLawsSilent();
+    } finally {
+      isPollLoading = false;
     }
-  }, 4000);
+  }, 8000);
 });
 
 onUnmounted(() => {
@@ -232,7 +244,7 @@ async function runWf08Summary(law) {
   wf08Error.value = "";
 
   try {
-    const payload = await executeWorkflow("WF08", { lawId: law.id }, 150000);
+    const payload = await executeWorkflow("WF08", { lawId: law.id }, 210000);
     if (payload?.status !== "SUCCESS") {
       throw new Error(payload?.message || "Không hoàn tất tạo tóm tắt.");
     }
@@ -526,6 +538,50 @@ function showToast(msg) {
   }, 3500);
 }
 
+const CANONICAL_LAW_FIELDS = [
+  "Công nghệ & Dữ liệu",
+  "Bất động sản & Đất đai",
+  "Lao động & Tiền lương",
+  "Thương mại & Dịch vụ",
+  "Thương mại",
+  "Thuế & Hóa đơn",
+  "Doanh nghiệp & Đầu tư",
+  "Dân sự",
+  "Pháp luật Việt Nam",
+];
+
+const fieldOptions = computed(() => {
+  const seen = new Set();
+  const options = [];
+  for (const field of CANONICAL_LAW_FIELDS) {
+    if (!seen.has(field)) {
+      seen.add(field);
+      options.push(field);
+    }
+  }
+  const extraFields = [
+    ...new Set(
+      laws.value
+        .map((law) => String(law.field || "").trim())
+        .filter((field) => field && !seen.has(field)),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "vi"));
+  return [...options, ...extraFields];
+});
+
+const hasActiveFilters = computed(
+  () =>
+    Boolean(query.value.trim()) ||
+    impactFilter.value !== "all" ||
+    fieldFilter.value !== "all",
+);
+
+function resetFilters() {
+  query.value = "";
+  impactFilter.value = "all";
+  fieldFilter.value = "all";
+}
+
 const filteredLaws = computed(() => {
   return laws.value.filter((law) => {
     const matchImpact =
@@ -586,10 +642,14 @@ function getImpactBadge(level) {
 }
 
 function getLawImpactLevel(law) {
-  if (!law?.impactScannedAt) return "unassessed";
-  if (law.highRiskContractCount > 0) return "high";
-  if (law.affectedContractCount > 0) return "medium";
-  return "low";
+  if (law?.impactScannedAt) {
+    if (law.highRiskContractCount > 0) return "high";
+    if (law.affectedContractCount > 0) return "medium";
+    return "low";
+  }
+  const stored = String(law?.impactLevel || "").toLowerCase();
+  if (["high", "medium", "low"].includes(stored)) return stored;
+  return "unassessed";
 }
 
 const visibleLawImpactResults = computed(() => {
@@ -679,7 +739,13 @@ async function handleManualAdd() {
   }
 
   isSavingLaw.value = true;
+  const isEditing = Boolean(editingLawId.value);
   const existingLaw = laws.value.find((law) => law.id === editingLawId.value);
+  const contentValue = manualForm.value.content || "";
+  const existingResearch = existingLaw?.researchContent || "";
+  const existingRawContent = existingLaw?.content || "";
+  const preserveResearch =
+    isEditing && existingResearch && existingResearch !== existingRawContent;
   const normalized = normalizeLawRecord({
     ...existingLaw,
     id: editingLawId.value || undefined,
@@ -692,12 +758,14 @@ async function handleManualAdd() {
     sourceUrl: manualForm.value.sourceUrl || null,
     status: manualForm.value.status || "Còn hiệu lực",
     summary: manualForm.value.summary || "",
-    impactLevel: manualForm.value.impactLevel || "medium",
+    impactLevel: manualForm.value.impactLevel || "unassessed",
     actionRequired: manualForm.value.actionRequired || "",
-    content: manualForm.value.content || "",
-    researchContent: manualForm.value.content || "",
-    researchSources: [],
-    source: editingLawId.value ? (existingLaw?.source || "Nhập thủ công") : "Nhập thủ công / Tải file",
+    content: contentValue,
+    researchContent: preserveResearch ? existingResearch : contentValue,
+    researchSources: isEditing && Array.isArray(existingLaw?.researchSources)
+      ? existingLaw.researchSources
+      : [],
+    source: isEditing ? (existingLaw?.source || "Nhập thủ công") : "Nhập thủ công / Tải file",
   });
 
   try {
@@ -718,7 +786,7 @@ async function handleManualAdd() {
 
 // WF08: Sao chép tóm tắt cho Ban Giám đốc
 function copyExecutiveSummary(law) {
-  const text = `[BÁO CÁO PHÁP CHẾ]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(law.impactLevel).label}\n\nTÓM TẮT TRỌNG TÂM:\n${law.summary}\n\nĐIỂM ĐÁNG CHÚ Ý & CĂN CỨ NGUỒN:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})${k.citation ? `\n   Căn cứ: “${k.citation}”` : ""}`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG:\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
+  const text = `[BÁO CÁO PHÁP CHẾ]\n\nVăn bản: ${law.title} (Số: ${law.code})\nCơ quan ban hành: ${law.issuer} · Hiệu lực từ: ${law.effectiveDate}\nLĩnh vực: ${law.field} · Mức độ tác động: ${getImpactBadge(getLawImpactLevel(law)).label}\n\nTÓM TẮT TRỌNG TÂM:\n${law.summary}\n\nĐIỂM ĐÁNG CHÚ Ý & CĂN CỨ NGUỒN:\n${law.keyChanges.map((k, i) => `${i + 1}. ${k.clause}: ${k.change} (Lưu ý: ${k.note})${k.citation ? `\n   Căn cứ: “${k.citation}”` : ""}`).join("\n")}\n\nĐÁNH GIÁ TÁC ĐỘNG HỆ THỐNG HỢP ĐỒNG:\n${law.impactAssessment}\n\nKHUYẾN NGHỊ HÀNH ĐỘNG:\n${law.actionRequired}`;
 
   navigator.clipboard.writeText(text).then(() => {
     isCopied.value = true;
@@ -962,15 +1030,25 @@ async function runFullImpactScan() {
           <option value="high">Cao</option>
           <option value="medium">Vừa</option>
           <option value="low">Thấp</option>
+          <option value="unassessed">Chưa đánh giá</option>
         </select>
 
         <select v-model="fieldFilter" aria-label="Lọc lĩnh vực">
           <option value="all">Mọi lĩnh vực</option>
-          <option value="Công nghệ & Dữ liệu">Công nghệ & Dữ liệu</option>
-          <option value="Bất động sản & Đất đai">Bất động sản & Đất đai</option>
-          <option value="Lao động & Tiền lương">Lao động & Tiền lương</option>
-          <option value="Thương mại & Dịch vụ">Thương mại & Dịch vụ</option>
+          <option v-for="field in fieldOptions" :key="field" :value="field">
+            {{ field }}
+          </option>
         </select>
+
+        <button
+          v-if="hasActiveFilters"
+          class="button secondary"
+          type="button"
+          @click="resetFilters"
+        >
+          <X :size="14" />
+          Xóa bộ lọc
+        </button>
       </div>
 
       <div class="table-wrap">
@@ -1070,8 +1148,19 @@ async function runFullImpactScan() {
         </p>
         <div v-else-if="!lawsError && !filteredLaws.length" class="empty-laws-state">
           <BookOpen :size="32" style="margin: 0 auto 8px; opacity: 0.5; display: block;" />
-          <p>{{ query ? "Không tìm thấy văn bản phù hợp với từ khóa." : "Chưa có văn bản quy phạm pháp luật nào trong cơ sở dữ liệu." }}</p>
-          <div v-if="!query && canEditLegal" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
+          <p v-if="!laws.length">
+            Chưa có văn bản quy phạm pháp luật nào trong cơ sở dữ liệu.
+          </p>
+          <p v-else>
+            Không tìm thấy văn bản phù hợp với bộ lọc hiện tại.
+          </p>
+          <div v-if="laws.length && hasActiveFilters" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
+            <button class="button secondary small" type="button" @click="resetFilters">
+              <X :size="14" />
+              Xóa bộ lọc
+            </button>
+          </div>
+          <div v-else-if="!laws.length && canEditLegal" style="display: flex; gap: 10px; margin-top: 14px; justify-content: center;">
             <button class="button primary small" @click="openCreateLawModal">
               <PlusCircle :size="14" />
               Tạo văn bản mới

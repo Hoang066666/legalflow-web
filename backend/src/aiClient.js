@@ -3,6 +3,12 @@ const { HttpError } = require('./db');
 const RAW_AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 60000;
 const AI_MODEL_TIMEOUT_MS = process.env.VERCEL ? Math.min(RAW_AI_TIMEOUT_MS, 40000) : RAW_AI_TIMEOUT_MS;
 
+function getWf08TimeoutMs() {
+  const configured = Number(process.env.AI_WF08_TIMEOUT_MS);
+  const base = Number.isFinite(configured) && configured > 0 ? configured : 180000;
+  return Math.min(Math.max(base, 60000), 240000);
+}
+
 function shouldFastProbeAi(baseUrl) {
   return !/onrender\.com|herokuapp\.com|hf\.space/i.test(String(baseUrl || ''));
 }
@@ -213,6 +219,7 @@ module.exports = {
   getAiWorkflowMode,
   assertAiConfigured,
   checkAiHealth,
+  getWf08TimeoutMs,
   callAiEndpoint,
   callAiFileIngest,
 };

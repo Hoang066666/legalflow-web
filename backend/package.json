@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "clean-laws": "node scripts/clean-laws.js"
   },
   "dependencies": {
     "express": "^4.21.2",

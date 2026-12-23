@@ -253,6 +253,131 @@ def _assess_clause_change_impact(v1: str, v2: str, clause_model: Any) -> tuple[s
     return " ".join(notes), sev
 
 
+def _resolve_law_domain(
+    model_field_code: str,
+    model_conf: float,
+    *,
+    text: str,
+    law_title: str = "",
+    law_code: str = "",
+) -> tuple[str, float]:
+    """Deterministic domain override for cases where the ML classifier is wrong.
+
+    The lightweight embedding classifier frequently predicts CONG_NGHE_DU_LIEU
+    for any law mentioning "cong nghe" or generic terms, and misclassifies
+    transport/PPP/tax documents.  These rules only override when the legal
+    text/title/code clearly identifies a specialised domain.
+    """
+    clean_text = normalize_text(text or "").lower()
+    combined = normalize_text(f"{law_title or ''} {law_code or ''} {text or ''}").lower()
+    code_up = (law_code or "").upper()
+    conf = float(model_conf)
+
+    transport_re = re.compile(
+        r"(?:giao\s*thông\s*(?:vận\s*tải|đường\s*bộ|đường\s*thủy)|đường\s*bộ|đường\s*thủy\s*nội\s*địa|"
+        r"cao\s*tốc|vận\s*tải|phương\s*tiện\s*giao\s*thông|đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b)"
+    )
+    if "BGTVT" in code_up or re.search(r"\bPPP\b", code_up) or transport_re.search(combined):
+        return "THUONG_MAI_DICH_VU", max(conf, 0.95)
+
+    data_re = re.compile(
+        r"(?:dữ\s*liệu(?:\s*cá\s*nhân|\s*khách\s*hàng|\s*người\s*dùng)?|bảo\s*vệ\s*dữ\s*liệu|"
+        r"an\s*ninh\s*mạng|công\s*nghệ\s*thông\s*tin|công\s*nghệ\s*số|chuyển\s*đổi\s*số|"
+        r"phần\s*mềm|máy\s*tính|viễn\s*thông|thương\s*mại\s*điện\s*tử|giao\s*dịch\s*điện\s*tử)"
+    )
+    if data_re.search(combined):
+        return "CONG_NGHE_DU_LIEU", max(conf, 0.95)
+
+    tax_re = re.compile(
+        r"(?:thuế(?:\s*(?:gtgt|thu\s*nhập|giá\s*trị\s*gia\s*tăng|xuất\s*khẩu|nhập\s*khẩu))?|"
+        r"hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|lệ\s*phí|phí\s*và\s*lệ\s*phí)"
+    )
+    if tax_re.search(combined):
+        return "THUE_HOA_DON", max(conf, 0.95)
+
+    labor_re = re.compile(
+        r"(?:lao\s*động|tiền\s*lương|bảo\s*hiểm\s*xã\s*hội|công\s*đoàn|an\s*toàn(?:,\s*|\s+)vệ\s*sinh\s*lao\s*động|nhân\s*sự)"
+    )
+    if labor_re.search(combined):
+        return "LAO_DONG_TIEN_LUONG", max(conf, 0.9)
+
+    real_estate_re = re.compile(
+        r"(?:đất\s*đai|bất\s*động\s*sản|nhà\s*ở|kinh\s*doanh\s*bất\s*động\s*sản|xây\s*dựng)"
+    )
+    if real_estate_re.search(combined):
+        return "BAT_DONG_SAN", max(conf, 0.9)
+
+    business_re = re.compile(
+        r"(?:doanh\s*nghiệp|đầu\s*tư(?:\s*nước\s*ngoài|\s*công)?|thương\s*mại|đấu\s*thầu|phá\s*sản|hợp\s*tác\s*xã)"
+    )
+    if business_re.search(combined):
+        return "DOANH_NGHIEP_DAU_TU", max(conf, 0.85)
+
+    return model_field_code, conf
+
+
+_NEGATED_PII_RE = re.compile(
+    r"(?:không|miễn|cấm|tuyệt\s*đối\s*không|không\s*được\s*phép|không\s*thực\s*hiện)[^.\n;]{0,45}"
+    r"(?:thu\s*thập|lưu(?:\s*trữ)?|xử\s*lý|chia\s*sẻ|khai\s*thác|tiếp\s*cận|sao\s*chép|chuyển\s*(?:giao|dữ\s*liệu)?|sử\s*dụng)[^.\n;]{0,40}"
+    r"(?:dữ\s*liệu\s*cá\s*nhân|dữ\s*liệu\s*khách\s*hàng|dữ\s*liệu\s*người\s*dùng|thông\s*tin\s*cá\s*nhân|thông\s*tin\s*khách\s*hàng|hồ\s*sơ\s*khách\s*hàng|\bpii\b)",
+    re.IGNORECASE,
+)
+_POSITIVE_PII_PROCESS_RE = re.compile(
+    r"(?:thu\s*thập|lưu(?:\s*trữ|\s*giữ)?|xử\s*lý|chia\s*sẻ|khai\s*thác|tiếp\s*cận|sao\s*chép|chuyển\s*(?:giao|dữ\s*liệu)?|truyền|đăng\s*tải|sử\s*dụng|cung\s*cấp|ghi\s*nhận|quản\s*lý|lưu\s*trên|nhập\s*vào|cơ\s*sở\s*dữ\s*liệu|hệ\s*thống|bảo\s*vệ)",
+    re.IGNORECASE,
+)
+_CORE_PII_TERM_RE = re.compile(
+    r"(?:dữ\s*liệu\s*cá\s*nhân|dữ\s*liệu\s*khách\s*hàng|dữ\s*liệu\s*người\s*dùng|thông\s*tin\s*cá\s*nhân|thông\s*tin\s*khách\s*hàng|hồ\s*sơ\s*khách\s*hàng|thông\s*tin\s*người\s*dùng|\bpii\b)",
+    re.IGNORECASE,
+)
+_DIRECT_PII_ID_RE = re.compile(
+    r"(?:\bemail\b|e-mail|\bcccd\b|căn\s*cước(?:\s*công\s*dân)?|số\s*điện\s*thoại|điện\s*thoại|số\s*tài\s*khoản|hộ\s*chiếu|ngày\s*sinh)",
+    re.IGNORECASE,
+)
+_CONTACT_OR_SIGNATURE_LINE_RE = re.compile(
+    r"^\s*(?:bên\s*[ab]\s*[:：\-]|đại\s*diện(?:\s*theo\s*pháp\s*luật)?\s*[:：\-]|người\s*đại\s*diện\s*[:：\-]|"
+    r"người\s*ký\s*[:：\-]|chức\s*vụ\s*[:：\-]|chức\s*danh\s*[:：\-]|điện\s*thoại\s*[:：\-]|"
+    r"số\s*điện\s*thoại\s*[:：\-]|tel\s*[:：\-]|fax\s*[:：\-]|email\s*[:：\-]|e-mail\s*[:：\-]|"
+    r"hòm\s*thư\s*[:：\-]|liên\s*hệ\s*[:：\-]|người\s*liên\s*hệ\s*[:：\-]|địa\s*chỉ\s*[:：\-]|"
+    r"mã\s*số\s*thuế\s*[:：\-]|mst\s*[:：\-]|cccd\s*[:：\-]|căn\s*cước(?:\s*công\s*dân)?\s*[:：\-]|"
+    r"số\s*tài\s*khoản\s*[:：\-]|tài\s*khoản\s*[:：\-])",
+    re.IGNORECASE,
+)
+_SIGNATURE_BLOCK_RE = re.compile(
+    r"^\s*(?:tm\.?|kt\.?|ký\s*tên|đóng\s*dấu|chủ\s*tịch|giám\s*đốc|tổng\s*giám\s*đốc|theo\s*ủy\s*quyền)\b",
+    re.IGNORECASE,
+)
+
+
+def _split_contract_clauses(line: str) -> list[str]:
+    return [part.strip() for part in re.split(r"(?<=[.;!?])\s+|\s*;\s*", normalize_text(line)) if part.strip()]
+
+
+def _is_contact_or_signature_line(line: str) -> bool:
+    low = normalize_text(line).lower()
+    if not low:
+        return False
+    if _CONTACT_OR_SIGNATURE_LINE_RE.search(low) or _SIGNATURE_BLOCK_RE.search(low):
+        return True
+    if len(low) <= 140 and re.search(r"(?:email|e-mail|cccd|căn\s*cước|điện\s*thoại|liên\s*hệ|người\s*ký|đại\s*diện)", low):
+        if not _POSITIVE_PII_PROCESS_RE.search(low):
+            return True
+    return False
+
+
+def _clause_has_positive_pii(clause: str) -> bool:
+    low = normalize_text(clause).lower()
+    if not low:
+        return False
+    if _is_contact_or_signature_line(low) and not _POSITIVE_PII_PROCESS_RE.search(low):
+        return False
+    if _CORE_PII_TERM_RE.search(low):
+        return True
+    if _DIRECT_PII_ID_RE.search(low) and _POSITIVE_PII_PROCESS_RE.search(low):
+        return True
+    return False
+
+
 def summarize_law_document(
     text: str,
     *,
@@ -273,6 +398,14 @@ def summarize_law_document(
     best_idx = int(probs.argmax())
     field_code = classes[best_idx]
     field_conf = round(float(probs[best_idx]), 4)
+    field_code, field_conf = _resolve_law_domain(
+        field_code,
+        field_conf,
+        text=cleaned,
+        law_title=law_title,
+        law_code=law_code,
+    )
+    field_conf = round(float(field_conf), 4)
     meta = LAW_DOMAIN_LABELS.get(field_code, {"field": field_code, "law_basis": ""})
 
     # 2. Tach cau nguyen van tren TOAN BO van ban (scan den 400 cau, chon 60 cau salience cao nhat)
@@ -382,6 +515,13 @@ def analyze_law_impact(
     # Nhan dien linh vuc luat va loai hop dong
     law_probs = law_domain_model.predict_proba([law_clean])[0]
     field_code = str(law_domain_model.classes_[int(law_probs.argmax())])
+    field_code, _ = _resolve_law_domain(
+        field_code,
+        float(law_probs.max()),
+        text=law_clean,
+        law_title=law_title,
+        law_code=law_code,
+    )
     field_name = LAW_DOMAIN_LABELS.get(field_code, {}).get("field", field_code)
 
     c_probs = contract_model.predict_proba([normalize_text(contract_text)])[0]
@@ -412,26 +552,26 @@ def analyze_law_impact(
     conflict_found = False
     reason = ""
 
-    # Quy tac xung dot chuyen sau theo tung linh vuc luat nhu WF09 (co kiem tra phu dinh tung dong)
-    neg_pii_re = re.compile(
-        r"(?:không|miễn|cấm|tuyệt\s*đối\s*không|không\s*được\s*phép|không\s*thực\s*hiện)[^.\n;]{0,45}"
-        r"(?:thu\s*thập|lưu(?:\s*trữ)?|xử\s*lý|chia\s*sẻ|khai\s*thác|tiếp\s*cận|sao\s*chép)[^.\n;]{0,40}"
-        r"(?:dữ\s*liệu\s*cá\s*nhân|dữ\s*liệu\s*khách\s*hàng|dữ\s*liệu\s*người\s*dùng|thông\s*tin\s*cá\s*nhân|thông\s*tin\s*khách\s*hàng|hồ\s*sơ\s*khách\s*hàng|\bpii\b)",
-        re.IGNORECASE,
-    )
-    pos_pii_re = re.compile(
-        r"(?:thu\s*thập|lưu(?:\s*trữ)?|xử\s*lý|chia\s*sẻ|khai\s*thác|chuyển\s+dữ\s+liệu)[^.\n;]{0,40}"
-        r"(?:dữ\s*liệu\s*cá\s*nhân|dữ\s*liệu\s*khách\s*hàng|thông\s*tin\s*khách\s*hàng|cccd|email)",
-        re.IGNORECASE,
-    )
-    has_neg_pii = any(neg_pii_re.search(ln) for ln in c_lines)
-    has_other_pos_pii = any(pos_pii_re.search(ln) and not neg_pii_re.search(ln) for ln in c_lines)
-    explicit_no_pii = bool(has_neg_pii and not has_other_pos_pii)
+    # Quy tac xung dot chuyen sau theo tung linh vuc luat nhu WF09 (theo tung dong/menh de,
+    # bo qua dong lien he/chu ky chi co email/cccd/dien thoai ma khong co ngu canh xu ly du lieu).
+    pii_lines = [x["text"] for x in split_lines(contract_text)] or c_lines
+    has_neg_pii = False
+    has_positive_pii = False
+    for ln in pii_lines:
+        for clause in _split_contract_clauses(ln):
+            if _NEGATED_PII_RE.search(clause):
+                has_neg_pii = True
+                masked_clause = _NEGATED_PII_RE.sub(" ", clause)
+            else:
+                masked_clause = clause
+            if masked_clause.strip() and _clause_has_positive_pii(masked_clause):
+                has_positive_pii = True
+    explicit_no_pii = bool(has_neg_pii and not has_positive_pii)
 
     if field_code == "CONG_NGHE_DU_LIEU" and explicit_no_pii:
         conflict_found = False
         reason = f"Hợp đồng nêu rõ không thu thập/lưu trữ dữ liệu khách hàng, ít chịu tác động trực tiếp từ {law_code or field_name}."
-    elif field_code == "CONG_NGHE_DU_LIEU" and re.search(r"(dữ liệu cá nhân|dữ liệu khách hàng|thông tin khách hàng|người dùng|email|cccd)", c_low):
+    elif field_code == "CONG_NGHE_DU_LIEU" and has_positive_pii:
         has_safeguard = bool(re.search(r"(bảo vệ dữ liệu cá nhân|nghị định 13|đồng ý của chủ thể|72 giờ)", c_low))
         conflict_found = not has_safeguard
         reason = (

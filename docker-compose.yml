@@ -35,7 +35,7 @@ services:
       LEGAL_API_TOKEN: ${LEGAL_API_TOKEN:-}
       LEGAL_API_TIMEOUT_MS: ${LEGAL_API_TIMEOUT_MS:-60000}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
-      N8N_URL: http://n8n:5678
+      N8N_URL: ${N8N_URL:-http://n8n:5678}
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-legalflow-internal-key}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
       NODE_ENV: ${NODE_ENV:-development}
@@ -71,6 +71,10 @@ services:
       N8N_PORT: 5678
       N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
       N8N_SECURE_COOKIE: "${N8N_SECURE_COOKIE:-true}"
+      # Internal base URL used by workflow nodes when calling other n8n webhooks
+      # (e.g. WF09/WF10/WF11/WF14 -> WF12). In production set an HTTPS URL with
+      # no trailing slash, e.g. https://n8n.example.com
+      N8N_INTERNAL_URL: ${N8N_INTERNAL_URL:-http://n8n:5678}
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
