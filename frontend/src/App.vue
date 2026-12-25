@@ -664,7 +664,7 @@ async function handleLogout() {
             @navigate="navigate"
             @open-contract="openWorkspace($event.id || $event)"
           />
-          <WorkflowsPage v-else-if="view === 'workflows' && isAdmin" @navigate="navigate" />
+          <WorkflowsPage v-else-if="view === 'workflows'" @navigate="navigate" />
           <SettingsPage
             v-else-if="view === 'settings'"
             :health="health"
