@@ -462,10 +462,25 @@ async function ensureSchema() {
     )
   `);
 
-  // Migrate former department roles into the single standard user role.
-  await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
-  await pool.query("UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user')");
-  await pool.query("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'))");
+  // Migrate former department roles into the single standard user role (idempotent across concurrent serverless cold starts).
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'users_role_check'
+          AND conrelid = 'users'::regclass
+          AND pg_get_constraintdef(oid) LIKE '%admin%'
+          AND pg_get_constraintdef(oid) LIKE '%user%'
+          AND pg_get_constraintdef(oid) NOT LIKE '%legal%'
+      ) THEN
+        ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+        UPDATE users SET role = 'user' WHERE role NOT IN ('admin', 'user');
+        ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user'));
+      END IF;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$;
+  `);
   await pool.query("ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user'");
 
   await pool.query(`

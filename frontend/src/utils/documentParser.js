@@ -84,7 +84,11 @@ export async function parseDocument(file) {
         }
         return fullText;
       } catch (err) {
-        throw new Error('Lỗi đọc file PDF: ' + err.message);
+        const msg = String(err?.message || err || '');
+        if (/dynamically imported module|importing a module script failed/i.test(msg)) {
+          throw new Error('Trang web vừa được cập nhật phiên bản mới — vui lòng bấm F5 (hoặc Ctrl+Shift+R) để tải lại trang rồi đọc lại file PDF.');
+        }
+        throw new Error('Lỗi đọc file PDF: ' + msg);
       }
     }
 
