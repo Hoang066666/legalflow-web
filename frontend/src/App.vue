@@ -70,9 +70,7 @@ const nav = computed(() => [
   { id: 'deadlines', name: 'Thời hạn & Nghĩa vụ', icon: CalendarClock, description: 'Theo dõi mốc thanh toán, nghiệm thu, gia hạn và lịch thực hiện' },
   { id: 'declarations', name: 'Kê khai bắt buộc', icon: FileCheck2, description: 'Quản lý tờ khai định kỳ, chuẩn bị hồ sơ và nhắc hạn nộp' },
   { id: 'reports', name: 'Cảnh báo & Báo cáo', icon: ShieldAlert, description: 'Tổng hợp cảnh báo rủi ro, nhắc việc và xuất báo cáo điều hành' },
-  ...(isAdmin.value ? [
-    { id: 'workflows', name: 'Vận hành tự động', icon: GitBranch, description: 'Theo dõi trạng thái các luồng xử lý tự động và lịch sử thực thi (Admin)' },
-  ] : []),
+  { id: 'workflows', name: 'Vận hành tự động', icon: GitBranch, description: 'Theo dõi trạng thái các luồng xử lý tự động và lịch sử thực thi' },
   {
     id: 'settings',
     name: isAdmin.value ? 'Quản trị & Cài đặt' : 'Tài khoản & Bảo mật',
@@ -87,7 +85,7 @@ const navGroups = computed(() => [
   { label: 'ĐIỀU HÀNH', items: nav.value.filter((item) => item.id === 'overview') },
   { label: 'HỢP ĐỒNG', items: nav.value.filter((item) => ['upload', 'contracts', 'studio'].includes(item.id)) },
   { label: 'PHÁP LÝ & TUÂN THỦ', items: nav.value.filter((item) => ['laws', 'compliance', 'deadlines', 'declarations', 'reports'].includes(item.id)) },
-  { label: isAdmin.value ? 'QUẢN TRỊ' : 'TÀI KHOẢN', items: nav.value.filter((item) => ['settings', 'workflows'].includes(item.id)) },
+  { label: isAdmin.value ? 'QUẢN TRỊ' : 'VẬN HÀNH & TÀI KHOẢN', items: nav.value.filter((item) => ['settings', 'workflows'].includes(item.id)) },
 ]);
 
 const current = computed(() => {
@@ -272,6 +270,15 @@ watch(isAuthenticated, (authed) => {
   }
 });
 
+function handleVisibilityPoll() {
+  if (!document.hidden) {
+    checkSystemHealth();
+    if (isAuthenticated.value) {
+      fetchContracts(true);
+    }
+  }
+}
+
 onMounted(async () => {
   const savedTheme = localStorage.getItem('legalflow_theme');
   if (savedTheme === 'light') {
@@ -294,13 +301,15 @@ onMounted(async () => {
     await fetchContracts();
   }
   window.addEventListener('hashchange', applyHash);
+  document.addEventListener('visibilitychange', handleVisibilityPoll);
 
   healthTimer = setInterval(() => {
+    if (document.hidden) return;
     checkSystemHealth();
     if (isAuthenticated.value) {
       fetchContracts(true);
     }
-  }, 8000);
+  }, 20000);
 });
 
 onUnmounted(() => {
@@ -308,10 +317,11 @@ onUnmounted(() => {
   clearInterval(healthTimer);
   clearTimeout(toastTimer);
   window.removeEventListener('hashchange', applyHash);
+  document.removeEventListener('visibilitychange', handleVisibilityPoll);
 });
 
 function navigate(id) {
-  if ((id === 'workflows' || id === 'team') && !isAdmin.value) {
+  if (id === 'team' && !isAdmin.value) {
     view.value = 'overview';
     menu.value = false;
     return;
@@ -395,7 +405,7 @@ function requestDeleteContract(id) {
 }
 
 function requestResetDemo() {
-  if (!isAdmin.value) return;
+  if (!canEditLegal.value) return;
   confirmDialog.value = {
     open: true,
     title: 'Nạp lại dữ liệu hợp đồng mẫu?',

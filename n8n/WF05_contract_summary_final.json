@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "legalflow-wf05-summary-v2",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -16,7 +17,13 @@
         368,
         240
       ],
-      "webhookId": "131a9ad0-3402-4c84-bf1c-deea3143cbf8"
+      "webhookId": "131a9ad0-3402-4c84-bf1c-deea3143cbf8",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {

@@ -733,7 +733,7 @@ function setCritEvidence(c, text) {
           </button>
           <button type="button" class="kpi-card kpi-card-btn" @click="selectTab('alerts')">
             <small>Cảnh báo đang mở</small>
-            <b style="color: var(--color-accent-rose);">{{ workspace.alerts.filter(a => a.status !== 'resolved').length }}</b>
+            <b style="color: var(--color-accent-rose);">{{ workspace.alerts.filter(a => a.status !== 'resolved' && a.status !== 'dismissed').length }}</b>
           </button>
         </div>
 
@@ -1448,6 +1448,7 @@ function setCritEvidence(c, text) {
                   <option value="new">Mới</option>
                   <option value="in_progress">Đang xử lý</option>
                   <option value="resolved">Đã xử lý</option>
+                  <option value="dismissed">Đã bỏ qua</option>
                 </select>
               </div>
               <p v-if="al.description" style="margin: 8px 0 0;">{{ al.description }}</p>

@@ -5,7 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf14-declarations-check",
-        "authentication": "none",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -17,7 +17,13 @@
         80,
         420
       ],
-      "webhookId": "wf14-declarations-check"
+      "webhookId": "wf14-declarations-check",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {

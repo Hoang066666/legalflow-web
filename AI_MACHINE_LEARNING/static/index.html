@@ -301,6 +301,17 @@
       </div>
 
       <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;">Đánh giá Độc lập trên Dữ liệu Thực tế Ẩn danh (Ngoài tập Mẫu)</h2>
+            <p class="sub" style="margin:4px 0 0;">So sánh khách quan giữa Thuần ML và Hệ thống Hybrid (ML + Luật R01–R13 + Chat Router) trên 82 mẫu chưa từng dùng trong train/golden.</p>
+          </div>
+          <span id="ind-bench-badge" class="badge b-ml">-</span>
+        </div>
+        <div id="ind-bench-box"></div>
+      </div>
+
+      <div class="card">
         <div class="row" style="justify-content:space-between;">
           <div>
             <h2>Gán nhãn nhanh hàng loạt từ Hợp đồng / File (.txt, .docx, .pdf, ảnh scan)</h2>
@@ -641,6 +652,36 @@
         } else {
           wbBadge.textContent = "Chưa benchmark";
           wbBox.innerHTML = `<p class="sub">Bấm "Tái huấn luyện toàn bộ mô hình" để chấm điểm 9 kịch bản Workflow WF03–WF14.</p>`;
+        }
+      }
+
+      const ib = cachedMetrics.independent_benchmark || {};
+      const ibBadge = document.getElementById("ind-bench-badge");
+      const ibBox = document.getElementById("ind-bench-box");
+      if (ibBadge && ibBox) {
+        const ibTasks = ib.tasks || {};
+        if (ib.totalSamples) {
+          ibBadge.textContent = `ML ${(ib.overallAccuracy * 100).toFixed(1)}% · Hybrid ${(ib.overallHybridAccuracy * 100).toFixed(1)}% (${ib.totalSamples} mẫu)`;
+          ibBadge.className = `badge ${ib.overallHybridAccuracy >= 0.85 ? "b-ok" : "b-medium"}`;
+          ibBox.innerHTML = `
+            <table>
+              <thead><tr><th>Tác vụ</th><th>Số mẫu</th><th>Thuần ML (Accuracy / F1)</th><th>Hệ thống Hybrid (ML + Luật)</th><th>Chênh lệch sai lệch</th></tr></thead>
+              <tbody>
+                ${Object.entries(ibTasks).map(([tk, tv]) => `
+                  <tr>
+                    <td><strong>${esc(titles[tk] || tk)}</strong></td>
+                    <td>${tv.sampleCount}</td>
+                    <td>${tv.correctCount}/${tv.sampleCount} (${(tv.accuracy * 100).toFixed(1)}% · F1 ${(tv.f1Macro * 100).toFixed(1)}%)</td>
+                    <td><span class="badge ${tv.hybridAccuracy >= 0.85 ? "b-ok" : "b-medium"}">${tv.hybridCorrectCount}/${tv.sampleCount} (${(tv.hybridAccuracy * 100).toFixed(1)}%)</span></td>
+                    <td><small style="color:var(--muted);">${tv.errorCount} mẫu khó ở Thuần ML</small></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          `;
+        } else {
+          ibBadge.textContent = "Chưa có";
+          ibBox.innerHTML = `<p class="sub">Chưa ghi nhận kết quả đánh giá độc lập trong metrics.json.</p>`;
         }
       }
     }

@@ -486,10 +486,13 @@ async function submitNewObligation() {
 async function extendDueDate(obl, daysToAdd = 7) {
   if (!canEditFinance.value) return;
   actionError.value = '';
-  const parts = String(obl.dueDate || props.today).split('-').map(Number);
+  const parts = String(obl.dueDate || props.today || todayVN()).split('-').map(Number);
   const baseDate = parts.length === 3 && parts.every(n => !Number.isNaN(n))
     ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + daysToAdd))
-    : new Date(Date.now() + daysToAdd * 86400000);
+    : (() => {
+        const [y, m, d] = todayVN().split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d + daysToAdd));
+      })();
 
   const nextDueDate = baseDate.toISOString().slice(0, 10);
   const nextNotes = (obl.notes ? obl.notes + ' ' : '') + `[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;

@@ -68,7 +68,7 @@ function normalizeLawRecord(record) {
     issuer: record.issuer || "",
     issueDate: record.issueDate || "",
     effectiveDate: record.effectiveDate || "",
-    field: record.field || "",
+    field: record.field === "Thương mại" ? "Thương mại & Dịch vụ" : (record.field || ""),
     source: record.source || "",
     sourceUrl: record.sourceUrl || "",
     status: record.status || "Chưa xác định",
@@ -543,7 +543,6 @@ const CANONICAL_LAW_FIELDS = [
   "Bất động sản & Đất đai",
   "Lao động & Tiền lương",
   "Thương mại & Dịch vụ",
-  "Thương mại",
   "Thuế & Hóa đơn",
   "Doanh nghiệp & Đầu tư",
   "Dân sự",
@@ -606,7 +605,12 @@ const stats = computed(() => {
 });
 
 const legalPipeline = computed(() => {
-  const sourceReady = (law) => String(law.researchContent || '').trim().length >= 300;
+  const sourceReady = (law) => {
+    const contentLen = String(law.researchContent || law.content || '').trim().length;
+    return String(law.researchContent || '').trim().length >= 300
+      || (['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) && contentLen >= 100)
+      || (law.source === 'Nhập thủ công' && contentLen >= 100);
+  };
   return {
     collected: laws.value.filter(sourceReady).length,
     summarized: laws.value.filter((law) => law.summaryStatus === 'SUMMARIZED').length,
@@ -698,6 +702,11 @@ function formatScanDateTime(value) {
 }
 
 function openLawDetails(law, tab = "research") {
+  wf08Error.value = "";
+  wf07ResearchError.value = "";
+  lawImpactsError.value = "";
+  lawImpacts.value = [];
+  lawImpactScan.value = null;
   selectedLaw.value = law;
   activeDetailTab.value = tab;
   if (tab === "impact") loadLawImpactResults(law.id);
@@ -754,7 +763,7 @@ async function handleManualAdd() {
     issuer: manualForm.value.issuer || "Chính phủ",
     issueDate: manualForm.value.issueDate || null,
     effectiveDate: manualForm.value.effectiveDate || null,
-    field: manualForm.value.field || "Thương mại",
+    field: manualForm.value.field || "Thương mại & Dịch vụ",
     sourceUrl: manualForm.value.sourceUrl || null,
     status: manualForm.value.status || "Còn hiệu lực",
     summary: manualForm.value.summary || "",
@@ -1094,7 +1103,7 @@ async function runFullImpactScan() {
                   {{ getImpactBadge(getLawImpactLevel(law)).label }}
                 </span>
                 <div class="legal-row-progress" aria-label="Tiến độ WF07 đến WF09">
-                  <span :class="{ done: String(law.researchContent || '').trim().length >= 300 }">WF07</span>
+                  <span :class="{ done: String(law.researchContent || '').trim().length >= 300 || (['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.contentStatus) && String(law.researchContent || '').trim().length >= 100) || (law.source === 'Nhập thủ công' && String(law.researchContent || law.content || '').trim().length >= 100) }">WF07</span>
                   <span :class="{ done: law.summaryStatus === 'SUMMARIZED' }">WF08</span>
                   <span :class="{ done: Boolean(law.impactScannedAt) }">WF09</span>
                 </div>

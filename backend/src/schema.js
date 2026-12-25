@@ -878,6 +878,7 @@ async function ensureSchema() {
       removed_clauses JSONB,
       modified_clauses JSONB,
       risk_impact VARCHAR(30) DEFAULT 'LOW',
+      legal_recommendation TEXT,
       diff_stats JSONB,
       model_name VARCHAR(50),
       created_by VARCHAR(100),
@@ -885,6 +886,7 @@ async function ensureSchema() {
     )
   `);
   await pool.query('ALTER TABLE contract_comparisons ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE');
+  await pool.query('ALTER TABLE contract_comparisons ADD COLUMN IF NOT EXISTS legal_recommendation TEXT');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_contract_comparisons_user_id ON contract_comparisons(user_id)');
 
   await pool.query(`

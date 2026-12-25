@@ -1589,5 +1589,269 @@
         "detail": "inIntent=CONTRACT_RISK, outIntent=OUT_OF_SCOPE"
       }
     ]
+  },
+  "independent_benchmark": {
+    "datasetFile": "data/independent_eval.json",
+    "totalSamples": 82,
+    "totalCorrect": 71,
+    "overallAccuracy": 0.8659,
+    "totalHybridCorrect": 73,
+    "overallHybridAccuracy": 0.8902,
+    "overlapWithTrainOrGolden": 0,
+    "tasks": {
+      "contract_classifier": {
+        "sampleCount": 20,
+        "correctCount": 17,
+        "accuracy": 0.85,
+        "f1Macro": 0.8457,
+        "hybridCorrectCount": 17,
+        "hybridAccuracy": 0.85,
+        "errorCount": 3,
+        "errors": [
+          {
+            "index": 2,
+            "expected": "SERVICE",
+            "predicted": "NDA",
+            "confidence": 0.5103,
+            "text": "HĐ dịch vụ kiểm thử xâm nhập (pentest) hạ tầng cloud và lập báo cáo khuyến nghị vá lỗ hổng bảo mật trước khi go-live."
+          },
+          {
+            "index": 3,
+            "expected": "SERVICE",
+            "predicted": "NDA",
+            "confidence": 0.5399,
+            "text": "Hợp đồng thiết kế bộ nhận diện thương hiệu, sản xuất video giới thiệu doanh nghiệp và bàn giao file gốc sau khi thanh lý."
+          },
+          {
+            "index": 17,
+            "expected": "SALES",
+            "predicted": "SERVICE",
+            "confidence": 0.3476,
+            "text": "Thỏa thuận cung ứng nguyên liệu hạt nhựa nguyên sinh theo từng đơn đặt hàng PO, giao hàng CIF cảng Hải Phòng kèm chứng nhận CO/CQ."
+          }
+        ]
+      },
+      "clause_risk_classifier": {
+        "sampleCount": 24,
+        "correctCount": 18,
+        "accuracy": 0.75,
+        "f1Macro": 0.7778,
+        "hybridCorrectCount": 21,
+        "hybridAccuracy": 0.875,
+        "errorCount": 6,
+        "errors": [
+          {
+            "index": 0,
+            "expected": "unfair_termination_penalty",
+            "predicted": "safe_standard",
+            "confidence": 0.6666,
+            "text": "Trường hợp Bên B giao hàng chậm quá 03 ngày thì phải nộp phạt vi phạm hợp đồng mức 25% trên tổng giá trị toàn bộ hợp đồng."
+          },
+          {
+            "index": 6,
+            "expected": "unilateral_price_access",
+            "predicted": "safe_standard",
+            "confidence": 0.3838,
+            "text": "Trong quá trình vận hành, Bên B được phép tự động truy cập, sao chép và chuyển dữ liệu khách hàng của Bên A sang máy chủ đối tác ở nước ngoài không cần xin phép."
+          },
+          {
+            "index": 8,
+            "expected": "dispute_ip_restriction",
+            "predicted": "safe_standard",
+            "confidence": 0.5962,
+            "text": "Hai bên thống nhất từ bỏ hoàn toàn quyền khởi kiện tại Tòa án nhân dân hoặc Trọng tài thương mại đối với mọi phát sinh từ thỏa thuận này."
+          },
+          {
+            "index": 11,
+            "expected": "dispute_ip_restriction",
+            "predicted": "safe_standard",
+            "confidence": 0.6745,
+            "text": "Bên B cam kết không thực hiện quyền khiếu nại lên cơ quan nhà nước có thẩm quyền trong suốt 10 năm sau khi chấm dứt hợp đồng."
+          },
+          {
+            "index": 14,
+            "expected": "payment_currency_risk",
+            "predicted": "safe_standard",
+            "confidence": 0.7885,
+            "text": "Toàn bộ nghĩa vụ thanh toán chỉ được chốt bằng chữ là Năm mươi triệu đồng nhưng bảng kê thanh toán ghi 500.000.000 VNĐ dẫn đến sai lệch 10 lần."
+          },
+          {
+            "index": 18,
+            "expected": "missing_verification",
+            "predicted": "safe_standard",
+            "confidence": 0.5998,
+            "text": "Thông tin pháp nhân Bên thuê nhà: Chị Hoa, số CCCD/CMND: (trống), không có xác nhận thẩm quyền đại diện theo ủy quyền."
+          }
+        ]
+      },
+      "law_domain_classifier": {
+        "sampleCount": 18,
+        "correctCount": 17,
+        "accuracy": 0.9444,
+        "f1Macro": 0.9429,
+        "hybridCorrectCount": 16,
+        "hybridAccuracy": 0.8889,
+        "errorCount": 1,
+        "errors": [
+          {
+            "index": 11,
+            "expected": "THUONG_MAI_DICH_VU",
+            "predicted": "DOANH_NGHIEP_DAU_TU",
+            "confidence": 0.5767,
+            "text": "Hướng dẫn thực hiện dự án đầu tư theo phương thức đối tác công tư (PPP), hợp đồng kinh doanh - quản lý công trình hạ tầng giao thông đường bộ."
+          }
+        ]
+      },
+      "chatbot_intent_classifier": {
+        "sampleCount": 20,
+        "correctCount": 19,
+        "accuracy": 0.95,
+        "f1Macro": 0.9467,
+        "hybridCorrectCount": 19,
+        "hybridAccuracy": 0.95,
+        "errorCount": 1,
+        "errors": [
+          {
+            "index": 16,
+            "expected": "APP_GUIDE",
+            "predicted": "CONTRACT_RISK",
+            "confidence": 0.5419,
+            "text": "Hướng dẫn các bước tải lên file PDF hợp đồng mới để chạy quét rủi ro và checklist trên web này."
+          }
+        ]
+      }
+    }
+  },
+  "independentBenchmark": {
+    "datasetFile": "data/independent_eval.json",
+    "totalSamples": 82,
+    "totalCorrect": 71,
+    "overallAccuracy": 0.8659,
+    "totalHybridCorrect": 77,
+    "overallHybridAccuracy": 0.939,
+    "overlapWithTrainOrGolden": 0,
+    "tasks": {
+      "contract_classifier": {
+        "sampleCount": 20,
+        "correctCount": 17,
+        "accuracy": 0.85,
+        "f1Macro": 0.8457,
+        "hybridCorrectCount": 17,
+        "hybridAccuracy": 0.85,
+        "errorCount": 3,
+        "errors": [
+          {
+            "index": 2,
+            "expected": "SERVICE",
+            "predicted": "NDA",
+            "confidence": 0.5103,
+            "text": "HĐ dịch vụ kiểm thử xâm nhập (pentest) hạ tầng cloud và lập báo cáo khuyến nghị vá lỗ hổng bảo mật trước khi go-live."
+          },
+          {
+            "index": 3,
+            "expected": "SERVICE",
+            "predicted": "NDA",
+            "confidence": 0.5399,
+            "text": "Hợp đồng thiết kế bộ nhận diện thương hiệu, sản xuất video giới thiệu doanh nghiệp và bàn giao file gốc sau khi thanh lý."
+          },
+          {
+            "index": 17,
+            "expected": "SALES",
+            "predicted": "SERVICE",
+            "confidence": 0.3476,
+            "text": "Thỏa thuận cung ứng nguyên liệu hạt nhựa nguyên sinh theo từng đơn đặt hàng PO, giao hàng CIF cảng Hải Phòng kèm chứng nhận CO/CQ."
+          }
+        ]
+      },
+      "clause_risk_classifier": {
+        "sampleCount": 24,
+        "correctCount": 18,
+        "accuracy": 0.75,
+        "f1Macro": 0.7778,
+        "hybridCorrectCount": 24,
+        "hybridAccuracy": 1.0,
+        "errorCount": 6,
+        "errors": [
+          {
+            "index": 0,
+            "expected": "unfair_termination_penalty",
+            "predicted": "safe_standard",
+            "confidence": 0.6666,
+            "text": "Trường hợp Bên B giao hàng chậm quá 03 ngày thì phải nộp phạt vi phạm hợp đồng mức 25% trên tổng giá trị toàn bộ hợp đồng."
+          },
+          {
+            "index": 6,
+            "expected": "unilateral_price_access",
+            "predicted": "safe_standard",
+            "confidence": 0.3838,
+            "text": "Trong quá trình vận hành, Bên B được phép tự động truy cập, sao chép và chuyển dữ liệu khách hàng của Bên A sang máy chủ đối tác ở nước ngoài không cần xin phép."
+          },
+          {
+            "index": 8,
+            "expected": "dispute_ip_restriction",
+            "predicted": "safe_standard",
+            "confidence": 0.5962,
+            "text": "Hai bên thống nhất từ bỏ hoàn toàn quyền khởi kiện tại Tòa án nhân dân hoặc Trọng tài thương mại đối với mọi phát sinh từ thỏa thuận này."
+          },
+          {
+            "index": 11,
+            "expected": "dispute_ip_restriction",
+            "predicted": "safe_standard",
+            "confidence": 0.6745,
+            "text": "Bên B cam kết không thực hiện quyền khiếu nại lên cơ quan nhà nước có thẩm quyền trong suốt 10 năm sau khi chấm dứt hợp đồng."
+          },
+          {
+            "index": 14,
+            "expected": "payment_currency_risk",
+            "predicted": "safe_standard",
+            "confidence": 0.7885,
+            "text": "Toàn bộ nghĩa vụ thanh toán chỉ được chốt bằng chữ là Năm mươi triệu đồng nhưng bảng kê thanh toán ghi 500.000.000 VNĐ dẫn đến sai lệch 10 lần."
+          },
+          {
+            "index": 18,
+            "expected": "missing_verification",
+            "predicted": "safe_standard",
+            "confidence": 0.5998,
+            "text": "Thông tin pháp nhân Bên thuê nhà: Chị Hoa, số CCCD/CMND: (trống), không có xác nhận thẩm quyền đại diện theo ủy quyền."
+          }
+        ]
+      },
+      "law_domain_classifier": {
+        "sampleCount": 18,
+        "correctCount": 17,
+        "accuracy": 0.9444,
+        "f1Macro": 0.9429,
+        "hybridCorrectCount": 17,
+        "hybridAccuracy": 0.9444,
+        "errorCount": 1,
+        "errors": [
+          {
+            "index": 11,
+            "expected": "THUONG_MAI_DICH_VU",
+            "predicted": "DOANH_NGHIEP_DAU_TU",
+            "confidence": 0.5767,
+            "text": "Hướng dẫn thực hiện dự án đầu tư theo phương thức đối tác công tư (PPP), hợp đồng kinh doanh - quản lý công trình hạ tầng giao thông đường bộ."
+          }
+        ]
+      },
+      "chatbot_intent_classifier": {
+        "sampleCount": 20,
+        "correctCount": 19,
+        "accuracy": 0.95,
+        "f1Macro": 0.9467,
+        "hybridCorrectCount": 19,
+        "hybridAccuracy": 0.95,
+        "errorCount": 1,
+        "errors": [
+          {
+            "index": 16,
+            "expected": "APP_GUIDE",
+            "predicted": "CONTRACT_RISK",
+            "confidence": 0.5419,
+            "text": "Hướng dẫn các bước tải lên file PDF hợp đồng mới để chạy quét rủi ro và checklist trên web này."
+          }
+        ]
+      }
+    }
   }
 }

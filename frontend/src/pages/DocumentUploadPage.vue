@@ -125,6 +125,15 @@ function clearFile() {
   if (fileInput.value) fileInput.value.value = '';
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Không thể đọc dữ liệu nhị phân của tệp.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function readDocument() {
   const file = selectedFile.value;
   if (!file || !isSupportedFile.value || isReading.value || isBusy.value) return;
@@ -133,7 +142,31 @@ async function readDocument() {
   isReading.value = true;
 
   try {
-    const text = await parseDocument(file);
+    let text = '';
+    let usedServerOcr = false;
+    try {
+      text = await parseDocument(file);
+    } catch (parseErr) {
+      const ext = extension(file.name);
+      if (ext === 'PDF' && /scan|không chứa văn bản/i.test(String(parseErr?.message || ''))) {
+        const contentBase64 = await fileToBase64(file);
+        const ocrRes = await apiRequest('/api/assistant/extract-file', {
+          method: 'POST',
+          body: {
+            fileName: file.name,
+            mimeType: file.type || 'application/pdf',
+            contentBase64,
+          },
+        });
+        text = String(ocrRes?.text || '').trim();
+        usedServerOcr = Boolean(text);
+        if (!text) {
+          throw parseErr;
+        }
+      } else {
+        throw parseErr;
+      }
+    }
     if (!text || !text.trim()) {
       readError.value = 'File rỗng hoặc không trích xuất được nội dung văn bản.';
       return;
@@ -141,6 +174,9 @@ async function readDocument() {
     documentText.value = text;
     hasRead.value = true;
     applyDetectedMetadata(text, selectedFile.value?.name || '');
+    if (usedServerOcr) {
+      workflowNotice.value = 'Đã tự động nhận diện PDF bản scan bằng OCR từ AI Engine.';
+    }
   } catch (error) {
     readError.value = error.message || 'Không đọc được file. Hãy kiểm tra định dạng và chọn lại.';
   } finally {

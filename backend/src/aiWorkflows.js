@@ -629,13 +629,14 @@ async function runWf06(payload, userId, username) {
   const { rows } = await pool.query(
     `INSERT INTO contract_comparisons (
        id, user_id, contract_id_v1, contract_id_v2, summary_changes,
-       added_clauses, removed_clauses, modified_clauses, risk_impact, diff_stats, model_name, created_by
-     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10::jsonb, $11, $12)
+       added_clauses, removed_clauses, modified_clauses, risk_impact, legal_recommendation,
+       diff_stats, model_name, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11::jsonb, $12, $13)
      RETURNING id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
                summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
                removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
-               risk_impact AS "riskImpact", diff_stats AS "diffStats",
-               model_name AS "modelName", created_at AS "createdAt"`,
+               risk_impact AS "riskImpact", legal_recommendation AS "legalRecommendation",
+               diff_stats AS "diffStats", model_name AS "modelName", created_at AS "createdAt"`,
     [
       comparisonId,
       userId,
@@ -646,6 +647,7 @@ async function runWf06(payload, userId, username) {
       JSON.stringify(removedClauses),
       JSON.stringify(modifiedClauses),
       riskImpact,
+      recommendation,
       JSON.stringify(diffStats),
       modelName,
       username || 'legalflow-ai',
@@ -662,6 +664,7 @@ async function runWf06(payload, userId, username) {
   }, userId);
 
   const saved = rows[0];
+  const savedRecommendation = saved.legalRecommendation || recommendation;
   return {
     success: true,
     statusCode: 200,
@@ -675,8 +678,8 @@ async function runWf06(payload, userId, username) {
       removedClauses: parseJson(saved.removedClauses, []),
       modifiedClauses: parseJson(saved.modifiedClauses, []),
       riskImpact: saved.riskImpact,
-      recommendation,
-      legalRecommendation: recommendation,
+      recommendation: savedRecommendation,
+      legalRecommendation: savedRecommendation,
       diffStats: parseJson(saved.diffStats, {}),
       model: saved.modelName,
       createdAt: saved.createdAt,
@@ -727,15 +730,16 @@ async function runWf08(payload, userId, username) {
   }
 
   const modelName = String(data.modelVersion || 'legalflow-ml').slice(0, 100);
-  await pool.query(
+  const { rows: updatedLawRows } = await pool.query(
     `UPDATE laws
      SET summary = $2,
          key_changes = $3::jsonb,
          summary_status = 'SUMMARIZED',
-         field = COALESCE(NULLIF(field, ''), $4),
+         field = COALESCE(NULLIF($4, ''), NULLIF(field, '')),
          summary_updated_at = CURRENT_TIMESTAMP,
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1`,
+     WHERE id = $1
+     RETURNING field`,
     [law.id, summary, JSON.stringify(validatedChanges), data.field || null],
   );
 
@@ -752,6 +756,7 @@ async function runWf08(payload, userId, username) {
     status: 'SUCCESS',
     lawId: law.id,
     lawCode: law.code,
+    field: updatedLawRows[0]?.field || data.field || law.field || '',
     summary,
     keyChanges: validatedChanges,
     model: modelName,

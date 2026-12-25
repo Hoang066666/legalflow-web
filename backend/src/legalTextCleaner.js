@@ -125,6 +125,7 @@ const PORTAL_DIRTY_PATTERNS = [
   /văn\s*phòng\s*chính\s*phủ\s*xuất\s*bản/i,
   /cục\s*thông\s*tin\s*và\s*truyền\s*thông/i,
   /menu\s*đóng/i,
+  /skip\s*to\s*(?:main\s*)?content/i,
   /\bcaptcha\b/i,
   /\blược\s*đồ\s*thuộc\s*tính\b/i,
   /\bthông\s*tin\s*của\s*bạn\b/i,
@@ -186,6 +187,8 @@ const BOILERPLATE_LINE_PATTERNS = [
   /^văn\s*bản$/i,
   /^menu$/i,
   /^menu\s*đóng$/i,
+  /^skip\s*to\s*(?:main\s*)?content$/i,
+  /^(?:bộ\s*tư\s*pháp|bộ\s*công\s*thương|bộ\s*tài\s*chính|bộ\s*nội\s*vụ|bộ\s*xây\s*dựng|bộ\s*giao\s*thông\s*vận\s*tải|bộ\s*thông\s*tin\s*và\s*truyền\s*thông|bộ\s*lao\s*động(?:\s*-\s*thương\s*binh\s*và\s*xã\s*hội)?)$/i,
   /^văn\s*bản\s*đăng\s*công\s*báo$/i,
   /^văn\s*bản\s*chỉ\s*đạo\s*điều\s*hành$/i,
   /^ghi\s*rõ\s*nguồn\b/i,
@@ -200,7 +203,7 @@ const BOILERPLATE_LINE_PATTERNS = [
   /^tóm\s*tắt$/i,
 ];
 
-const NAV_KEYWORDS_RE = /(?:trang\s*chủ|giới\s*thiệu|tin\s*tức|liên\s*hệ|hỏi\s*đáp|sơ\s*đồ|đăng\s*nhập|đăng\s*ký|tìm\s*kiếm|văn\s*bản\s*mới|văn\s*bản\s*liên\s*quan|công\s*báo|bản\s*quyền|lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại|skip\s*to\s*content|cổng\s*thông\s*tin|bộ\s*công\s*thương|bộ\s*tư\s*pháp|bộ\s*tài\s*chính|bộ\s*nội\s*vụ|bộ\s*lao\s*động|bộ\s*thông\s*tin|chính\s*sách\s*bảo\s*mật|điều\s*khoản\s*sử\s*dụng|cookie|rss)/gi;
+const NAV_KEYWORDS_RE = /(?:trang\s*chủ|giới\s*thiệu|tin\s*tức|liên\s*hệ|hỏi\s*đáp|sơ\s*đồ|đăng\s*nhập|đăng\s*ký|tìm\s*kiếm|văn\s*bản\s*mới|văn\s*bản\s*liên\s*quan|công\s*báo|bản\s*quyền|lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại|skip\s*to\s*(?:main\s*)?content|cổng\s*thông\s*tin|bộ\s*công\s*thương|bộ\s*tư\s*pháp|bộ\s*tài\s*chính|bộ\s*nội\s*vụ|bộ\s*lao\s*động|bộ\s*thông\s*tin|chính\s*sách\s*bảo\s*mật|điều\s*khoản\s*sử\s*dụng|cookie|rss)/gi;
 
 const LEGAL_KEEP_RE = /(?:^\s*(?:điều|khoản|chương|mục|phần|luật|nghị\s*định|thông\s*tư|quyết\s*định|nghị\s*quyết|chỉ\s*thị)\b|\d+\/\d{4}\/[A-ZĐ-]+|có\s+hiệu\s+lực|ban\s+hành\s+kèm|quy\s+định\s+(?:về|chi\s+tiết)|phạm\s+vi\s+điều\s+chỉnh)/i;
 
@@ -302,8 +305,17 @@ function cleanLines(lines, { filterPortalNoise }) {
   return { lines: cleaned, removedNoiseLines: removed };
 }
 
-function analyzeLegalText(input) {
+function hasSubstantiveLegalProse(text, lines = []) {
+  const value = String(text || '').trim();
+  if (value.length < 70) return false;
+  const substantiveLines = lines.filter((line) => line.length >= 40 && !looksLikePortalLine(line));
+  if (!substantiveLines.length) return false;
+  return /(?:quy\s+định|luật\s+|nghị\s+định|thông\s+tư|quyết\s+định|nghĩa\s+vụ|trách\s+nhiệm|doanh\s+nghiệp|hợp\s+đồng|dữ\s+liệu|thuế|lao\s+động|mức\s+phạt|bảo\s+vệ|hiệu\s+lực)/i.test(value);
+}
+
+function analyzeLegalText(input, options = {}) {
   const raw = String(input ?? '');
+  const preserveManualProse = Boolean(options?.preserveManualProse);
   if (!raw.trim()) {
     return {
       text: '',
@@ -356,7 +368,9 @@ function analyzeLegalText(input) {
 
   const { lines: cleanedLines, removedNoiseLines } = cleanLines(lines, { filterPortalNoise: true });
   const cleanedText = cleanedLines.join('\n').trim();
-  const legalBody = hasLegalBody(cleanedText);
+  const legalBody = hasLegalBody(cleanedText)
+    || (preserveManualProse && cleanedText.length >= 30)
+    || hasSubstantiveLegalProse(cleanedText, cleanedLines);
 
   if (!legalBody) {
     // Pure portal/metadata pages: keep empty so WF08/WF09 do not summarize menu text.
@@ -380,12 +394,12 @@ function analyzeLegalText(input) {
   };
 }
 
-function cleanLegalText(input) {
-  return analyzeLegalText(input).text;
+function cleanLegalText(input, options = {}) {
+  return analyzeLegalText(input, options).text;
 }
 
-function cleanExtractedLegalText(input) {
-  return analyzeLegalText(input).text;
+function cleanExtractedLegalText(input, options = {}) {
+  return analyzeLegalText(input, options).text;
 }
 
 module.exports = {

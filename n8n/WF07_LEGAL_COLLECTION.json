@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf07-legal-collection",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -16,7 +17,13 @@
         100,
         160
       ],
-      "webhookId": "wf07-legal-collection"
+      "webhookId": "wf07-legal-collection",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {

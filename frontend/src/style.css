@@ -1608,6 +1608,17 @@ tbody tr:hover td {
   animation: viewFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+html.light .modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+html.light .modal {
+  background: var(--color-surface-solid, #ffffff);
+  color: var(--color-text-main, #0f172a);
+  border-color: var(--color-border, #cbd5e1);
+  box-shadow: var(--shadow-lg, 0 20px 40px -10px rgba(15, 23, 42, 0.2));
+}
+
 .modal h2 {
   margin: 4px 0 12px;
 }

@@ -82,10 +82,11 @@ function mapLaw(row) {
     summaryUpdatedAt: row.summary_updated_at || null,
     keyChanges: parseJson(row.key_changes, []),
     researchSummary: row.research_summary || '',
-    researchContent: cleanLegalText(row.research_content || '') || cleanLegalText(row.content || ''),
+    researchContent: cleanLegalText(row.research_content || '', { preserveManualProse: row.source === 'Nhập thủ công' })
+      || cleanLegalText(row.content || '', { preserveManualProse: row.source === 'Nhập thủ công' }),
     researchSources: parseJson(row.research_sources, []),
     contentStatus: row.content_status || 'PREVIEW_ONLY',
-    content: cleanLegalText(row.content || ''),
+    content: cleanLegalText(row.content || '', { preserveManualProse: row.source === 'Nhập thủ công' }),
     impactLevel: normalizeImpactLevel(row.impact_level),
     actionRequired: row.action_required || '',
     affectedContractTypes: parseJson(row.affected_contract_types, []),
@@ -113,11 +114,12 @@ function normalizeLaw(input) {
 
   const jsonArray = (value) => JSON.stringify(Array.isArray(value) ? value : []);
   const impactLevel = normalizeImpactLevel(input.impactLevel, { strict: true });
-  const content = cleanExtractedLegalText(input.content || '') || null;
-  const researchContent = cleanExtractedLegalText(input.researchContent || '') || null;
   const status = cleanMetadataText(input.status || '', 100) || 'Chưa xác định';
-  const field = cleanMetadataText(input.field || '', 100) || null;
   const source = cleanMetadataText(input.source || '', 255) || 'api.dulieuphapluat.vn (WF07)';
+  const preserveManualProse = source === 'Nhập thủ công';
+  const content = cleanExtractedLegalText(input.content || '', { preserveManualProse }) || null;
+  const researchContent = cleanExtractedLegalText(input.researchContent || '', { preserveManualProse }) || content || null;
+  const field = cleanMetadataText(input.field || '', 100) || null;
   const sourceUrl = cleanMetadataText(input.sourceUrl || '', 1000) || null;
   return {
     id: input.id || `law-${randomUUID()}`,
@@ -399,18 +401,22 @@ function parseVnDateFromText(labelRegex, text) {
 }
 
 function inferLawField(text) {
-  const lower = String(text || '').toLocaleLowerCase('vi');
-  if (/(giao\s*thông|vận\s*tải|đường\s*bộ|đường\s*thủy|hàng\s*không|đường\s*sắt|phương\s*tiện|đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b|\bbgtvt\b)/i.test(lower)) {
+  const fullLower = String(text || '').toLocaleLowerCase('vi');
+  const head = fullLower.slice(0, 500);
+  const matchScope = (regex) => regex.test(head) || regex.test(fullLower);
+
+  if (/(giao\s*thông\s*(?:vận\s*tải|đường\s*bộ|đường\s*thủy|hàng\s*không|đường\s*sắt)|vận\s*tải|đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b|\bbgtvt\b)/i.test(head)) {
     return 'Thương mại & Dịch vụ';
   }
-  if (/(dữ\s*liệu|công\s*nghệ|an\s*ninh\s*mạng|viễn\s*thông|chuyển\s*đổi\s*số|phần\s*mềm|máy\s*tính)/i.test(lower)) {
+  if (matchScope(/(dữ\s*liệu(?:\s*cá\s*nhân|\s*khách\s*hàng|\s*người\s*dùng)?|an\s*ninh\s*mạng|công\s*nghệ\s*(?:thông\s*tin|số)|viễn\s*thông|chuyển\s*đổi\s*số|phần\s*mềm|chữ\s*ký\s*số|giao\s*dịch\s*điện\s*tử)/i)) {
     return 'Công nghệ & Dữ liệu';
   }
-  if (/(thuế|hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|phí|lệ\s*phí)/i.test(lower)) return 'Thuế & Hóa đơn';
-  if (/(lao\s*động|tiền\s*lương|bảo\s*hiểm\s*xã\s*hội|công\s*đoàn|nhân\s*sự)/i.test(lower)) return 'Lao động & Tiền lương';
-  if (/(đất\s*đai|bất\s*động\s*sản|nhà\s*ở|xây\s*dựng|kinh\s*doanh\s*bất\s*động\s*sản)/i.test(lower)) return 'Bất động sản & Đất đai';
-  if (/(doanh\s*nghiệp|đầu\s*tư|dân\s*sự|đấu\s*thầu|phá\s*sản)/i.test(lower)) return 'Doanh nghiệp & Đầu tư';
-  if (/(thương\s*mại|dịch\s*vụ)/i.test(lower)) return 'Thương mại & Dịch vụ';
+  if (matchScope(/(thuế|hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|phí\s*và\s*lệ\s*phí)/i)) return 'Thuế & Hóa đơn';
+  if (matchScope(/(lao\s*động|tiền\s*lương|bảo\s*hiểm\s*xã\s*hội|công\s*đoàn|nhân\s*sự)/i)) return 'Lao động & Tiền lương';
+  if (matchScope(/(đất\s*đai|bất\s*động\s*sản|nhà\s*ở|kinh\s*doanh\s*bất\s*động\s*sản|quyền\s*sử\s*dụng\s*đất)/i)) return 'Bất động sản & Đất đai';
+  if (matchScope(/(hợp\s*đồng\s*thương\s*mại|mua\s*bán\s*hàng\s*hóa|cung\s*ứng\s*dịch\s*vụ)/i)) return 'Thương mại & Dịch vụ';
+  if (matchScope(/(doanh\s*nghiệp|đầu\s*tư|đấu\s*thầu|phá\s*sản|khu\s*công\s*nghệ\s*cao)/i)) return 'Doanh nghiệp & Đầu tư';
+  if (/(thương\s*mại|dịch\s*vụ)/i.test(head)) return 'Thương mại & Dịch vụ';
   return 'Pháp luật Việt Nam';
 }
 
@@ -1212,16 +1218,17 @@ function createLawsRouter() {
       }
 
       const law = lawResult.rows[0];
-      if (!['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.content_status)
-          || typeof law.research_content !== 'string'
-          || law.research_content.trim().length < 300) {
+      const sourceText = String(law.research_content || law.content || '').trim();
+      const hasExtracted = ['TAVILY_EXTRACTED', 'EXTRACTED_EXCERPTS'].includes(law.content_status) && sourceText.length >= 100;
+      const hasManual = law.source === 'Nhập thủ công' && sourceText.length >= 100;
+      if (!hasExtracted && !hasManual) {
         throw new HttpError(
           422,
-          'Văn bản chưa có nội dung Tavily từ WF07. Hãy trích xuất và lưu nội dung bằng WF07 trước khi chạy WF08.',
+          'Văn bản chưa có đủ nội dung nguồn (>= 100 ký tự). Hãy thu thập qua WF07 hoặc nhập nội dung rồi thử lại.',
           'TAVILY_SOURCE_CONTENT_REQUIRED',
         );
       }
-      const citationSource = cleanLegalText(law.research_content) || law.research_content;
+      const citationSource = cleanLegalText(sourceText, { preserveManualProse: law.source === 'Nhập thủ công' }) || sourceText;
       const validatedChanges = keyChanges.map((item, index) => {
         if (!item || typeof item !== 'object' || Array.isArray(item)) {
           throw new HttpError(400, `Điểm đáng chú ý ${index + 1} không hợp lệ.`, 'INVALID_KEY_CHANGE');

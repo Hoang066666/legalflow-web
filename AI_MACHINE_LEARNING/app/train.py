@@ -26,6 +26,7 @@ from .dataset_builder import (
 )
 from .embeddings import E5Embedder
 from .golden_eval import run_workflow_benchmark, save_golden_eval
+from .independent_eval import run_independent_benchmark
 from .legal_knowledge import (
     CLAUSE_SECTION_LABELS,
     COMPLIANCE_CRITERIA_WITH_OTHER,
@@ -402,6 +403,7 @@ def train_all_models(rebuild_base_dataset: bool = False, enable_embeddings: bool
 
     eval_engine = LegalFlowAIEngine(models_dir=MODELS_DIR)
     metrics["workflow_benchmark"] = run_workflow_benchmark(eval_engine)
+    metrics["independent_benchmark"] = run_independent_benchmark(eval_engine)
     (MODELS_DIR / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

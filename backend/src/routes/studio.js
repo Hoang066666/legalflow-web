@@ -310,8 +310,9 @@ function createStudioRouter() {
       `SELECT id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
               summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
               removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
-              risk_impact AS "riskImpact", diff_stats AS "diffStats",
-              model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
+              risk_impact AS "riskImpact", legal_recommendation AS "legalRecommendation",
+              diff_stats AS "diffStats", model_name AS "modelName",
+              created_by AS "createdBy", created_at AS "createdAt"
        FROM contract_comparisons
        WHERE ($1::text IS NULL OR user_id = $1)
          AND ($2::text IS NULL OR contract_id_v1 = $2 OR contract_id_v2 = $2)
@@ -329,7 +330,7 @@ function createStudioRouter() {
 
   router.patch('/api/comparisons/:id', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const { id } = req.params;
-    const { summaryChanges, riskImpact, addedClauses, removedClauses, modifiedClauses } = req.body ?? {};
+    const { summaryChanges, riskImpact, legalRecommendation, addedClauses, removedClauses, modifiedClauses } = req.body ?? {};
     const updates = [];
     const params = [id];
 
@@ -340,6 +341,10 @@ function createStudioRouter() {
     if (riskImpact && ['LOW', 'MEDIUM', 'HIGH'].includes(String(riskImpact).toUpperCase())) {
       params.push(String(riskImpact).toUpperCase());
       updates.push(`risk_impact = $${params.length}`);
+    }
+    if (typeof legalRecommendation === 'string' && legalRecommendation.trim()) {
+      params.push(legalRecommendation.trim());
+      updates.push(`legal_recommendation = $${params.length}`);
     }
     if (Array.isArray(addedClauses)) {
       params.push(JSON.stringify(addedClauses));
@@ -363,8 +368,9 @@ function createStudioRouter() {
        RETURNING id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
                  summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
                  removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
-                 risk_impact AS "riskImpact", diff_stats AS "diffStats",
-                 model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"`,
+                 risk_impact AS "riskImpact", legal_recommendation AS "legalRecommendation",
+                 diff_stats AS "diffStats", model_name AS "modelName",
+                 created_by AS "createdBy", created_at AS "createdAt"`,
       params,
     );
     if (!rows.length) throw new HttpError(404, 'Không tìm thấy bản đối chiếu.', 'COMPARISON_NOT_FOUND');

@@ -5,7 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf11-deadlines-extract",
-        "authentication": "none",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -17,7 +17,13 @@
         80,
         420
       ],
-      "webhookId": "wf11-deadlines-extract"
+      "webhookId": "wf11-deadlines-extract",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {

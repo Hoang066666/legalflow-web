@@ -207,6 +207,35 @@ def check_line_rules(line_num: int, line_text: str) -> list[dict[str, Any]]:
                         "để tránh tranh chấp thanh toán."
                     ),
                 })
+    else:
+        words_clause = re.search(
+            r"bằng\s+chữ\s*(?:là|:)?\s*([^.,;\n]{4,120}(?:đồng|vnđ|vnd|triệu|tỷ|tỉ|nghìn|ngàn|rưỡi)(?!\s*(?:đất|viên))[^.,;\n]{0,18})",
+            line_text,
+            flags=re.IGNORECASE,
+        )
+        if words_clause:
+            words_val = parse_vietnamese_money_words(words_clause.group(1))
+            outside_text = f"{line_text[:words_clause.start()]} {line_text[words_clause.end():]}"
+            nums_other = extract_numeric_vnd_amounts(outside_text)
+            if words_val and nums_other and all(n != words_val for n in nums_other):
+                num_val = nums_other[0]
+                issues.append({
+                    "line": line_num,
+                    "category": "inconsistency",
+                    "severity": "high",
+                    "confidence": 0.97,
+                    "source": "rule_engine",
+                    "rule_code": "R01_AMOUNT_MISMATCH",
+                    "evidence": line_text,
+                    "message": (
+                        f"Mâu thuẫn số tiền bằng số ({num_val:,} VNĐ) và bằng chữ "
+                        f"({words_val:,} VNĐ) trên cùng dòng {line_num}."
+                    ),
+                    "recommendation": (
+                        "Đối chiếu lại và thống nhất giá trị bằng số với giá trị bằng chữ "
+                        "để tránh tranh chấp thanh toán."
+                    ),
+                })
 
     # R02: Phat vi pham vuot tran 8% (Dieu 301 Luat Thuong mai 2005)
     if re.search(r"(phạt\s+vi\s+phạm|mức\s+phạt|phạt\s+hợp\s+đồng|chịu\s+phạt|phạt\s+chậm)", low):
@@ -337,6 +366,40 @@ def check_line_rules(line_num: int, line_text: str) -> list[dict[str, Any]]:
             "evidence": line_text,
             "message": "Điều khoản giữ tiền cọc bất bình đẳng ngay cả khi chính bên nhận cọc tự ý hủy hoặc vi phạm.",
             "recommendation": "Áp dụng đúng Điều 328 BLDS 2015: nếu bên nhận cọc đơn phương hủy không do lỗi bên kia phải hoàn cọc và đền bù tương đương.",
+        })
+
+    # R04_LINE: Truong hop dong ghi ro MST/CCCD: (trong) tren 1 dong
+    if re.search(
+        r"(?:mã\s*số\s*thuế|mst|ms\s*dn|msdn|đkkd|cccd|cmnd|căn\s*cước)\s*(?:số|\/cmnd)?\s*[:\-]\s*\(\s*(?:trống|chưa\s*điền|đang\s*cập\s*nhật|chưa\s*có|null|n\/a)\s*\)",
+        low,
+    ):
+        issues.append({
+            "line": line_num,
+            "category": "missing_verification",
+            "severity": "medium",
+            "confidence": 0.94,
+            "source": "rule_engine",
+            "rule_code": "R04_MISSING_ENTITY_ID",
+            "evidence": line_text,
+            "message": f"Phát hiện thông tin định danh pháp lý (MST/CCCD) bị để trống tại dòng {line_num}.",
+            "recommendation": "Điền đầy đủ Mã số thuế hoặc số CCCD/CMND hợp lệ trước khi ký kết hợp đồng.",
+        })
+
+    # R12: Tu dong truy cap / sao chep / chuyen du lieu khach hang khong can dong y
+    if re.search(
+        r"(?:tự\s*động|tự\s*ý)\s*(?:truy\s*cập|sao\s*chép|thu\s*thập|chuyển)[^.\n]{0,90}(?:dữ\s*liệu|thông\s*tin)[^.\n]{0,70}(?:không\s*cần\s*(?:xin\s*phép|đồng\s*ý)|nước\s*ngoài|bên\s*thứ\s*ba)",
+        low,
+    ):
+        issues.append({
+            "line": line_num,
+            "category": "unilateral_price_access",
+            "severity": "high",
+            "confidence": 0.95,
+            "source": "rule_engine",
+            "rule_code": "R12_UNILATERAL_DATA_ACCESS",
+            "evidence": line_text,
+            "message": "Điều khoản cho phép một bên tự ý truy cập, sao chép hoặc chuyển dữ liệu sang máy chủ đối tác/nước ngoài không cần xin phép.",
+            "recommendation": "Ràng buộc sự đồng ý bằng văn bản của chủ thể dữ liệu và tuân thủ Nghị định 13/2023/NĐ-CP về chuyển dữ liệu ra nước ngoài.",
         })
 
     return issues
@@ -659,7 +722,7 @@ def clean_scraped_legal_text(text: str) -> tuple[str, int]:
         r"(?:trang\s*chủ|giới\s*thiệu|tin\s*tức(?:\s*-\s*sự\s*kiện)?|liên\s*hệ|hỏi\s*đáp|sơ\s*đồ\s*(?:trang|cổng)|"
         r"sitemap|đăng\s*nhập|đăng\s*ký|tìm\s*kiếm\s*nâng\s*cao|văn\s*bản\s*mới|văn\s*bản\s*liên\s*quan|"
         r"công\s*báo(?:\s*chính\s*phủ)?|bản\s*quyền\s*thuộc\s*về|copyright|all\s*rights\s*reserved|"
-        r"lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại\s*đầu\s*trang|skip\s*to\s*content|"
+        r"lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại\s*đầu\s*trang|skip\s*to\s*(?:main\s*)?content|"
         r"cổng\s*thông\s*tin\s*điện\s*tử|bộ\s*(?:công\s*thương|tư\s*pháp|tài\s*chính|nội\s*vụ|lao\s*động|thông\s*tin)\b|"
         r"chính\s*sách\s*bảo\s*mật|điều\s*khoản\s*sử\s*dụng|cookie|rss)",
         re.IGNORECASE,

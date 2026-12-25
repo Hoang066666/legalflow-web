@@ -375,6 +375,10 @@ def create_app(
         elif x_api_key:
             raw_key = x_api_key.strip()
 
+        env_api_key = (os.getenv("AI_API_KEY") or "").strip()
+        if env_api_key and raw_key and secrets.compare_digest(raw_key, env_api_key):
+            return {"id": None, "key_prefix": "env:AI_API_KEY", "name": "Configured AI_API_KEY"}
+
         key_info, err = store.verify_and_consume(raw_key)
         if err == "MISSING_API_KEY":
             raise HTTPException(status_code=401, detail="Thiếu API Key (Authorization: Bearer lf_ai_... hoặc x-api-key).")

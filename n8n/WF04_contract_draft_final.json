@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "wf04-contract-draft-v2",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -16,7 +17,13 @@
         200,
         300
       ],
-      "webhookId": "wf04-contract-draft-v2"
+      "webhookId": "wf04-contract-draft-v2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {

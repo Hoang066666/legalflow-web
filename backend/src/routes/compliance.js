@@ -4,6 +4,15 @@ const { pool, HttpError, asyncRoute, parseJson, assertIsoDate, writeAuditLog } =
 const { seedDemoDeclarations } = require('../schema');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
+function todayVnIso() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 const DECLARATION_SELECT_FIELDS = `
   id, declaration_code, title, category, authority, frequency,
   period_label, declaration_year,
@@ -420,7 +429,7 @@ function createComplianceRouter() {
       params.push(status);
       updates.push(`status = $${params.length}`);
       if (status === 'completed') {
-        const cleanComp = completedAt ? assertIsoDate(completedAt, 'Ngày hoàn thành') : new Date().toISOString().slice(0, 10);
+        const cleanComp = completedAt ? assertIsoDate(completedAt, 'Ngày hoàn thành') : todayVnIso();
         params.push(cleanComp);
         updates.push(`completed_at = $${params.length}::date`);
       } else {

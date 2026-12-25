@@ -754,3 +754,17 @@ def test_v5_2_scoped_in_app_chatbot(tmp_path: Path):
         d_off = r_off.json()["data"]
         assert d_off["inScope"] is False
         assert d_off["intent"] == "OUT_OF_SCOPE"
+
+
+def test_independent_real_world_benchmark():
+    from app.independent_eval import run_independent_benchmark, verify_no_training_overlap
+    from app.inference import LegalFlowAIEngine
+
+    counts = verify_no_training_overlap()
+    assert sum(counts.values()) >= 80
+    engine = LegalFlowAIEngine(models_dir=MODELS_DIR)
+    report = run_independent_benchmark(engine)
+    assert report["overlapWithTrainOrGolden"] == 0
+    assert report["overallAccuracy"] >= 0.80
+    assert report["overallHybridAccuracy"] >= 0.90
+    assert report["tasks"]["clause_risk_classifier"]["hybridAccuracy"] >= 0.90

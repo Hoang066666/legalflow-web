@@ -1,5 +1,18 @@
 // Dữ liệu và logic cho WF12: Tổng hợp cảnh báo và báo cáo
 // Phụ trách: Hoàng (Thành viên 4 · Quản lý tuân thủ, Thời hạn & Cảnh báo)
+import { todayVN } from '../utils/contracts.js';
+
+function nowVNStamp() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date()).replace('T', ' ').slice(0, 16);
+}
 
 export const alertSeverities = [
   { id: 'critical', name: 'Khẩn cấp', color: '#f87171', bg: 'rgba(239, 68, 68, 0.2)', border: 'rgba(239, 68, 68, 0.4)', desc: 'Vi phạm luật định, nguy cơ phạt tiền hoặc tranh chấp trực tiếp' },
@@ -103,15 +116,14 @@ export const demoAlerts = [
  */
 export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [], complianceEvaluations = {}) {
   const generatedAlerts = [];
-  const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
+  const nowStr = nowVNStamp();
 
   // 1. Quét từ các mốc nghĩa vụ (WF11)
   obligations.forEach(obl => {
     if (obl.status === 'completed') return;
 
     const targetDate = new Date(obl.dueDate + 'T00:00:00+07:00');
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(`${todayVN()}T00:00:00+07:00`);
     const diffDays = Math.round((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {

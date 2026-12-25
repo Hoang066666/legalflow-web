@@ -13,7 +13,7 @@ function hasRoleAccess(role, requiredRoles = []) {
     return normalizedRole === 'admin';
   }
   if (normalizedRole === 'admin') return true;
-  return normalizedRole === 'user' && requiredRoles.includes('admin');
+  return requiredRoles.some((allowed) => normalizeRole(allowed) === normalizedRole);
 }
 
 module.exports = { normalizeRole, hasRoleAccess };

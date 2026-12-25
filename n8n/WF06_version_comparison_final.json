@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "legalflow-wf06-compare",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -16,7 +17,13 @@
         -896,
         208
       ],
-      "webhookId": "b7bb4caa-be8c-460e-ac10-35e6be3d460c"
+      "webhookId": "b7bb4caa-be8c-460e-ac10-35e6be3d460c",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -309,9 +316,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO public.contract_comparisons (\n  id, user_id, contract_id_v1, contract_id_v2, summary_changes,\n  added_clauses, removed_clauses, modified_clauses,\n  risk_impact, diff_stats, model_name, created_by\n) VALUES (\n  $1, NULLIF($12, ''), NULLIF($2, ''), NULLIF($3, ''), $4,\n  $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::jsonb, $10, $11\n)\nRETURNING *;",
+        "query": "INSERT INTO public.contract_comparisons (\n  id, user_id, contract_id_v1, contract_id_v2, summary_changes,\n  added_clauses, removed_clauses, modified_clauses,\n  risk_impact, legal_recommendation, diff_stats, model_name, created_by\n) VALUES (\n  $1, NULLIF($12, ''), NULLIF($2, ''), NULLIF($3, ''), $4,\n  $5::jsonb, $6::jsonb, $7::jsonb, $8, $13, $9::jsonb, $10, $11\n)\nRETURNING *;",
         "options": {
-          "queryReplacement": "={{ [$json.comparisonId, $json.contractIdV1 || '', $json.contractIdV2 || '', $json.summaryChanges, $json.addedClausesJson, $json.removedClausesJson, $json.modifiedClausesJson, $json.riskImpact, $json.diffStatsJson, $json.modelName, $json.createdBy, $json.userId || ''] }}"
+          "queryReplacement": "={{ [$json.comparisonId, $json.contractIdV1 || '', $json.contractIdV2 || '', $json.summaryChanges, $json.addedClausesJson, $json.removedClausesJson, $json.modifiedClausesJson, $json.riskImpact, $json.diffStatsJson, $json.modelName, $json.createdBy, $json.userId || '', $json.recommendation || ''] }}"
         }
       },
       "id": "7119e13d-5024-4953-a010-666d501369c6",
@@ -345,7 +352,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json || {};\nif (input.success === false) {\n  return [{ json: { success: false, statusCode: input.statusCode || 500, error: input.error } }];\n}\nif (input.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi lưu kết quả WF06 vào PostgreSQL: \" + (input.error.message || input.error) } }];\n}\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      comparisonId: input.id,\n      contractIdV1: input.contract_id_v1,\n      contractIdV2: input.contract_id_v2,\n      summaryChanges: input.summary_changes,\n      addedClauses: input.added_clauses,\n      removedClauses: input.removed_clauses,\n      modifiedClauses: input.modified_clauses,\n      riskImpact: input.risk_impact,\n      recommendation: input.recommendation || \"\",\n      diffStats: input.diff_stats,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json || {};\nif (input.success === false) {\n  return [{ json: { success: false, statusCode: input.statusCode || 500, error: input.error } }];\n}\nif (input.error) {\n  return [{ json: { success: false, statusCode: 502, error: \"Lỗi lưu kết quả WF06 vào PostgreSQL: \" + (input.error.message || input.error) } }];\n}\nconst rec = input.legal_recommendation || input.recommendation || \"\";\nreturn [{\n  json: {\n    success: true,\n    statusCode: 200,\n    data: {\n      comparisonId: input.id,\n      contractIdV1: input.contract_id_v1,\n      contractIdV2: input.contract_id_v2,\n      summaryChanges: input.summary_changes,\n      addedClauses: input.added_clauses,\n      removedClauses: input.removed_clauses,\n      modifiedClauses: input.modified_clauses,\n      riskImpact: input.risk_impact,\n      recommendation: rec,\n      legalRecommendation: rec,\n      diffStats: input.diff_stats,\n      model: input.model_name,\n      createdAt: input.created_at\n    }\n  }\n}];"
       },
       "id": "86a5b08e-e01e-4601-80d7-75a99e84b13d",
       "name": "14 - Chuẩn bị phản hồi cuối cùng",

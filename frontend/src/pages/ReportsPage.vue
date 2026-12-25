@@ -53,6 +53,7 @@ const alertsError = ref('');
 const actionError = ref('');
 const aggregateError = ref('');
 const activeTab = ref('alerts'); // 'alerts' | 'report'
+const backendSummary = ref(null);
 
 // Bộ lọc
 const filterSeverity = ref('all');
@@ -148,8 +149,14 @@ async function syncFromBackend(silent = false) {
     alertsError.value = '';
   }
   try {
-    const dbRows = await apiRequest('/api/alerts');
+    const [dbRows, summaryRes] = await Promise.all([
+      apiRequest('/api/alerts'),
+      apiRequest('/api/reports/summary').catch(() => null),
+    ]);
     alerts.value = Array.isArray(dbRows) ? dbRows.map(mapAlertRow) : [];
+    if (summaryRes && typeof summaryRes.healthScore === 'number') {
+      backendSummary.value = summaryRes;
+    }
     alertsError.value = '';
   } catch (err) {
     if (!silent) {
@@ -267,6 +274,7 @@ async function confirmDeleteAlert() {
     alerts.value = alerts.value.filter(a => a.id !== target.id);
     confirmDeleteState.value.open = false;
     autoNotice.value = `Đã xóa cảnh báo "${target.title}".`;
+    await syncFromBackend(true);
   } catch (err) {
     actionError.value = `Không thể xóa cảnh báo: ${err.message}`;
   } finally {
@@ -475,7 +483,23 @@ async function submitNewAlert() {
 }
 
 const summary = computed(() => {
-  return calculateExecutiveSummary(props.contracts, alerts.value);
+  const local = calculateExecutiveSummary(props.contracts, alerts.value);
+  const srv = backendSummary.value;
+  if (!srv || typeof srv.healthScore !== 'number') return local;
+  const criticalCount = Number(srv.criticalCount) || 0;
+  const warningCount = Number(srv.warningCount) || 0;
+  const healthScore = Number(srv.healthScore);
+  let healthColor = '#16a34a';
+  if (criticalCount > 0 || healthScore < 70) {
+    healthColor = '#e11d48';
+  } else if (warningCount > 0 || healthScore < 85) {
+    healthColor = '#d97706';
+  }
+  return {
+    ...local,
+    ...srv,
+    healthColor,
+  };
 });
 
 const liveExecutiveSummary = computed(() => {
