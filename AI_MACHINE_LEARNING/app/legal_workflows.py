@@ -261,57 +261,82 @@ def _resolve_law_domain(
     law_title: str = "",
     law_code: str = "",
 ) -> tuple[str, float]:
-    """Deterministic domain override for cases where the ML classifier is wrong.
-
-    The lightweight embedding classifier frequently predicts CONG_NGHE_DU_LIEU
-    for any law mentioning "cong nghe" or generic terms, and misclassifies
-    transport/PPP/tax documents.  These rules only override when the legal
-    text/title/code clearly identifies a specialised domain.
-    """
+    """Deterministic domain override prioritizing code/title/header over body mentions."""
     clean_text = normalize_text(text or "").lower()
-    combined = normalize_text(f"{law_title or ''} {law_code or ''} {text or ''}").lower()
     code_up = (law_code or "").upper()
+    header = normalize_text(f"{law_code or ''} {law_title or ''} {clean_text[:450]}").lower()
+    combined = normalize_text(f"{law_title or ''} {law_code or ''} {text or ''}").lower()
     conf = float(model_conf)
 
-    transport_re = re.compile(
-        r"(?:giao\s*thông\s*(?:vận\s*tải|đường\s*bộ|đường\s*thủy)|đường\s*bộ|đường\s*thủy\s*nội\s*địa|"
-        r"cao\s*tốc|vận\s*tải|phương\s*tiện\s*giao\s*thông|đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b)"
-    )
-    if "BGTVT" in code_up or re.search(r"\bPPP\b", code_up) or transport_re.search(combined):
+    if "BGTVT" in code_up or re.search(r"\bPPP\b", code_up):
         return "THUONG_MAI_DICH_VU", max(conf, 0.95)
 
-    data_re = re.compile(
-        r"(?:dữ\s*liệu(?:\s*cá\s*nhân|\s*khách\s*hàng|\s*người\s*dùng)?|bảo\s*vệ\s*dữ\s*liệu|"
-        r"an\s*ninh\s*mạng|công\s*nghệ\s*thông\s*tin|công\s*nghệ\s*số|chuyển\s*đổi\s*số|"
-        r"phần\s*mềm|máy\s*tính|viễn\s*thông|thương\s*mại\s*điện\s*tử|giao\s*dịch\s*điện\s*tử)"
-    )
-    if data_re.search(combined):
-        return "CONG_NGHE_DU_LIEU", max(conf, 0.95)
+    domain_rules: list[tuple[str, re.Pattern[str], float]] = [
+        (
+            "THUONG_MAI_DICH_VU",
+            re.compile(
+                r"(?:giao\s*thông\s*(?:vận\s*tải|đường\s*bộ|đường\s*thủy|hàng\s*không|đường\s*sắt)|"
+                r"đường\s*bộ|đường\s*thủy\s*nội\s*địa|cao\s*tốc|vận\s*tải|phương\s*tiện\s*giao\s*thông|"
+                r"đăng\s*kiểm|đối\s*tác\s*công\s*tư|\bppp\b)"
+            ),
+            0.95,
+        ),
+        (
+            "CONG_NGHE_DU_LIEU",
+            re.compile(
+                r"(?:dữ\s*liệu(?:\s*cá\s*nhân|\s*khách\s*hàng|\s*người\s*dùng|\s*nhạy\s*cảm)?|bảo\s*vệ\s*dữ\s*liệu|"
+                r"an\s*ninh\s*mạng|không\s*gian\s*mạng|công\s*nghệ\s*(?:thông\s*tin|số)|"
+                r"chuyển\s*đổi\s*số|phần\s*mềm|viễn\s*thông|thương\s*mại\s*điện\s*tử|giao\s*dịch\s*điện\s*tử|chữ\s*ký\s*số)"
+            ),
+            0.95,
+        ),
+        (
+            "THUE_HOA_DON",
+            re.compile(
+                r"(?:thuế(?:\s*(?:gtgt|tndn|tncn|thu\s*nhập|giá\s*trị\s*gia\s*tăng|xuất\s*khẩu|nhập\s*khẩu))?|"
+                r"hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|lệ\s*phí|phí\s*và\s*lệ\s*phí)"
+            ),
+            0.95,
+        ),
+        (
+            "LAO_DONG_TIEN_LUONG",
+            re.compile(
+                r"(?:lao\s*động|tiền\s*lương|lương\s*tối\s*thiểu|bảo\s*hiểm\s*xã\s*hội|bảo\s*hiểm\s*y\s*tế|"
+                r"công\s*đoàn|an\s*toàn(?:,\s*|\s+)vệ\s*sinh\s*lao\s*động|nhân\s*sự)"
+            ),
+            0.92,
+        ),
+        (
+            "BAT_DONG_SAN",
+            re.compile(
+                r"(?:đất\s*đai|bất\s*động\s*sản|nhà\s*ở|kinh\s*doanh\s*bất\s*động\s*sản|quyền\s*sử\s*dụng\s*đất)"
+            ),
+            0.92,
+        ),
+        (
+            "THUONG_MAI_DICH_VU",
+            re.compile(
+                r"(?:hợp\s*đồng\s*thương\s*mại|mua\s*bán\s*hàng\s*hóa|cung\s*ứng\s*dịch\s*vụ|luật\s*thương\s*mại)"
+            ),
+            0.92,
+        ),
+        (
+            "DOANH_NGHIEP_DAU_TU",
+            re.compile(
+                r"(?:doanh\s*nghiệp|đầu\s*tư(?:\s*nước\s*ngoài|\s*công)?|đấu\s*thầu|phá\s*sản|hợp\s*tác\s*xã|khu\s*công\s*nghệ\s*cao)"
+            ),
+            0.88,
+        ),
+    ]
 
-    tax_re = re.compile(
-        r"(?:thuế(?:\s*(?:gtgt|thu\s*nhập|giá\s*trị\s*gia\s*tăng|xuất\s*khẩu|nhập\s*khẩu))?|"
-        r"hóa\s*đơn|\bgtgt\b|\bvat\b|hải\s*quan|lệ\s*phí|phí\s*và\s*lệ\s*phí)"
-    )
-    if tax_re.search(combined):
-        return "THUE_HOA_DON", max(conf, 0.95)
+    for target_domain, pattern, min_conf in domain_rules:
+        if pattern.search(header):
+            return target_domain, max(conf, min_conf)
 
-    labor_re = re.compile(
-        r"(?:lao\s*động|tiền\s*lương|bảo\s*hiểm\s*xã\s*hội|công\s*đoàn|an\s*toàn(?:,\s*|\s+)vệ\s*sinh\s*lao\s*động|nhân\s*sự)"
-    )
-    if labor_re.search(combined):
-        return "LAO_DONG_TIEN_LUONG", max(conf, 0.9)
-
-    real_estate_re = re.compile(
-        r"(?:đất\s*đai|bất\s*động\s*sản|nhà\s*ở|kinh\s*doanh\s*bất\s*động\s*sản|xây\s*dựng)"
-    )
-    if real_estate_re.search(combined):
-        return "BAT_DONG_SAN", max(conf, 0.9)
-
-    business_re = re.compile(
-        r"(?:doanh\s*nghiệp|đầu\s*tư(?:\s*nước\s*ngoài|\s*công)?|thương\s*mại|đấu\s*thầu|phá\s*sản|hợp\s*tác\s*xã)"
-    )
-    if business_re.search(combined):
-        return "DOANH_NGHIEP_DAU_TU", max(conf, 0.85)
+    if conf < 0.70:
+        for target_domain, pattern, min_conf in domain_rules:
+            if pattern.search(combined):
+                return target_domain, max(conf, min_conf)
 
     return model_field_code, conf
 
@@ -408,7 +433,7 @@ def summarize_law_document(
     field_conf = round(float(field_conf), 4)
     meta = LAW_DOMAIN_LABELS.get(field_code, {"field": field_code, "law_basis": ""})
 
-    # 2. Tach cau nguyen van tren TOAN BO van ban (scan den 400 cau, chon 60 cau salience cao nhat)
+    # 2. Tach cau nguyen van tren TOAN BO van ban (scan den 400 cau, chon toi da 24 cau salience cao nhat cho E5 CPU < 15s)
     sentences = split_sentences_vi(filtered_text, min_len=28)
     if not sentences:
         sentences = [cleaned]
@@ -419,13 +444,15 @@ def summarize_law_document(
         re.IGNORECASE,
     )
     pool_sents = sentences[:400]
-    if len(pool_sents) > 60:
+    max_e5_candidates = 24
+    head_keep = min(6, len(pool_sents))
+    if len(pool_sents) > max_e5_candidates:
         ranked_tail = sorted(
-            range(10, len(pool_sents)),
+            range(head_keep, len(pool_sents)),
             key=lambda i: (len(salience_re.findall(pool_sents[i])), 1 if i >= len(pool_sents) - 20 else 0),
             reverse=True,
         )
-        picked_indices = sorted([*range(10), *ranked_tail[:50]])
+        picked_indices = sorted([*range(head_keep), *ranked_tail[: max_e5_candidates - head_keep]])
         candidates = [pool_sents[i] for i in picked_indices]
     else:
         candidates = pool_sents
@@ -916,10 +943,11 @@ def generate_portfolio_executive_report(
 ) -> dict[str, Any]:
     """WF12: Tinh Health Score danh muc hop dong & tong hop bao cao dieu hanh + ke hoach 30 ngay."""
     total_contracts = len(contracts)
-    active_alerts = [a for a in alerts if str(a.get("status", "new")).lower() != "resolved"]
+    active_alerts = [a for a in alerts if str(a.get("status", "new")).lower() not in {"resolved", "dismissed"}]
     critical_count = sum(1 for a in active_alerts if str(a.get("severity", "")).lower() == "critical")
     warning_count = sum(1 for a in active_alerts if str(a.get("severity", "")).lower() == "warning")
     resolved_count = sum(1 for a in alerts if str(a.get("status", "")).lower() == "resolved")
+    dismissed_count = sum(1 for a in alerts if str(a.get("status", "")).lower() == "dismissed")
 
     health_score = max(10, min(100, round(100 - (critical_count * 15 + warning_count * 5))))
     if critical_count > 0 or health_score < 70:
@@ -956,6 +984,7 @@ def generate_portfolio_executive_report(
             "criticalCount": critical_count,
             "warningCount": warning_count,
             "resolvedCount": resolved_count,
+            "dismissedCount": dismissed_count,
             "healthScore": health_score,
             "healthStatus": health_status,
         },

@@ -46,4 +46,18 @@ export default defineConfig({
     allowedHosts: true,
     proxy: proxyConfig,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('pdfjs-dist')) return 'vendor-pdf';
+          if (id.includes('mammoth')) return 'vendor-docx';
+          if (id.includes('lucide-vue-next')) return 'vendor-icons';
+          if (id.includes('vue')) return 'vendor-vue';
+          return 'vendor';
+        },
+      },
+    },
+  },
 });

@@ -1,5 +1,18 @@
 // Dữ liệu và logic cho WF12: Tổng hợp cảnh báo và báo cáo
 // Phụ trách: Hoàng (Thành viên 4 · Quản lý tuân thủ, Thời hạn & Cảnh báo)
+import { todayVN } from '../utils/contracts.js';
+
+function nowVNStamp() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date()).replace('T', ' ').slice(0, 16);
+}
 
 export const alertSeverities = [
   { id: 'critical', name: 'Khẩn cấp', color: '#f87171', bg: 'rgba(239, 68, 68, 0.2)', border: 'rgba(239, 68, 68, 0.4)', desc: 'Vi phạm luật định, nguy cơ phạt tiền hoặc tranh chấp trực tiếp' },
@@ -103,15 +116,14 @@ export const demoAlerts = [
  */
 export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [], complianceEvaluations = {}) {
   const generatedAlerts = [];
-  const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
+  const nowStr = nowVNStamp();
 
   // 1. Quét từ các mốc nghĩa vụ (WF11)
   obligations.forEach(obl => {
     if (obl.status === 'completed') return;
 
     const targetDate = new Date(obl.dueDate + 'T00:00:00+07:00');
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(`${todayVN()}T00:00:00+07:00`);
     const diffDays = Math.round((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {
@@ -217,9 +229,11 @@ export function autoAggregateAlertsFromWorkflows(contracts = [], obligations = [
  */
 export function calculateExecutiveSummary(contracts = [], alerts = [], obligations = []) {
   const totalContracts = contracts.length;
-  const criticalCount = alerts.filter(a => a.severity === 'critical' && a.status !== 'resolved').length;
-  const warningCount = alerts.filter(a => a.severity === 'warning' && a.status !== 'resolved').length;
+  const isClosed = (a) => ['resolved', 'dismissed'].includes(a.status);
+  const criticalCount = alerts.filter(a => a.severity === 'critical' && !isClosed(a)).length;
+  const warningCount = alerts.filter(a => a.severity === 'warning' && !isClosed(a)).length;
   const resolvedCount = alerts.filter(a => a.status === 'resolved').length;
+  const dismissedCount = alerts.filter(a => a.status === 'dismissed').length;
   const inProgressCount = alerts.filter(a => a.status === 'in_progress').length;
 
   // Tính điểm sức khỏe danh mục: 100 - (critical * 15) - (warning * 5)
@@ -237,7 +251,7 @@ export function calculateExecutiveSummary(contracts = [], alerts = [], obligatio
   }
 
   // Danh sách các hợp đồng bị ảnh hưởng
-  const affectedContractIds = new Set(alerts.filter(a => a.status !== 'resolved').map(a => a.contractId));
+  const affectedContractIds = new Set(alerts.filter(a => !isClosed(a)).map(a => a.contractId));
 
   return {
     totalContracts,
@@ -245,6 +259,7 @@ export function calculateExecutiveSummary(contracts = [], alerts = [], obligatio
     warningCount,
     inProgressCount,
     resolvedCount,
+    dismissedCount,
     totalAlerts: alerts.length,
     healthScore,
     healthStatus,

@@ -6,6 +6,7 @@ import {
 } from 'lucide-vue-next';
 import StatusBadge from '../components/StatusBadge.vue';
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
+import { todayVN } from '../utils/contracts.js';
 
 const emit = defineEmits(['navigate']);
 
@@ -41,7 +42,7 @@ const runnerForm = ref({
   partyA: '',
   partyB: '',
   contractValue: '',
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: todayVN(),
   endDate: '',
   scopeText: '',
   paymentTerms: '',
@@ -57,7 +58,7 @@ const runnerForm = ref({
   scope: 'all',
   source: 'manual_sync',
   declarationId: 'all',
-  today: new Date().toISOString().slice(0, 10),
+  today: todayVN(),
   sendEmail: false,
   recipientEmail: '',
 });
@@ -324,7 +325,7 @@ async function openRunner(wf) {
     partyA: '',
     partyB: '',
     contractValue: '',
-    startDate: new Date().toISOString().slice(0, 10),
+    startDate: todayVN(),
     endDate: '',
     scopeText: '',
     paymentTerms: '',
@@ -340,7 +341,7 @@ async function openRunner(wf) {
     scope: 'all',
     source: 'manual_sync',
     declarationId: 'all',
-    today: new Date().toISOString().slice(0, 10),
+    today: todayVN(),
     sendEmail: false,
     recipientEmail: (() => { try { return localStorage.getItem('legalflow-alert-email-v1') || ''; } catch { return ''; } })(),
   };

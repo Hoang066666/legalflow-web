@@ -24,7 +24,7 @@ import {
   calculateComplianceScore,
   autoScanContractContent
 } from '../data/compliance.js';
-import { apiRequest, executeWorkflow, canEditLegal } from '../utils/apiClient.js';
+import { apiRequest, executeWorkflow, canEditLegal, authState } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
 import { stageLabel } from '../utils/contracts.js';
 
@@ -137,7 +137,7 @@ let compliancePollTimer = null;
 onMounted(() => {
   loadCriteria();
   compliancePollTimer = setInterval(() => {
-    if (selectedContractId.value && !isScanning.value && !isSaving.value && !evidenceSaveTimer) {
+    if (!document.hidden && selectedContractId.value && !isScanning.value && !isSaving.value && !evidenceSaveTimer) {
       loadEvaluation(selectedContractId.value, true);
     }
   }, 8000);
@@ -748,7 +748,7 @@ const filteredCriteria = computed(() => {
             <div><b>Tên hợp đồng:</b> {{ currentContract.title }}</div>
             <div><b>Đối tác:</b> {{ currentContract.partner }}</div>
             <div><b>Loại hợp đồng:</b> {{ currentContract.type }}</div>
-            <div><b>Người rà soát:</b> Chuyên viên Pháp chế & Tuân thủ</div>
+            <div><b>Người rà soát:</b> {{ authState.user?.fullName || authState.user?.username || 'Chuyên viên Pháp chế & Tuân thủ' }}</div>
             <div><b>Ngày rà soát:</b> {{ new Date().toLocaleDateString('vi-VN') }}</div>
             <div>
               <b>Điểm số tuân thủ:</b>

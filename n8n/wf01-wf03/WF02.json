@@ -13,9 +13,16 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "legalflow-wf02-v3",
+        "authentication": "headerAuth",
         "responseMode": "responseNode"
       },
-      "webhookId": "616f83f0-ea7d-43bb-8184-d4a7de7726bb"
+      "webhookId": "616f83f0-ea7d-43bb-8184-d4a7de7726bb",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "legalflow-webhook-header-auth",
+          "name": "LegalFlow Webhook Header Auth"
+        }
+      }
     },
     {
       "name": "2. Đọc JSON đầu vào",

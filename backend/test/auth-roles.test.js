@@ -14,6 +14,8 @@ test('the role model exposes only admin and user', () => {
 test('admin-only actions reject users while business actions allow both roles', () => {
   assert.equal(hasRoleAccess('admin', ['admin']), true);
   assert.equal(hasRoleAccess('user', ['admin']), false);
+  assert.equal(hasRoleAccess('user', ['user']), true);
+  assert.equal(hasRoleAccess('user', ['admin', 'user']), true);
   assert.equal(hasRoleAccess('admin', ['admin', 'legal']), true);
   assert.equal(hasRoleAccess('user', ['admin', 'legal']), true);
   assert.equal(hasRoleAccess('user', ['admin', 'legal', 'finance']), true);

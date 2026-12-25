@@ -30,6 +30,7 @@ import {
 } from '../data/deadlines.js';
 import { apiRequest, executeWorkflow, canEditFinance } from '../utils/apiClient.js';
 import { downloadTextFile } from '../utils/n8nClient.js';
+import { todayVN } from '../utils/contracts.js';
 
 const props = defineProps({
   contracts: {
@@ -38,7 +39,7 @@ const props = defineProps({
   },
   today: {
     type: String,
-    default: () => new Date().toISOString().slice(0, 10)
+    default: () => todayVN()
   }
 });
 
@@ -140,7 +141,11 @@ async function syncFromBackend(silent = false) {
 let deadlinePollTimer = null;
 onMounted(() => {
   syncFromBackend();
-  deadlinePollTimer = setInterval(() => syncFromBackend(true), 8000);
+  deadlinePollTimer = setInterval(() => {
+    if (!document.hidden && !isExtracting.value && !isCreatingObligation.value) {
+      syncFromBackend(true);
+    }
+  }, 8000);
 });
 
 onUnmounted(() => {
@@ -481,10 +486,13 @@ async function submitNewObligation() {
 async function extendDueDate(obl, daysToAdd = 7) {
   if (!canEditFinance.value) return;
   actionError.value = '';
-  const parts = String(obl.dueDate || props.today).split('-').map(Number);
+  const parts = String(obl.dueDate || props.today || todayVN()).split('-').map(Number);
   const baseDate = parts.length === 3 && parts.every(n => !Number.isNaN(n))
     ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + daysToAdd))
-    : new Date(Date.now() + daysToAdd * 86400000);
+    : (() => {
+        const [y, m, d] = todayVN().split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d + daysToAdd));
+      })();
 
   const nextDueDate = baseDate.toISOString().slice(0, 10);
   const nextNotes = (obl.notes ? obl.notes + ' ' : '') + `[Đã gia hạn +${daysToAdd} ngày vào ${props.today}]`;

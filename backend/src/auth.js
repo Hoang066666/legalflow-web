@@ -66,24 +66,10 @@ function isInternalServiceRequest(req) {
   const configuredSecret = process.env.INTERNAL_API_SECRET?.trim();
   const headerKey = req.get('x-legalflow-internal-key')?.trim();
 
-  if (configuredSecret) {
-    return Boolean(headerKey && safeEqual(headerKey, configuredSecret));
+  if (!configuredSecret) {
+    return false;
   }
-
-  // Fallback only when explicitly invoked from n8n service header on local/internal Docker network
-  const serviceMarker = req.get('x-legalflow-service')?.trim();
-  const remoteIp = req.ip || req.socket?.remoteAddress || '';
-  const isLocalOrPrivate =
-    remoteIp === '127.0.0.1' ||
-    remoteIp === '::1' ||
-    remoteIp === '::ffff:127.0.0.1' ||
-    remoteIp.startsWith('172.') ||
-    remoteIp.startsWith('::ffff:172.') ||
-    remoteIp.startsWith('10.') ||
-    remoteIp.startsWith('::ffff:10.') ||
-    remoteIp.startsWith('192.168.') ||
-    remoteIp.startsWith('::ffff:192.168.');
-  return serviceMarker === 'n8n-internal' && isLocalOrPrivate;
+  return Boolean(headerKey && safeEqual(headerKey, configuredSecret));
 }
 
 function mapUser(row) {
@@ -593,7 +579,7 @@ function createAuthRouter() {
       ], new Set(['key_points', 'tags']), { ownerMode: 'require-owner' });
 
       counts.contract_comparisons = await insertRows('contract_comparisons', [
-        'id', 'user_id', 'contract_id_v1', 'contract_id_v2', 'summary_changes', 'added_clauses', 'removed_clauses', 'modified_clauses', 'risk_impact', 'diff_stats', 'model_name', 'created_by', 'created_at',
+        'id', 'user_id', 'contract_id_v1', 'contract_id_v2', 'summary_changes', 'added_clauses', 'removed_clauses', 'modified_clauses', 'risk_impact', 'legal_recommendation', 'diff_stats', 'model_name', 'created_by', 'created_at',
       ], new Set(['added_clauses', 'removed_clauses', 'modified_clauses', 'diff_stats']), { ownerMode: 'require-owner' });
 
       const decRows = Array.isArray(tables.mandatory_declarations) ? tables.mandatory_declarations : [];

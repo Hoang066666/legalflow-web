@@ -4,6 +4,15 @@ const { pool, HttpError, asyncRoute, parseJson, assertIsoDate, writeAuditLog } =
 const { seedDemoDeclarations } = require('../schema');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 
+function todayVnIso() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 const DECLARATION_SELECT_FIELDS = `
   id, declaration_code, title, category, authority, frequency,
   period_label, declaration_year,
@@ -420,7 +429,7 @@ function createComplianceRouter() {
       params.push(status);
       updates.push(`status = $${params.length}`);
       if (status === 'completed') {
-        const cleanComp = completedAt ? assertIsoDate(completedAt, 'Ngày hoàn thành') : new Date().toISOString().slice(0, 10);
+        const cleanComp = completedAt ? assertIsoDate(completedAt, 'Ngày hoàn thành') : todayVnIso();
         params.push(cleanComp);
         updates.push(`completed_at = $${params.length}::date`);
       } else {
@@ -504,7 +513,7 @@ function createComplianceRouter() {
       params.push(String(contractId));
       conditions.push(`a.contract_id = $${params.length}`);
     }
-    if (status && ['new', 'in_progress', 'resolved'].includes(String(status))) {
+    if (status && ['new', 'in_progress', 'resolved', 'dismissed'].includes(String(status))) {
       params.push(String(status));
       conditions.push(`a.status = $${params.length}`);
     }
@@ -552,11 +561,11 @@ function createComplianceRouter() {
 
     const idCode = String(alertId || '').trim() || `ALT-${randomUUID().slice(0, 8).toUpperCase()}`;
     const sev = ['critical', 'warning', 'info'].includes(severity) ? severity : 'warning';
-    const stat = ['new', 'in_progress', 'resolved'].includes(status) ? status : 'new';
+    const stat = ['new', 'in_progress', 'resolved', 'dismissed'].includes(status) ? status : 'new';
     const src = String(source || '').trim() || 'compliance';
 
     const statusUpdateSql = preserveResolvedStatus
-      ? `CASE WHEN contract_alerts.status IN ('in_progress', 'resolved') THEN contract_alerts.status ELSE EXCLUDED.status END`
+      ? `CASE WHEN contract_alerts.status IN ('in_progress', 'resolved', 'dismissed') THEN contract_alerts.status ELSE EXCLUDED.status END`
       : 'EXCLUDED.status';
 
     const { rows } = await pool.query(
@@ -607,7 +616,7 @@ function createComplianceRouter() {
     const updates = [];
     const params = [isNumeric ? parseInt(id, 10) : String(id)];
 
-    if (status && ['new', 'in_progress', 'resolved'].includes(status)) {
+    if (status && ['new', 'in_progress', 'resolved', 'dismissed'].includes(status)) {
       params.push(status);
       updates.push(`status = $${params.length}`);
     }
@@ -646,11 +655,19 @@ function createComplianceRouter() {
 
     const userId = getScopeUserId(req);
     params.push(userId);
-    const idCondition = isNumeric ? '(id = $1 OR alert_id = $1::text)' : 'alert_id = $1';
+    const idCondition = isNumeric ? '(contract_alerts.id = $1 OR contract_alerts.alert_id = $1::text)' : 'contract_alerts.alert_id = $1';
     const { rows } = await pool.query(
       `UPDATE contract_alerts
        SET ${updates.join(', ')}
-       WHERE ${idCondition} AND ($${params.length}::text IS NULL OR user_id = $${params.length})
+       WHERE ${idCondition}
+         AND (
+           $${params.length}::text IS NULL
+           OR contract_alerts.user_id = $${params.length}
+           OR EXISTS (
+             SELECT 1 FROM contracts c
+             WHERE c.id = contract_alerts.contract_id AND c.user_id = $${params.length}
+           )
+         )
        RETURNING id, alert_id AS "alertId", contract_id AS "contractId",
                  source, severity, title, description,
                  financial_risk AS "financialRisk", legal_basis AS "legalBasis",
@@ -675,14 +692,84 @@ function createComplianceRouter() {
     const isNumeric = /^\d+$/.test(String(id));
     const { rowCount } = await pool.query(
       isNumeric
-        ? 'DELETE FROM contract_alerts WHERE (id = $1 OR alert_id = $1::text) AND ($2::text IS NULL OR user_id = $2)'
-        : 'DELETE FROM contract_alerts WHERE alert_id = $1 AND ($2::text IS NULL OR user_id = $2)',
+        ? `DELETE FROM contract_alerts
+           WHERE (contract_alerts.id = $1 OR contract_alerts.alert_id = $1::text)
+             AND ($2::text IS NULL OR contract_alerts.user_id = $2 OR EXISTS (SELECT 1 FROM contracts c WHERE c.id = contract_alerts.contract_id AND c.user_id = $2))`
+        : `DELETE FROM contract_alerts
+           WHERE contract_alerts.alert_id = $1
+             AND ($2::text IS NULL OR contract_alerts.user_id = $2 OR EXISTS (SELECT 1 FROM contracts c WHERE c.id = contract_alerts.contract_id AND c.user_id = $2))`,
       [isNumeric ? parseInt(id, 10) : String(id), userId],
     );
     if (!rowCount) {
       throw new HttpError(404, 'Không tìm thấy cảnh báo cần xóa.', 'ALERT_NOT_FOUND');
     }
     res.json({ ok: true });
+  }));
+
+  router.get('/api/reports/summary', requireAuth, asyncRoute(async (req, res) => {
+    const userId = getScopeUserId(req);
+    const todayVnSql = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
+    const [contractsRes, alertsRes, obligationsRes, declarationsRes] = await Promise.all([
+      pool.query(
+        'SELECT COUNT(*)::int AS total FROM contracts WHERE ($1::text IS NULL OR user_id = $1)',
+        [userId],
+      ),
+      pool.query(
+        `SELECT a.severity, a.status, a.contract_id
+         FROM contract_alerts a
+         LEFT JOIN contracts c ON c.id = a.contract_id
+         WHERE ($1::text IS NULL OR a.user_id = $1 OR c.user_id = $1)`,
+        [userId],
+      ),
+      pool.query(
+        `SELECT COUNT(*) FILTER (WHERE o.status = 'pending')::int AS pending,
+                COUNT(*) FILTER (WHERE o.status = 'pending' AND o.due_date < ${todayVnSql})::int AS overdue
+         FROM contract_obligations o
+         JOIN contracts c ON c.id = o.contract_id
+         WHERE ($1::text IS NULL OR c.user_id = $1)`,
+        [userId],
+      ),
+      pool.query(
+        `SELECT COUNT(*) FILTER (WHERE status IN ('pending', 'ready'))::int AS pending,
+                COUNT(*) FILTER (WHERE status IN ('pending', 'ready') AND due_date < ${todayVnSql})::int AS overdue
+         FROM mandatory_declarations
+         WHERE ($1::text IS NULL OR user_id = $1)`,
+        [userId],
+      ),
+    ]);
+
+    const rows = alertsRes.rows;
+    const active = rows.filter((a) => !['resolved', 'dismissed'].includes(String(a.status || 'new')));
+    const criticalCount = active.filter((a) => a.severity === 'critical').length;
+    const warningCount = active.filter((a) => a.severity === 'warning').length;
+    const inProgressCount = rows.filter((a) => a.status === 'in_progress').length;
+    const resolvedCount = rows.filter((a) => a.status === 'resolved').length;
+    const dismissedCount = rows.filter((a) => a.status === 'dismissed').length;
+    const healthScore = Math.max(10, Math.min(100, Math.round(100 - (criticalCount * 15 + warningCount * 5))));
+    const healthStatus = (criticalCount > 0 || healthScore < 70)
+      ? 'Rủi ro cao — Cần hành động khẩn cấp'
+      : ((warningCount > 0 || healthScore < 85) ? 'Cần chú ý theo dõi & rà soát' : 'An toàn cao');
+    const affectedContractIds = new Set(active.map((a) => a.contract_id).filter(Boolean));
+    const totalContracts = contractsRes.rows[0]?.total || 0;
+
+    res.json({
+      totalContracts,
+      totalAlerts: rows.length,
+      openAlerts: active.length,
+      criticalCount,
+      warningCount,
+      inProgressCount,
+      resolvedCount,
+      dismissedCount,
+      healthScore,
+      healthStatus,
+      affectedContractsCount: affectedContractIds.size,
+      safeContractsCount: Math.max(0, totalContracts - affectedContractIds.size),
+      obligationsPending: obligationsRes.rows[0]?.pending || 0,
+      obligationsOverdue: obligationsRes.rows[0]?.overdue || 0,
+      declarationsPending: declarationsRes.rows[0]?.pending || 0,
+      declarationsOverdue: declarationsRes.rows[0]?.overdue || 0,
+    });
   }));
 
   // ==========================================

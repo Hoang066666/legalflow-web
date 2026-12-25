@@ -32,12 +32,19 @@ async function loadDashboard(silent = false) {
 }
 
 let timer = null;
+function handleVisibilityRefresh() {
+  if (!document.hidden) loadDashboard(true);
+}
 onMounted(() => {
   loadDashboard();
-  timer = setInterval(() => loadDashboard(true), 8000);
+  timer = setInterval(() => {
+    if (!document.hidden) loadDashboard(true);
+  }, 20000);
+  document.addEventListener('visibilitychange', handleVisibilityRefresh);
 });
 onUnmounted(() => {
   if (timer) clearInterval(timer);
+  document.removeEventListener('visibilitychange', handleVisibilityRefresh);
 });
 
 const kpiCards = computed(() => {

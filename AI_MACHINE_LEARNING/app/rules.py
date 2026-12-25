@@ -37,7 +37,7 @@ _VI_DIGITS = {
 
 
 def parse_vietnamese_money_words(phrase: str) -> int | None:
-    """Chuyen cum chu tieng Viet (vd: 'Muoi lam trieu ruoi dong') sang so nguyen VND."""
+    """Chuyen cum chu tieng Viet (vd: 'Muoi lam trieu ruoi dong', 'Hai nghin ty') sang so nguyen VND."""
     text = normalize_text(phrase).lower()
     text = re.sub(r"\b(việt nam đồng|vnđ|vnd|đồng chẵn|đồng)\b", " ", text)
     text = re.sub(r"[,.;:()\"']", " ", text)
@@ -50,10 +50,11 @@ def parse_vietnamese_money_words(phrase: str) -> int | None:
         return None
 
     total = 0
-    group = 0
+    chunk = 0
     current = 0
     seen_num = False
     last_scale = 0
+    last_chunk_scale = 0
 
     i = 0
     while i < len(tokens):
@@ -81,15 +82,26 @@ def parse_vietnamese_money_words(phrase: str) -> int | None:
         elif tok in scale_map:
             if not seen_num:
                 return None
-            last_scale = scale_map[tok]
-            group_val = group + current
-            if group_val == 0:
-                group_val = 1
-            total += group_val * last_scale
-            group = 0
+            scale = scale_map[tok]
+            val = current if current > 0 else (0 if chunk > 0 else 1)
+            if scale >= 1_000_000_000:
+                total += (chunk + val) * scale
+                chunk = 0
+                last_chunk_scale = 0
+            elif last_chunk_scale and scale > last_chunk_scale:
+                # Xu ly cum don vi tang dan nhu "hai nghin trieu" / "mot nghin nam tram trieu"
+                chunk = (chunk + val) * scale
+                last_chunk_scale = scale
+            else:
+                chunk += val * scale
+                last_chunk_scale = scale
+            last_scale = scale
             current = 0
         elif tok == "rưỡi" and last_scale > 0:
-            total += last_scale // 2
+            if last_scale >= 1_000_000_000:
+                total += last_scale // 2
+            else:
+                chunk += last_scale // 2
         elif tok == "chẵn":
             pass
         else:
@@ -97,7 +109,7 @@ def parse_vietnamese_money_words(phrase: str) -> int | None:
                 break
         i += 1
 
-    result = total + group + current
+    result = total + chunk + current
     return result if result >= 10_000 else None
 
 
@@ -183,6 +195,35 @@ def check_line_rules(line_num: int, line_text: str) -> list[dict[str, Any]]:
                     "category": "inconsistency",
                     "severity": "high",
                     "confidence": 0.99,
+                    "source": "rule_engine",
+                    "rule_code": "R01_AMOUNT_MISMATCH",
+                    "evidence": line_text,
+                    "message": (
+                        f"Mâu thuẫn số tiền bằng số ({num_val:,} VNĐ) và bằng chữ "
+                        f"({words_val:,} VNĐ) trên cùng dòng {line_num}."
+                    ),
+                    "recommendation": (
+                        "Đối chiếu lại và thống nhất giá trị bằng số với giá trị bằng chữ "
+                        "để tránh tranh chấp thanh toán."
+                    ),
+                })
+    else:
+        words_clause = re.search(
+            r"bằng\s+chữ\s*(?:là|:)?\s*([^.,;\n]{4,120}(?:đồng|vnđ|vnd|triệu|tỷ|tỉ|nghìn|ngàn|rưỡi)(?!\s*(?:đất|viên))[^.,;\n]{0,18})",
+            line_text,
+            flags=re.IGNORECASE,
+        )
+        if words_clause:
+            words_val = parse_vietnamese_money_words(words_clause.group(1))
+            outside_text = f"{line_text[:words_clause.start()]} {line_text[words_clause.end():]}"
+            nums_other = extract_numeric_vnd_amounts(outside_text)
+            if words_val and nums_other and all(n != words_val for n in nums_other):
+                num_val = nums_other[0]
+                issues.append({
+                    "line": line_num,
+                    "category": "inconsistency",
+                    "severity": "high",
+                    "confidence": 0.97,
                     "source": "rule_engine",
                     "rule_code": "R01_AMOUNT_MISMATCH",
                     "evidence": line_text,
@@ -327,6 +368,40 @@ def check_line_rules(line_num: int, line_text: str) -> list[dict[str, Any]]:
             "recommendation": "Áp dụng đúng Điều 328 BLDS 2015: nếu bên nhận cọc đơn phương hủy không do lỗi bên kia phải hoàn cọc và đền bù tương đương.",
         })
 
+    # R04_LINE: Truong hop dong ghi ro MST/CCCD: (trong) tren 1 dong
+    if re.search(
+        r"(?:mã\s*số\s*thuế|mst|ms\s*dn|msdn|đkkd|cccd|cmnd|căn\s*cước)\s*(?:số|\/cmnd)?\s*[:\-]\s*\(\s*(?:trống|chưa\s*điền|đang\s*cập\s*nhật|chưa\s*có|null|n\/a)\s*\)",
+        low,
+    ):
+        issues.append({
+            "line": line_num,
+            "category": "missing_verification",
+            "severity": "medium",
+            "confidence": 0.94,
+            "source": "rule_engine",
+            "rule_code": "R04_MISSING_ENTITY_ID",
+            "evidence": line_text,
+            "message": f"Phát hiện thông tin định danh pháp lý (MST/CCCD) bị để trống tại dòng {line_num}.",
+            "recommendation": "Điền đầy đủ Mã số thuế hoặc số CCCD/CMND hợp lệ trước khi ký kết hợp đồng.",
+        })
+
+    # R12: Tu dong truy cap / sao chep / chuyen du lieu khach hang khong can dong y
+    if re.search(
+        r"(?:tự\s*động|tự\s*ý)\s*(?:truy\s*cập|sao\s*chép|thu\s*thập|chuyển)[^.\n]{0,90}(?:dữ\s*liệu|thông\s*tin)[^.\n]{0,70}(?:không\s*cần\s*(?:xin\s*phép|đồng\s*ý)|nước\s*ngoài|bên\s*thứ\s*ba)",
+        low,
+    ):
+        issues.append({
+            "line": line_num,
+            "category": "unilateral_price_access",
+            "severity": "high",
+            "confidence": 0.95,
+            "source": "rule_engine",
+            "rule_code": "R12_UNILATERAL_DATA_ACCESS",
+            "evidence": line_text,
+            "message": "Điều khoản cho phép một bên tự ý truy cập, sao chép hoặc chuyển dữ liệu sang máy chủ đối tác/nước ngoài không cần xin phép.",
+            "recommendation": "Ràng buộc sự đồng ý bằng văn bản của chủ thể dữ liệu và tuân thủ Nghị định 13/2023/NĐ-CP về chuyển dữ liệu ra nước ngoài.",
+        })
+
     return issues
 
 
@@ -343,9 +418,9 @@ def check_party_identities(full_text: str) -> dict[str, Any]:
     def _has_valid_id(blk: str) -> bool:
         for m in id_pat.finditer(blk):
             val = m.group(1)
-            if val is None:
-                return True
-            if not re.match(r"^(?:x+|0+|chua|trong|none|null)$", val, re.IGNORECASE) and re.search(r"\d{6,}", re.sub(r"\D", "", val)):
+            if not val:
+                continue
+            if not re.match(r"^(?:x+|0+|chua|chưa|trong|trống|none|null)$", val, re.IGNORECASE) and re.search(r"\d{6,}", re.sub(r"\D", "", val)):
                 return True
         return False
 
@@ -647,7 +722,7 @@ def clean_scraped_legal_text(text: str) -> tuple[str, int]:
         r"(?:trang\s*chủ|giới\s*thiệu|tin\s*tức(?:\s*-\s*sự\s*kiện)?|liên\s*hệ|hỏi\s*đáp|sơ\s*đồ\s*(?:trang|cổng)|"
         r"sitemap|đăng\s*nhập|đăng\s*ký|tìm\s*kiếm\s*nâng\s*cao|văn\s*bản\s*mới|văn\s*bản\s*liên\s*quan|"
         r"công\s*báo(?:\s*chính\s*phủ)?|bản\s*quyền\s*thuộc\s*về|copyright|all\s*rights\s*reserved|"
-        r"lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại\s*đầu\s*trang|skip\s*to\s*content|"
+        r"lượt\s*xem|tải\s*về|in\s*trang|chia\s*sẻ|quay\s*lại\s*đầu\s*trang|skip\s*to\s*(?:main\s*)?content|"
         r"cổng\s*thông\s*tin\s*điện\s*tử|bộ\s*(?:công\s*thương|tư\s*pháp|tài\s*chính|nội\s*vụ|lao\s*động|thông\s*tin)\b|"
         r"chính\s*sách\s*bảo\s*mật|điều\s*khoản\s*sử\s*dụng|cookie|rss)",
         re.IGNORECASE,

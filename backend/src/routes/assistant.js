@@ -21,6 +21,85 @@ function calcDaysRemaining(dueIso, todayIso) {
   return Math.round((a - b) / 86400000);
 }
 
+function normalizeLawLookup(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const LAW_LOOKUP_STOPWORDS = new Set([
+  'luat', 'nghi', 'dinh', 'thong', 'quyet', 'hop', 'dong', 'theo', 'quy', 'cua',
+  'ban', 'hanh', 'huong', 'dan', 'noi', 'dung', 'moi', 'hien', 'nay', 'trong',
+  'nhung', 'duoc', 'loai', 'khong', 'viec', 'cac', 'cho', 'voi', 'tai', 'bo',
+]);
+
+function selectLawForMessage(laws, requestedLawId, message) {
+  if (!Array.isArray(laws) || !laws.length) {
+    return { targetLaw: null, inferredCode: '' };
+  }
+  if (requestedLawId) {
+    const exact = laws.find((l) => l.id === requestedLawId);
+    if (exact) return { targetLaw: exact, inferredCode: exact.code || '' };
+  }
+
+  const msgNorm = normalizeLawLookup(message);
+  const codeRefMatch = String(message || '').match(/\b\d{1,4}\s*\/\s*\d{4}\s*\/\s*[A-Za-zÀ-Ỹà-ỹ0-9-]+\b/i);
+  const inferredCode = codeRefMatch ? codeRefMatch[0].replace(/\s+/g, '').toUpperCase() : '';
+  const inferredCodeNorm = normalizeLawLookup(inferredCode);
+
+  for (const law of laws) {
+    const lCodeNorm = normalizeLawLookup(law.code);
+    if (lCodeNorm && (msgNorm.includes(lCodeNorm) || (inferredCodeNorm && lCodeNorm === inferredCodeNorm))) {
+      return { targetLaw: law, inferredCode: law.code || '' };
+    }
+    const numYear = lCodeNorm.match(/^\d{1,4}\/\d{4}/)?.[0];
+    if (numYear && msgNorm.includes(numYear)) {
+      return { targetLaw: law, inferredCode: law.code || '' };
+    }
+  }
+
+  if (inferredCode) {
+    return { targetLaw: null, inferredCode };
+  }
+
+  const explicitLawPhrase = /\b(nghị\s*định|thông\s*tư|bộ\s*luật|luật\s+[a-zđà-ỹ]{3,}|dữ\s*liệu\s*cá\s*nhân)\b/i.test(message);
+  const msgWords = new Set(
+    msgNorm
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !LAW_LOOKUP_STOPWORDS.has(w)),
+  );
+  let bestLaw = null;
+  let bestScore = 0;
+  for (const law of laws) {
+    const hay = normalizeLawLookup(`${law.title || ''} ${law.field || ''}`);
+    const lawWords = [
+      ...new Set(
+        hay
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !LAW_LOOKUP_STOPWORDS.has(w)),
+      ),
+    ];
+    const overlap = lawWords.filter((w) => msgWords.has(w)).length;
+    if (overlap > bestScore) {
+      bestScore = overlap;
+      bestLaw = law;
+    }
+  }
+
+  if (bestLaw && bestScore >= 2) {
+    return { targetLaw: bestLaw, inferredCode: bestLaw.code || '' };
+  }
+  if (explicitLawPhrase) {
+    return { targetLaw: null, inferredCode: '' };
+  }
+  return { targetLaw: laws[0], inferredCode: laws[0].code || '' };
+}
+
 function createAssistantRouter() {
   const router = express.Router();
 
@@ -158,13 +237,15 @@ function createAssistantRouter() {
 
     let activeLawText = typeof req.body?.lawText === 'string' ? req.body.lawText.trim() : '';
     let activeLawCode = '';
-    if (!activeLawText && lawsRes.rows.length) {
-      const targetLaw = requestedLawId
-        ? (lawsRes.rows.find((l) => l.id === requestedLawId) || lawsRes.rows[0])
-        : lawsRes.rows[0];
+    let activeLawTitle = '';
+    if (!activeLawText) {
+      const { targetLaw, inferredCode } = selectLawForMessage(lawsRes.rows, requestedLawId, message);
       if (targetLaw) {
         activeLawCode = targetLaw.code || '';
+        activeLawTitle = targetLaw.title || '';
         activeLawText = String(targetLaw.researchContent || targetLaw.content || targetLaw.summary || '').trim().slice(0, 60000);
+      } else if (inferredCode) {
+        activeLawCode = inferredCode;
       }
     }
 
@@ -188,6 +269,8 @@ function createAssistantRouter() {
       contract_text: activeContractText.slice(0, 100000),
       contract_title: activeContractTitle.slice(0, 300),
       law_text: activeLawText.slice(0, 100000),
+      law_code: activeLawCode.slice(0, 120),
+      law_title: activeLawTitle.slice(0, 300),
       contracts: contractsList.slice(0, 25).map((c) => ({
         id: c.id,
         title: c.title,

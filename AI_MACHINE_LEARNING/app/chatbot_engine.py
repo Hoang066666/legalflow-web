@@ -9,7 +9,8 @@ import numpy as np
 
 from .chatbot_knowledge import CHAT_INTENT_LABELS, WEB_APP_GUIDE_KB
 from .embeddings import encode_normalized
-from .rules import normalize_text
+from .legal_knowledge import VN_LAW_KB
+from .rules import clean_scraped_legal_text, normalize_text
 
 OUT_OF_SCOPE_MSG = (
     "Xin lỗi, Trợ lý LegalFlow chỉ hỗ trợ hỏi đáp về hợp đồng, điều khoản, tuân thủ C01–C12, "
@@ -26,6 +27,8 @@ DEFAULT_SUGGESTIONS: list[str] = [
 # Tu khoa bao ve ranh gioi: tranh chan nham cau hoi LegalFlow va chan chac cau ngoai le ro rang
 _IN_APP_HINT_RE = re.compile(
     r"(hợp\s*đồng|hđ\b|điều\s*\d+|điều\s*khoản|bên\s*[ab]\b|rủi\s*ro|vi\s*phạm|phạt\b|đặt\s*cọc|tiền\s*cọc|"
+    r"giá\s*thuê|tiền\s*thuê|bằng\s*chữ|bằng\s*số|mâu\s*thuẫn|chênh\s*lệch|sai\s*sót|trần\s*phạt|bỏ\s*quyền|"
+    r"bồi\s*thường|mặt\s*bằng|căn\s*hộ|dữ\s*liệu\s*(?:cá\s*nhân|khách\s*hàng|người\s*dùng)|"
     r"tuân\s*thủ|checklist|c0\d|c1[012]|nghĩa\s*vụ|thời\s*hạn|nghiệm\s*thu|thanh\s*toán|hóa\s*đơn|gtgt|vat|"
     r"tranh\s*chấp|tòa\s*án|viac|bảo\s*mật|sở\s*hữu\s*trí\s*tuệ|bất\s*khả\s*kháng|mst|mã\s*số\s*thuế|"
     r"luật|nghị\s*định|thông\s*tư|tờ\s*khai|kê\s*khai|bhxh|cảnh\s*báo|health\s*score|báo\s*cáo|"
@@ -80,6 +83,31 @@ def _find_best_clauses(question: str, clauses: list[dict[str, Any]]) -> list[dic
     return [{**clauses[idx], "matchScore": round(s, 4)} for s, idx in scored[:2]]
 
 
+def _lookup_builtin_law_ref(question: str, law_code: str = "") -> tuple[str, str]:
+    """Tra cuu tom tat luat tham chieu trong VN_LAW_KB khi nguoi dung hoi cu the nhung kho chua nap van ban."""
+    probe = f"{law_code} {question}".lower()
+    if re.search(r"(13/2023|dữ\s*liệu\s*(?:cá\s*nhân|khách\s*hàng))", probe):
+        item = next((x for x in VN_LAW_KB if x.get("code") == "CN-13"), None)
+        if item:
+            return (
+                f"{item['legalBasis']}: {item['topic']}. {item['recommendation']}",
+                "13/2023/NĐ-CP",
+            )
+    if re.search(r"(301|302|luật\s*thương\s*mại|trần\s*phạt\s*8%)", probe):
+        item = next((x for x in VN_LAW_KB if x.get("code") == "LTM-2005-301"), None)
+        if item:
+            return (f"{item['legalBasis']}: {item['topic']}. {item['recommendation']}", "Luật Thương mại 2005")
+    if re.search(r"(123/2020|125/2020|hóa\s*đơn\s*điện\s*tử|gtgt)", probe):
+        item = next((x for x in VN_LAW_KB if x.get("code") == "TT-123"), None)
+        if item:
+            return (f"{item['legalBasis']}: {item['topic']}. {item['recommendation']}", "Nghị định 123/2020/NĐ-CP")
+    if re.search(r"(45/2019|145/2020|bộ\s*luật\s*lao\s*động|bhxh)", probe):
+        item = next((x for x in VN_LAW_KB if x.get("code") == "LD-145"), None)
+        if item:
+            return (f"{item['legalBasis']}: {item['topic']}. {item['recommendation']}", "Bộ luật Lao động 2019")
+    return "", ""
+
+
 def run_scoped_chatbot(
     message: str,
     *,
@@ -88,6 +116,8 @@ def run_scoped_chatbot(
     contract_text: str = "",
     contract_title: str = "",
     law_text: str = "",
+    law_code: str = "",
+    law_title: str = "",
     contracts: list[dict[str, Any]] | None = None,
     alerts: list[dict[str, Any]] | None = None,
     declarations: list[dict[str, Any]] | None = None,
@@ -115,10 +145,22 @@ def run_scoped_chatbot(
         # Bao ve kep: neu khong co bat ky tu khoa LegalFlow nao va conf thap -> coi la ngoai pham vi
         if intent != "OUT_OF_SCOPE" and not has_in_app_kw and conf < 0.55:
             intent = "OUT_OF_SCOPE"
-        # Neu co ro tu khoa dieu/hop dong nhung model doan nham OUT_OF_SCOPE -> fallback tra cuu dieu khoan/rui ro
+        # Neu co tu khoa LegalFlow nhung model doan nham OUT_OF_SCOPE -> dinh tuyen ve tac vu phu hop
         if intent == "OUT_OF_SCOPE" and has_in_app_kw:
-            intent = "CLAUSE_SEARCH" if re.search(r"điều\s+\d+", q, re.I) else "CONTRACT_RISK"
+            if re.search(r"(nghị\s*định|thông\s*tư|bộ\s*luật|văn\s*bản\s*pháp\s*luật)", q, re.I):
+                intent = "LAW_PORTFOLIO"
+            elif re.search(r"điều\s+\d+", q, re.I):
+                intent = "CLAUSE_SEARCH"
+            else:
+                intent = "CONTRACT_RISK"
             conf = max(conf, 0.65)
+        elif intent == "CONTRACT_SUMMARY" and re.search(
+            r"(bằng\s*chữ.*bằng\s*số|bằng\s*số.*bằng\s*chữ|mâu\s*thuẫn|chênh\s*lệch|vượt\s*trần|bẫy\s*pháp\s*lý)",
+            q,
+            re.I,
+        ):
+            intent = "CONTRACT_RISK"
+            conf = max(conf, 0.72)
     else:
         intent = "APP_GUIDE" if has_in_app_kw else "OUT_OF_SCOPE"
         conf = 0.6
@@ -210,23 +252,49 @@ def run_scoped_chatbot(
         }
 
     if intent == "LAW_PORTFOLIO":
-        if len(l_txt) < 20:
+        cleaned_law, _ = clean_scraped_legal_text(l_txt) if l_txt else ("", 0)
+        effective_law_txt = cleaned_law if len(cleaned_law) >= 20 else l_txt
+        resolved_law_code = law_code
+        if len(effective_law_txt) < 20:
+            kb_txt, kb_code = _lookup_builtin_law_ref(q, law_code)
+            if kb_txt:
+                effective_law_txt = kb_txt
+                resolved_law_code = kb_code
+
+        if len(effective_law_txt) < 20:
             return {
                 "inScope": True,
                 "intent": intent,
                 "intentLabelVi": CHAT_INTENT_LABELS[intent],
                 "confidence": conf,
-                "reply": "Chưa có văn bản pháp luật nào được chọn trong ngữ cảnh. Bạn hãy dán nội dung luật hoặc mở văn bản tại mục 'Theo dõi luật' rồi hỏi lại nhé.",
+                "reply": "Chưa có văn bản pháp luật nào phù hợp trong kho hoặc ngữ cảnh. Bạn hãy mở văn bản tại mục 'Theo dõi luật' (hoặc nêu rõ số hiệu như 13/2023/NĐ-CP) rồi hỏi lại nhé.",
                 "highlights": [],
                 "citations": [],
                 "recommendedPage": "laws",
                 "suggestions": DEFAULT_SUGGESTIONS,
                 "modelVersion": model_version,
             }
-        # Neu co danh sach hop dong hoac hop dong dang mo va cau hoi ve tac dong -> chay WF09
-        if (c_list or len(c_txt) >= 20) and re.search(r"(tác\s*động|ảnh\s*hưởng|xung\s*đột|quét|vướng|khớp)", q, re.I):
-            scan_targets = c_list or [{"id": "CURRENT", "title": contract_title or "Hợp đồng đang mở", "content": c_txt}]
-            scan = engine.scan_law_portfolio(l_txt, scan_targets)
+        # Kiem tra tac dong / vi pham / tuan thu giua hop dong va van ban luat (chay WF09)
+        asks_portfolio = bool(re.search(r"(danh\s*mục|hợp\s*đồng\s*nào|tất\s*cả\s*hợp\s*đồng|toàn\s*bộ\s*hợp\s*đồng)", q, re.I))
+        has_inline_clause = bool(re.search(r"(hợp\s*đồng\s*(?:cam\s*kết|ghi|quy\s*định|nêu)|không\s*(?:thu\s*thập|lưu|xuất))", q, re.I))
+        is_impact_query = bool(re.search(
+            r"(tác\s*động|ảnh\s*hưởng|xung\s*đột|quét|vướng|khớp|vi\s*phạm|tuân\s*thủ|phù\s*hợp|đối\s*chiếu|trái\s*(?:luật|nghị\s*định|quy\s*định)|dữ\s*liệu\s*(?:cá\s*nhân|khách\s*hàng))",
+            q,
+            re.I,
+        ))
+        if (c_list or len(c_txt) >= 20 or has_inline_clause) and is_impact_query:
+            if not asks_portfolio and len(c_txt) >= 20:
+                scan_targets = [{"id": "CURRENT", "title": contract_title or "Hợp đồng đang mở", "content": c_txt}]
+            elif not asks_portfolio and has_inline_clause:
+                scan_targets = [{"id": "INLINE", "title": contract_title or "Nội dung điều khoản trong câu hỏi", "content": q}]
+            else:
+                scan_targets = c_list or [{"id": "CURRENT", "title": contract_title or "Hợp đồng đang mở", "content": c_txt}]
+            scan = engine.scan_law_portfolio(
+                effective_law_txt,
+                scan_targets,
+                law_code=resolved_law_code,
+                law_title=law_title,
+            )
             top = scan["impacts"][0] if scan["impacts"] else None
             lines = [
                 f"- **{imp['contractTitle']}**: Mức `{imp['riskLevel']}` (khớp {round(imp['similarityScore']*100)}%) — {imp['reason']}"
@@ -237,14 +305,14 @@ def run_scoped_chatbot(
                 "intent": intent,
                 "intentLabelVi": CHAT_INTENT_LABELS[intent],
                 "confidence": conf,
-                "reply": f"Đã quét đối chiếu văn bản luật trên **{scan['scannedContracts']}** hợp đồng (Cao: `{scan['highRiskCount']}`, Trung bình: `{scan['mediumRiskCount']}`):\n" + "\n".join(lines),
+                "reply": f"Đã đối chiếu **{resolved_law_code or law_title or 'văn bản pháp luật'}** trên **{scan['scannedContracts']}** hợp đồng (Cao: `{scan['highRiskCount']}`, Trung bình: `{scan['mediumRiskCount']}`):\n" + "\n".join(lines),
                 "highlights": [top["actionRequired"]] if top else [],
                 "citations": [{"source": imp["contractTitle"], "text": imp["matchedClause"]} for imp in scan["impacts"][:3]],
                 "recommendedPage": "laws",
                 "suggestions": ["Tóm tắt luật này gồm những điểm nào?", "Hợp đồng này có lỗi gì nghiêm trọng nhất?"],
                 "modelVersion": model_version,
             }
-        law_sum = engine.summarize_law(l_txt)
+        law_sum = engine.summarize_law(effective_law_txt, law_title=law_title, law_code=resolved_law_code)
         pts = [f"- **{kc['clause']}**: {kc['change']}" for kc in law_sum["keyChanges"][:4]]
         return {
             "inScope": True,

@@ -336,8 +336,9 @@ function createWorkflowsRouter() {
     res.json(rows.map((r) => ({ ...r, payload: parseJson(r.payload, {}) })));
   }));
 
-  router.get('/api/workflows/catalog', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
+  router.get('/api/workflows/catalog', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
+    const effectiveRole = req.user.role === 'admin' ? 'admin' : 'user';
     const [n8nHealth, aiHealth, latestRunsRes, recentRunsRes] = await Promise.all([
       checkN8nHealth(),
       checkAiHealth(),
@@ -368,11 +369,13 @@ function createWorkflowsRouter() {
     ]);
 
     const latestByCode = new Map(latestRunsRes.rows.map((r) => [r.workflowCode, r]));
-    const workflows = WORKFLOW_CATALOG.map((wf) => ({
-      ...wf,
-      aiSupported: AI_WORKFLOW_CODES.has(wf.code),
-      lastRun: latestByCode.get(wf.code) || null,
-    }));
+    const workflows = WORKFLOW_CATALOG
+      .filter((wf) => wf.allowedRoles.includes(effectiveRole))
+      .map((wf) => ({
+        ...wf,
+        aiSupported: AI_WORKFLOW_CODES.has(wf.code),
+        lastRun: latestByCode.get(wf.code) || null,
+      }));
 
     res.json({
       n8n: n8nHealth,
@@ -384,7 +387,7 @@ function createWorkflowsRouter() {
     });
   }));
 
-  router.get('/api/workflows/runs', requireAuth, requireRole('admin'), asyncRoute(async (req, res) => {
+  router.get('/api/workflows/runs', requireAuth, requireRole('admin', 'user'), asyncRoute(async (req, res) => {
     const userId = getScopeUserId(req);
     const code = req.query.workflowCode ? String(req.query.workflowCode).trim().toUpperCase() : null;
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 40, 1), 100);

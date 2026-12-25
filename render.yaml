@@ -27,6 +27,14 @@ services:
         generateValue: true
       - key: N8N_URL
         value: ""
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_ADMIN_TOKEN
+        sync: false
+      - key: AI_WORKFLOW_MODE
+        value: ai_primary
       - key: LEGAL_API_TOKEN
         value: ""
       - key: TAVILY_API_KEY

@@ -190,7 +190,7 @@ function createContractsRouter() {
               c.content, c.contract_value, c.currency, c.risk_level, c.summary,
               c.created_by, c.updated_by, c.created_at, c.updated_at,
               (SELECT COUNT(*)::int FROM contract_clauses cc WHERE cc.contract_id = c.id) AS clause_count,
-              (SELECT COUNT(*)::int FROM contract_alerts ca WHERE ca.contract_id = c.id AND ca.status != 'resolved') AS open_alert_count,
+              (SELECT COUNT(*)::int FROM contract_alerts ca WHERE ca.contract_id = c.id AND ca.status NOT IN ('resolved', 'dismissed')) AS open_alert_count,
               (SELECT COUNT(*)::int FROM contract_obligations co WHERE co.contract_id = c.id AND co.status = 'pending') AS pending_obligation_count
        FROM contracts c
        WHERE ($1::text IS NULL OR c.user_id = $1)
@@ -221,7 +221,7 @@ function createContractsRouter() {
       let savedRow;
       if (existing.length) {
         const cur = existing[0];
-        if (userId && cur.user_id && cur.user_id !== userId) {
+        if (userId && cur.user_id !== userId) {
           throw new HttpError(403, 'Bạn không có quyền chỉnh sửa hợp đồng này.', 'FORBIDDEN');
         }
         const toIsoDateOnly = (val) => {
@@ -234,16 +234,16 @@ function createContractsRouter() {
         if (nextStart && nextEnd && nextEnd < nextStart) {
           throw new HttpError(400, 'Ngày kết thúc phải từ ngày bắt đầu trở đi.', 'INVALID_DATE_RANGE');
         }
+        const hasContractValue = parsed.contractValue !== undefined;
         const { rows } = await client.query(
           `UPDATE contracts
            SET title = $2, partner = $3, type = $4, stage = $5,
                start_date = $6, end_date = $7, content = $8,
-               contract_value = COALESCE($9, contract_value),
+               contract_value = CASE WHEN $14 THEN $9 ELSE contract_value END,
                currency = COALESCE($10, currency),
                summary = COALESCE($11, summary),
                risk_level = COALESCE($12, risk_level),
                updated_by = $13,
-               user_id = COALESCE(user_id, $14),
                updated_at = CURRENT_TIMESTAMP
            WHERE id = $1
            RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start, TO_CHAR(end_date, 'YYYY-MM-DD') AS end`,
@@ -251,7 +251,7 @@ function createContractsRouter() {
             id, parsed.title, parsed.partner, parsed.type, parsed.stage,
             parsed.start, parsed.end, parsed.content,
             parsed.contractValue ?? null, parsed.currency || null,
-            parsed.summary ?? null, parsed.riskLevel || null, actor, userId,
+            parsed.summary ?? null, parsed.riskLevel || null, actor, hasContractValue,
           ],
         );
         savedRow = rows[0];
@@ -761,8 +761,9 @@ function createContractsRouter() {
         `SELECT id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
                 summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
                 removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
-                risk_impact AS "riskImpact", diff_stats AS "diffStats",
-                model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
+                risk_impact AS "riskImpact", legal_recommendation AS "legalRecommendation",
+                diff_stats AS "diffStats", model_name AS "modelName",
+                created_by AS "createdBy", created_at AS "createdAt"
          FROM contract_comparisons
          WHERE (
            contract_id_v1 = $1
@@ -905,7 +906,7 @@ function createContractsRouter() {
         SELECT COUNT(DISTINCT risky.id)::int AS cnt FROM (
           SELECT ca.contract_id AS id FROM contract_alerts ca
           JOIN contracts c ON c.id = ca.contract_id
-          WHERE ca.contract_id IS NOT NULL AND ca.severity = 'critical' AND ca.status != 'resolved' AND ($1::text IS NULL OR c.user_id = $1)
+          WHERE ca.contract_id IS NOT NULL AND ca.severity = 'critical' AND ca.status NOT IN ('resolved', 'dismissed') AND ($1::text IS NULL OR c.user_id = $1)
           UNION
           SELECT cc.contract_id AS id FROM contract_compliance_checks cc
           JOIN contracts c ON c.id = cc.contract_id
@@ -942,10 +943,10 @@ function createContractsRouter() {
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE a.status != 'resolved')::int AS active,
-          COUNT(*) FILTER (WHERE a.severity = 'critical' AND a.status != 'resolved')::int AS critical,
-          COUNT(*) FILTER (WHERE a.severity = 'warning' AND a.status != 'resolved')::int AS warning,
-          COUNT(*) FILTER (WHERE a.severity = 'info' AND a.status != 'resolved')::int AS info,
+          COUNT(*) FILTER (WHERE a.status NOT IN ('resolved', 'dismissed'))::int AS active,
+          COUNT(*) FILTER (WHERE a.severity = 'critical' AND a.status NOT IN ('resolved', 'dismissed'))::int AS critical,
+          COUNT(*) FILTER (WHERE a.severity = 'warning' AND a.status NOT IN ('resolved', 'dismissed'))::int AS warning,
+          COUNT(*) FILTER (WHERE a.severity = 'info' AND a.status NOT IN ('resolved', 'dismissed'))::int AS info,
           COUNT(*) FILTER (WHERE a.status = 'resolved')::int AS resolved
         FROM contract_alerts a
         LEFT JOIN contracts c ON c.id = a.contract_id
@@ -1033,7 +1034,7 @@ function createContractsRouter() {
       pool.query(`
         SELECT c.id, c.title, c.partner, c.type, c.stage,
                TO_CHAR(c.end_date, 'YYYY-MM-DD') AS end,
-               (SELECT COUNT(*)::int FROM contract_alerts ca WHERE ca.contract_id = c.id AND ca.status != 'resolved') AS open_alerts,
+               (SELECT COUNT(*)::int FROM contract_alerts ca WHERE ca.contract_id = c.id AND ca.status NOT IN ('resolved', 'dismissed')) AS open_alerts,
                (SELECT COUNT(*)::int FROM contract_compliance_checks cc WHERE cc.contract_id = c.id AND cc.status = 'fail') AS compliance_fails,
                (SELECT COUNT(*)::int FROM contract_law_impacts cli WHERE cli.contract_id = c.id AND cli.risk_level = 'HIGH') AS high_law_impacts,
                (SELECT COUNT(*)::int FROM contract_obligations co WHERE co.contract_id = c.id AND co.status = 'pending' AND co.due_date <= (${todayVnSql} + INTERVAL '7 days')) AS urgent_obligations

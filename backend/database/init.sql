@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON auth_rate_limits(expi
 -- 1. BẢNG CONTRACTS (Hợp đồng đang quản lý trong hệ thống)
 CREATE TABLE IF NOT EXISTS contracts (
     id VARCHAR(64) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     title VARCHAR(255) NOT NULL,
     partner VARCHAR(255) NOT NULL,
     type VARCHAR(100) NOT NULL,               -- 'Dịch vụ', 'Thương mại', 'Dân sự', 'Lao động'
@@ -55,6 +56,8 @@ CREATE TABLE IF NOT EXISTS contracts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_contracts_user_id ON contracts(user_id);
 
 CREATE TABLE IF NOT EXISTS contract_documents (
     id VARCHAR(64) PRIMARY KEY,
@@ -116,7 +119,8 @@ CREATE TABLE IF NOT EXISTS contract_risk_reviews (
 -- 3. BẢNG LAWS (Văn bản quy phạm pháp luật - Quản trị bởi WF07 & WF08)
 CREATE TABLE IF NOT EXISTS laws (
     id VARCHAR(64) PRIMARY KEY,
-    code VARCHAR(100) NOT NULL UNIQUE,       -- vd: '13/2023/NĐ-CP', '31/2024/QH15'
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
+    code VARCHAR(100) NOT NULL,              -- vd: '13/2023/NĐ-CP', '31/2024/QH15'
     title TEXT NOT NULL,
     issuer VARCHAR(255),                     -- 'Chính phủ', 'Quốc hội', 'Bộ Tư pháp'
     issue_date DATE,
@@ -124,7 +128,7 @@ CREATE TABLE IF NOT EXISTS laws (
     field VARCHAR(100),                      -- 'Công nghệ & Dữ liệu', 'Bất động sản & Đất đai', 'Lao động & Tiền lương'
     source VARCHAR(255),                     -- Nguồn thu thập từ WF07
     source_url TEXT,
-    status VARCHAR(50) DEFAULT 'Đang có hiệu lực',
+    status VARCHAR(100) DEFAULT 'Chưa xác định',
     summary TEXT,                            -- Tóm tắt Executive Summary từ WF08
     key_changes JSONB DEFAULT '[]'::jsonb,   -- Mảng các điểm mới & đối chiếu quy định cũ
     summary_status VARCHAR(30) NOT NULL DEFAULT 'NOT_SUMMARIZED',
@@ -134,7 +138,7 @@ CREATE TABLE IF NOT EXISTS laws (
     research_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
     content_status VARCHAR(30) NOT NULL DEFAULT 'PREVIEW_ONLY',
     content TEXT,                            -- Toàn văn văn bản sạch
-    impact_level VARCHAR(20) DEFAULT 'unassessed',
+    impact_level VARCHAR(20) NOT NULL DEFAULT 'unassessed',
     action_required TEXT,
     affected_contract_types JSONB DEFAULT '[]'::jsonb,
     affected_demo_contract_ids JSONB DEFAULT '[]'::jsonb,
@@ -143,6 +147,9 @@ CREATE TABLE IF NOT EXISTS laws (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_laws_user_code ON laws (COALESCE(user_id, ''), code);
+CREATE INDEX IF NOT EXISTS idx_laws_user_id ON laws(user_id);
 
 -- 4. BẢNG CONTRACT_LAW_IMPACTS (Phân tích tác động hợp đồng - Kết quả từ WF09)
 CREATE TABLE IF NOT EXISTS contract_law_impacts (
@@ -161,6 +168,7 @@ CREATE TABLE IF NOT EXISTS contract_law_impacts (
 
 CREATE TABLE IF NOT EXISTS compliance_criteria (
     id VARCHAR(50) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     category_id VARCHAR(50) NOT NULL,
     title VARCHAR(255) NOT NULL,
     law_reference VARCHAR(255),
@@ -215,7 +223,8 @@ CREATE TABLE IF NOT EXISTS contract_obligations (
 -- 7. BẢNG CONTRACT_ALERTS (Tổng hợp cảnh báo rủi ro & báo cáo - Quản trị bởi WF12)
 CREATE TABLE IF NOT EXISTS contract_alerts (
     id SERIAL PRIMARY KEY,
-    alert_id VARCHAR(64) UNIQUE NOT NULL,
+    alert_id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     contract_id VARCHAR(64) REFERENCES contracts(id) ON DELETE CASCADE,
     source VARCHAR(50) NOT NULL, -- 'compliance', 'deadline', 'law_change', 'contract_risk', 'declaration'
     severity VARCHAR(20) NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
@@ -225,13 +234,17 @@ CREATE TABLE IF NOT EXISTS contract_alerts (
     legal_basis TEXT,
     recommendation TEXT,
     assigned_to VARCHAR(100),
-    status VARCHAR(50) DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved')),
+    status VARCHAR(50) DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'resolved', 'dismissed')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_contract_alerts_user_alert_id ON contract_alerts (COALESCE(user_id, ''), alert_id);
+CREATE INDEX IF NOT EXISTS idx_contract_alerts_user_id ON contract_alerts(user_id);
+
 -- 8. BẢNG AUDIT_LOGS (Nhật ký xử lý tự động n8n)
 CREATE TABLE IF NOT EXISTS system_audit_logs (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     workflow_code VARCHAR(20) NOT NULL,       -- 'WF01'..'WF14'
     event_type VARCHAR(100) NOT NULL,
     status VARCHAR(50) NOT NULL,              -- 'SUCCESS', 'FAILED', 'WARNING'
@@ -240,8 +253,11 @@ CREATE TABLE IF NOT EXISTS system_audit_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON system_audit_logs(user_id);
+
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id VARCHAR(64) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     workflow_code VARCHAR(20) NOT NULL,
     trigger_source VARCHAR(50) NOT NULL DEFAULT 'UI',
     status VARCHAR(20) NOT NULL CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED')),
@@ -253,6 +269,8 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
     started_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     finished_at TIMESTAMP WITH TIME ZONE
 );
+
+CREATE INDEX IF NOT EXISTS idx_workflow_runs_user_id ON workflow_runs(user_id);
 
 -- =====================================================================
 -- DỮ LIỆU KHỞI TẠO CHUẨN ĐỒ ÁN (SEED DATA)
@@ -322,7 +340,7 @@ VALUES
 ('ALT-003', 'demo-1', 'deadline', 'warning', 'Sắp đến hạn thanh toán Đợt 1 (Tạm ứng 30% sau 3 ngày)', 'Theo Điều 2 hợp đồng, Bên thuê cần thanh toán tạm ứng đợt 1 trước 08/11/2026 để kích hoạt tiến độ.', '144.000.000 VNĐ', 'Điều 2 Hợp đồng & Nghị định 123/2020/NĐ-CP về hóa đơn chứng từ', 'Gửi email tự động nhắc nhở đối tác xuất hóa đơn để kế toán chuẩn bị lệnh chuyển tiền.', 'Hoàng (Pháp chế)', 'new'),
 ('ALT-004', 'demo-2', 'deadline', 'warning', 'Cần gửi thông báo gia hạn/thanh lý hợp đồng trước ngày 01/12/2026', 'Điều 4 yêu cầu thông báo bằng văn bản trước tối thiểu 30 ngày nếu không muốn gia hạn tự động năm 2027.', '300.000.000 VNĐ (Phí dịch vụ cả năm nếu bị tự động gia hạn)', 'Điều 4 Hợp đồng — Điều kiện gia hạn tự động', 'Lấy ý kiến bộ phận IT nội bộ về chất lượng dịch vụ trước ngày 20/11 để kịp ra quyết định.', 'Ban Mua sắm & Hoàng (Pháp chế)', 'new'),
 ('ALT-005', 'demo-3', 'compliance', 'info', 'Thời hạn bảo mật dữ liệu kéo dài 2 năm sau thanh lý hợp đồng', 'Các bên cần duy trì kiểm soát truy cập dữ liệu bí mật kinh doanh trong suốt 24 tháng kể từ ngày thanh lý.', 'Rủi ro rò rỉ dữ liệu nghiên cứu độc quyền', 'Điều 387 Bộ luật Dân sự 2015 & Luật An ninh mạng 2018', 'Lưu trữ hồ sơ chứng minh thu hồi quyền truy cập API vào kho tài liệu an toàn.', 'Đội ngũ Bảo mật & Pháp chế', 'resolved')
-ON CONFLICT (alert_id) DO UPDATE
+ON CONFLICT (COALESCE(user_id, ''), alert_id) DO UPDATE
 SET severity = EXCLUDED.severity, description = EXCLUDED.description, financial_risk = EXCLUDED.financial_risk;
 
 -- =====================================================================
@@ -331,6 +349,7 @@ SET severity = EXCLUDED.severity, description = EXCLUDED.description, financial_
 
 CREATE TABLE IF NOT EXISTS contract_templates (
     id VARCHAR(100) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     contract_type VARCHAR(100) NOT NULL,
     template_content TEXT NOT NULL,
@@ -343,6 +362,7 @@ CREATE TABLE IF NOT EXISTS contract_templates (
 
 CREATE TABLE IF NOT EXISTS contract_drafts (
     id VARCHAR(100) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     template_id VARCHAR(100),
     contract_type VARCHAR(100) NOT NULL,
     title VARCHAR(255),
@@ -359,8 +379,11 @@ CREATE TABLE IF NOT EXISTS contract_drafts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX IF NOT EXISTS idx_contract_drafts_user_id ON contract_drafts(user_id);
+
 CREATE TABLE IF NOT EXISTS contract_summaries (
     id VARCHAR(100) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     contract_id VARCHAR(100),
     contract_type VARCHAR(100),
     summary TEXT NOT NULL,
@@ -373,8 +396,11 @@ CREATE TABLE IF NOT EXISTS contract_summaries (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX IF NOT EXISTS idx_contract_summaries_user_id ON contract_summaries(user_id);
+
 CREATE TABLE IF NOT EXISTS contract_comparisons (
     id VARCHAR(100) PRIMARY KEY,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
     contract_id_v1 VARCHAR(100),
     contract_id_v2 VARCHAR(100),
     summary_changes TEXT NOT NULL,
@@ -382,75 +408,84 @@ CREATE TABLE IF NOT EXISTS contract_comparisons (
     removed_clauses JSONB,
     modified_clauses JSONB,
     risk_impact VARCHAR(30) DEFAULT 'LOW',
+    legal_recommendation TEXT,
     diff_stats JSONB,
     model_name VARCHAR(50),
     created_by VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO contract_templates (id, name, contract_type, template_content, required_fields)
+CREATE INDEX IF NOT EXISTS idx_contract_comparisons_user_id ON contract_comparisons(user_id);
+
+INSERT INTO contract_templates (id, name, contract_type, template_content, placeholders, required_fields)
 VALUES (
     'TPL-SERVICE-01',
     'Hợp đồng Cung cấp Dịch vụ Phần mềm Chuẩn',
     'SERVICE',
-    E'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nHỢP ĐỒNG CUNG CẤP DỊCH VỤ\n\nBên A (Bên sử dụng dịch vụ): {{partyA}}\nBên B (Bên cung cấp dịch vụ): {{partyB}}\n\nĐiều 1: Nội dung dịch vụ\n{{scope}}\n\nĐiều 2: Giá trị hợp đồng và thanh toán\nTổng giá trị hợp đồng: {{contractValue}}. Phương thức thanh toán: {{paymentTerms}}.\n\nĐiều 3: Thời hạn thực hiện\nTừ ngày {{startDate}} đến ngày {{endDate}}.\n\nĐiều 4: Bảo mật và phạt vi phạm\nCác bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm.',
+    E'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nHỢP ĐỒNG CUNG CẤP DỊCH VỤ\n\nBên A (Bên sử dụng dịch vụ): {{partyA}}\nBên B (Bên cung cấp dịch vụ): {{partyB}}\n\nĐiều 1: Nội dung dịch vụ\n{{scope}}\n\nĐiều 2: Giá trị hợp đồng và thanh toán\nTổng giá trị hợp đồng: {{contractValue}}. Phương thức thanh toán: {{paymentTerms}}.\n\nĐiều 3: Thời hạn thực hiện\nTừ ngày {{startDate}} đến ngày {{endDate}}.\n\nĐiều 4: Bảo mật và phạt vi phạm\nCác bên cam kết bảo mật thông tin. Mức phạt vi phạm tối đa 8% giá trị phần nghĩa vụ bị vi phạm theo Điều 301 Luật Thương mại 2005.',
+    '["partyA", "partyB", "scope", "contractValue", "paymentTerms", "startDate", "endDate"]'::jsonb,
     '["partyA", "partyB", "scope", "contractValue"]'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO contract_templates (id, name, contract_type, template_content, required_fields)
+INSERT INTO contract_templates (id, name, contract_type, template_content, placeholders, required_fields)
 VALUES
 (
     'TPL-NDA-01',
     'Thỏa thuận Bảo mật Thông tin (NDA)',
     'NDA',
-    $nda$MẪU THAM KHẢO — THỎA THUẬN BẢO MẬT THÔNG TIN
+    $nda$CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Độc lập - Tự do - Hạnh phúc
 
-Bên tiết lộ: {{partyA}}
-Bên nhận: {{partyB}}
+THỎA THUẬN BẢO MẬT THÔNG TIN (NDA)
+
+Bên tiết lộ (Bên A): {{partyA}}
+Bên nhận thông tin (Bên B): {{partyB}}
 
 Điều 1. Mục đích trao đổi
 {{scope}}
 
 Điều 2. Thông tin bảo mật
-Thông tin bảo mật gồm dữ liệu, tài liệu và nội dung do một bên cung cấp cho bên kia để phục vụ mục đích nêu trên, trừ thông tin đã công khai hợp pháp hoặc bên nhận đã có hợp pháp.
+Thông tin bảo mật gồm dữ liệu, tài liệu và nội dung do một bên cung cấp cho bên kia để phục vụ mục đích nêu trên.
 
 Điều 3. Nghĩa vụ bảo mật
-Bên nhận chỉ sử dụng thông tin cho mục đích đã thỏa thuận, giới hạn quyền truy cập cho người cần biết và áp dụng biện pháp bảo vệ phù hợp.
+Bên nhận chỉ sử dụng thông tin cho mục đích đã thỏa thuận, giới hạn quyền truy cập và áp dụng biện pháp bảo vệ phù hợp.
 
 Điều 4. Thời hạn
-Thỏa thuận có hiệu lực từ {{startDate}} đến {{endDate}}. Các bên cần thống nhất riêng thời hạn tiếp tục bảo mật sau khi chấm dứt.
+Thỏa thuận có hiệu lực từ {{startDate}} đến {{endDate}}.
 
-Điều 5. Hoàn trả hoặc xóa thông tin
-Khi có yêu cầu hợp lý, bên nhận hoàn trả hoặc xóa thông tin bảo mật theo thỏa thuận giữa hai bên và quy định áp dụng.
-
-Điều 6. Giải quyết tranh chấp
-Các bên ưu tiên thương lượng; cơ chế giải quyết và luật áp dụng cần được các bên thống nhất trước khi ký.$nda$,
+Điều 5. Giải quyết tranh chấp
+Các bên ưu tiên thương lượng; tranh chấp được giải quyết theo pháp luật Việt Nam.$nda$,
+    '["partyA", "partyB", "scope", "startDate", "endDate"]'::jsonb,
     '["partyA", "partyB", "scope", "startDate"]'::jsonb
 ),
 (
     'TPL-LABOR-01',
     'Hợp đồng Lao động (Mẫu tham khảo)',
     'LABOR',
-    $labor$MẪU THAM KHẢO — HỢP ĐỒNG LAO ĐỘNG
+    $labor$CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Độc lập - Tự do - Hạnh phúc
 
-Người sử dụng lao động: {{partyA}}
-Người lao động: {{partyB}}
+HỢP ĐỒNG LAO ĐỘNG
 
-Điều 1. Công việc và nơi làm việc
-Chức danh: {{position}}. Nơi làm việc: {{workLocation}}. Công việc chính: {{scope}}.
+Người sử dụng lao động (Bên A): {{partyA}}
+Người lao động (Bên B): {{partyB}}
 
-Điều 2. Loại hợp đồng và thời hạn
-Loại hợp đồng: {{contractTerm}}. Thời hạn từ {{startDate}} đến {{endDate}}.
+Điều 1. Công việc và địa điểm làm việc
+Chức danh/Vị trí công việc: {{position}}. Nội dung công việc: {{scope}}.
+Địa điểm làm việc: {{workLocation}}.
 
-Điều 3. Tiền lương và phương thức thanh toán
-Mức lương: {{salary}}. Phụ cấp và khoản bổ sung: {{allowances}}. Phương thức trả lương: {{paymentTerms}}.
+Điều 2. Thời hạn và thời giờ làm việc
+Loại/Thời hạn hợp đồng: {{contractTerm}} (từ ngày {{startDate}} đến ngày {{endDate}}).
+Thời giờ làm việc: {{workingHours}}.
 
-Điều 4. Thời giờ làm việc và nghỉ ngơi
-Thời giờ làm việc: {{workingHours}}. Chế độ nghỉ ngơi thực hiện theo thỏa thuận, nội quy và quy định áp dụng.
+Điều 3. Tiền lương, phụ cấp và phương thức thanh toán
+Mức lương chính: {{salary}}. Phụ cấp: {{allowances}}.
+Phương thức trả lương: {{paymentTerms}}.
 
-Điều 5. Quyền, nghĩa vụ và điều khoản khác
-Các bên ghi rõ quyền, nghĩa vụ, bảo mật, bàn giao tài sản và các thỏa thuận liên quan trước khi ký; nội dung cần phù hợp với quy định hiện hành.$labor$,
+Điều 4. Bảo mật và kỷ luật lao động
+Các bên tuân thủ nội quy lao động và quy định Bộ luật Lao động hiện hành.$labor$,
+    '["partyA", "partyB", "position", "scope", "workLocation", "contractTerm", "startDate", "endDate", "workingHours", "salary", "allowances", "paymentTerms"]'::jsonb,
     '["partyA", "partyB", "position", "startDate", "salary"]'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
@@ -461,7 +496,8 @@ ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS mandatory_declarations (
     id SERIAL PRIMARY KEY,
-    declaration_code VARCHAR(64) UNIQUE NOT NULL,
+    user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
+    declaration_code VARCHAR(64) NOT NULL,
     title VARCHAR(255) NOT NULL,
     category VARCHAR(50) NOT NULL DEFAULT 'tax' CHECK (category IN ('tax', 'labor', 'insurance', 'finance', 'regulatory')),
     authority VARCHAR(255) NOT NULL,
@@ -483,6 +519,9 @@ CREATE TABLE IF NOT EXISTS mandatory_declarations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_declarations_user_code ON mandatory_declarations (COALESCE(user_id, ''), declaration_code);
+CREATE INDEX IF NOT EXISTS idx_declarations_user_id ON mandatory_declarations(user_id);
 
 CREATE TABLE IF NOT EXISTS declaration_attachments (
     id VARCHAR(64) PRIMARY KEY,
@@ -649,4 +688,4 @@ VALUES
     '2025/Cả năm',
     'Hồ sơ quyết toán năm tài chính 2025 đã niêm phong và lưu kho điện tử.'
 )
-ON CONFLICT (declaration_code) DO NOTHING;
+ON CONFLICT (COALESCE(user_id, ''), declaration_code) DO NOTHING;

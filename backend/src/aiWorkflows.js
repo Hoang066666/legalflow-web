@@ -135,7 +135,7 @@ async function upsertAlertRow(clientOrPool, alert, userId) {
   const legalBasis = String(alert.legalBasis || '').trim();
   const recommendation = String(alert.recommendation || '').trim();
   const assignedTo = String(alert.assignedTo || 'Phòng Pháp chế & Tuân thủ').trim().slice(0, 95);
-  const status = ['new', 'in_progress', 'resolved'].includes(alert.status) ? alert.status : 'new';
+  const status = ['new', 'in_progress', 'resolved', 'dismissed'].includes(alert.status) ? alert.status : 'new';
 
   let ownerId = alert.userId || userId || null;
   let validContractId = alert.contractId || null;
@@ -164,7 +164,7 @@ async function upsertAlertRow(clientOrPool, alert, userId) {
          legal_basis = EXCLUDED.legal_basis,
          recommendation = EXCLUDED.recommendation,
          assigned_to = COALESCE(NULLIF(EXCLUDED.assigned_to, ''), contract_alerts.assigned_to),
-         status = CASE WHEN contract_alerts.status IN ('in_progress', 'resolved') THEN contract_alerts.status ELSE EXCLUDED.status END
+         status = CASE WHEN contract_alerts.status IN ('in_progress', 'resolved', 'dismissed') THEN contract_alerts.status ELSE EXCLUDED.status END
      RETURNING id, alert_id AS "alertId", contract_id AS "contractId", source, severity, title,
                description, financial_risk AS "financialRisk", legal_basis AS "legalBasis",
                recommendation, assigned_to AS "assignedTo", status,
@@ -629,13 +629,14 @@ async function runWf06(payload, userId, username) {
   const { rows } = await pool.query(
     `INSERT INTO contract_comparisons (
        id, user_id, contract_id_v1, contract_id_v2, summary_changes,
-       added_clauses, removed_clauses, modified_clauses, risk_impact, diff_stats, model_name, created_by
-     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10::jsonb, $11, $12)
+       added_clauses, removed_clauses, modified_clauses, risk_impact, legal_recommendation,
+       diff_stats, model_name, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11::jsonb, $12, $13)
      RETURNING id, contract_id_v1 AS "contractIdV1", contract_id_v2 AS "contractIdV2",
                summary_changes AS "summaryChanges", added_clauses AS "addedClauses",
                removed_clauses AS "removedClauses", modified_clauses AS "modifiedClauses",
-               risk_impact AS "riskImpact", diff_stats AS "diffStats",
-               model_name AS "modelName", created_at AS "createdAt"`,
+               risk_impact AS "riskImpact", legal_recommendation AS "legalRecommendation",
+               diff_stats AS "diffStats", model_name AS "modelName", created_at AS "createdAt"`,
     [
       comparisonId,
       userId,
@@ -646,6 +647,7 @@ async function runWf06(payload, userId, username) {
       JSON.stringify(removedClauses),
       JSON.stringify(modifiedClauses),
       riskImpact,
+      recommendation,
       JSON.stringify(diffStats),
       modelName,
       username || 'legalflow-ai',
@@ -662,6 +664,7 @@ async function runWf06(payload, userId, username) {
   }, userId);
 
   const saved = rows[0];
+  const savedRecommendation = saved.legalRecommendation || recommendation;
   return {
     success: true,
     statusCode: 200,
@@ -675,8 +678,8 @@ async function runWf06(payload, userId, username) {
       removedClauses: parseJson(saved.removedClauses, []),
       modifiedClauses: parseJson(saved.modifiedClauses, []),
       riskImpact: saved.riskImpact,
-      recommendation,
-      legalRecommendation: recommendation,
+      recommendation: savedRecommendation,
+      legalRecommendation: savedRecommendation,
       diffStats: parseJson(saved.diffStats, {}),
       model: saved.modelName,
       createdAt: saved.createdAt,
@@ -727,15 +730,16 @@ async function runWf08(payload, userId, username) {
   }
 
   const modelName = String(data.modelVersion || 'legalflow-ml').slice(0, 100);
-  await pool.query(
+  const { rows: updatedLawRows } = await pool.query(
     `UPDATE laws
      SET summary = $2,
          key_changes = $3::jsonb,
          summary_status = 'SUMMARIZED',
-         field = COALESCE(NULLIF(field, ''), $4),
+         field = COALESCE(NULLIF($4, ''), NULLIF(field, '')),
          summary_updated_at = CURRENT_TIMESTAMP,
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1`,
+     WHERE id = $1
+     RETURNING field`,
     [law.id, summary, JSON.stringify(validatedChanges), data.field || null],
   );
 
@@ -752,6 +756,7 @@ async function runWf08(payload, userId, username) {
     status: 'SUCCESS',
     lawId: law.id,
     lawCode: law.code,
+    field: updatedLawRows[0]?.field || data.field || law.field || '',
     summary,
     keyChanges: validatedChanges,
     model: modelName,
@@ -941,13 +946,38 @@ async function runWf10(payload, userId, username) {
 
     if (!['pass', 'warning', 'fail'].includes(status)) {
       const kws = Array.isArray(crit.keywords) ? crit.keywords : parseJson(crit.keywords, []);
-      const hits = kws.filter((kw) => kw && textLower.includes(String(kw).toLowerCase()));
-      if (hits.length >= 2) {
+      const negPrefixRe = /(?:không|chưa|miễn|cấm|từ\s*bỏ|loại\s*trừ|tuyệt\s*đối\s*không)[^.\n;]{0,40}$/i;
+      const positiveHits = [];
+      const negatedHits = [];
+      for (const kw of kws) {
+        const kwStr = String(kw || '').trim().toLowerCase();
+        if (!kwStr) continue;
+        let idx = textLower.indexOf(kwStr);
+        let foundPos = false;
+        let foundNeg = false;
+        while (idx !== -1) {
+          const before = textLower.slice(Math.max(0, idx - 45), idx);
+          if (negPrefixRe.test(before)) {
+            foundNeg = true;
+          } else {
+            foundPos = true;
+            break;
+          }
+          idx = textLower.indexOf(kwStr, idx + kwStr.length);
+        }
+        if (foundPos) positiveHits.push(kw);
+        else if (foundNeg) negatedHits.push(kw);
+      }
+
+      if (negatedHits.length && !positiveHits.length) {
+        status = crit.importance === 'Bắt buộc' ? 'fail' : 'warning';
+        evidence = `Phát hiện điều khoản phủ định/miễn trừ liên quan '${negatedHits.join(', ')}' tại tiêu chí '${crit.title}'.`;
+      } else if (positiveHits.length >= 2) {
         status = 'pass';
-        evidence = `Đáp ứng từ khóa tiêu chí tùy chỉnh: ${hits.join(', ')}.`;
-      } else if (hits.length === 1) {
+        evidence = `Đáp ứng từ khóa tiêu chí tùy chỉnh: ${positiveHits.join(', ')}.`;
+      } else if (positiveHits.length === 1) {
         status = 'warning';
-        evidence = `Mới đề cập (${hits[0]}), cần làm rõ điều khoản chi tiết.`;
+        evidence = `Mới đề cập (${positiveHits[0]}), cần làm rõ điều khoản chi tiết.`;
       } else {
         status = crit.importance === 'Bắt buộc' ? 'fail' : 'warning';
         evidence = `Chưa ghi nhận rõ nội dung đáp ứng '${crit.title}'.`;
@@ -1091,7 +1121,13 @@ async function runWf11(payload, userId, username) {
       const rawType = VALID_OBLIGATION_TYPES.has(item.wf11Type)
         ? item.wf11Type
         : (VALID_OBLIGATION_TYPES.has(item.group) ? item.group : 'compliance');
-      const title = `[${item.groupVi || rawType}] ${String(item.text || '').replace(/\s+/g, ' ').trim()}`.slice(0, 220);
+      const cleanedBody = String(item.text || '')
+        .replace(/^\s*(?:[-•*]|\d+[.)]|(?:điều|khoản|mục)\s+\d+[a-z]?[.:–-]?)\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const capitalizedBody = cleanedBody ? cleanedBody.charAt(0).toUpperCase() + cleanedBody.slice(1) : 'Nghĩa vụ thực hiện hợp đồng';
+      const groupLabel = String(item.groupVi || rawType).trim();
+      const title = `[${groupLabel.charAt(0).toUpperCase() + groupLabel.slice(1)}] ${capitalizedBody}`.slice(0, 220);
       const titleKey = title.toLowerCase();
       if (seenContractTitles.has(titleKey)) continue;
       seenContractTitles.add(titleKey);
@@ -1252,7 +1288,7 @@ async function runWf12(payload, userId, username) {
        FROM contract_law_impacts cli
        JOIN laws l ON l.id = cli.law_id
        JOIN contracts c ON c.id = cli.contract_id
-       WHERE cli.risk_level = 'HIGH' AND cli.status != 'RESOLVED' AND ($1::text IS NULL OR c.user_id = $1)`,
+       WHERE cli.risk_level = 'HIGH' AND COALESCE(cli.status, 'OPEN') NOT IN ('RESOLVED', 'DISMISSED', 'IGNORED') AND ($1::text IS NULL OR c.user_id = $1)`,
       [userId],
     ),
     pool.query(
