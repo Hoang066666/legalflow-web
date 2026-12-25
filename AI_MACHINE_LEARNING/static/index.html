@@ -529,6 +529,19 @@
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
     }
 
+    function formatApiDetail(detail, fallback = "Không xử lý được.") {
+      if (!detail) return fallback;
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) {
+        const msgs = detail
+          .map(d => (d && typeof d === "object") ? (d.msg || JSON.stringify(d)) : String(d))
+          .filter(Boolean);
+        return msgs.join("; ") || fallback;
+      }
+      if (typeof detail === "object") return detail.msg || detail.message || JSON.stringify(detail);
+      return String(detail);
+    }
+
     let chatContextLoaded = false;
     function switchTab(name, btn) {
       ["playground", "chatbox", "keys", "training", "logs"].forEach(t => {
@@ -786,6 +799,10 @@
       const out = document.getElementById("pg-output");
       const lat = document.getElementById("pg-latency");
       const btn = document.getElementById("pg-run-btn");
+      if (text.trim().length < 5) {
+        out.innerHTML = `<div class="issue-item"><span class="badge b-medium">Chưa có nội dung</span><p>Vui lòng dán nội dung (tối thiểu 5 ký tự), tải tệp lên, hoặc bấm <strong>Nạp dữ liệu mẫu phù hợp</strong> trước khi chạy phân tích.</p></div>`;
+        return;
+      }
       btn.disabled = true;
       out.innerHTML = "Đang chạy suy luận...";
       try {
@@ -796,7 +813,7 @@
         });
         const body = await res.json();
         if (!res.ok) {
-          out.innerHTML = `<div class="issue-item"><span class="badge b-high">Lỗi</span><p>${esc(body.detail || "Không xử lý được.")}</p></div>`;
+          out.innerHTML = `<div class="issue-item"><span class="badge b-high">Lỗi</span><p>${esc(formatApiDetail(body.detail, "Không xử lý được."))}</p></div>`;
           return;
         }
         lat.textContent = `${body.latencyMs} ms`;
@@ -1043,7 +1060,7 @@
       const data = await res.json();
       if (!res.ok) {
         if (info) info.textContent = "";
-        alert(data.detail || "Không đọc được file");
+        alert(formatApiDetail(data.detail, "Không đọc được file"));
         return;
       }
       document.getElementById(targetId).value = data.text || "";
@@ -1072,7 +1089,7 @@
         body: JSON.stringify({ task, text }),
       });
       const data = await res.json();
-      if (!res.ok) return alert(data.detail || "Lỗi tách dòng");
+      if (!res.ok) return alert(formatApiDetail(data.detail, "Lỗi tách dòng"));
       batchDrafts = (data.items || []).map(x => ({ ...x, chosen_label: x.predicted_label, selected: true }));
       document.getElementById("batch-review-wrap").classList.remove("hidden");
       document.getElementById("batch-save-msg").textContent = "";
@@ -1115,7 +1132,7 @@
         body: JSON.stringify({ task, items: chosen }),
       });
       const data = await res.json();
-      if (!res.ok) return alert(data.detail || "Lỗi lưu dữ liệu");
+      if (!res.ok) return alert(formatApiDetail(data.detail, "Lỗi lưu dữ liệu"));
       document.getElementById("batch-save-msg").textContent = `Đã lưu thêm ${data.added} mẫu mới vào custom_samples.json! Hãy bấm 'Huấn luyện lại toàn bộ 6 Model' ở góc phải để AI học ngay.`;
     }
 
@@ -1149,7 +1166,7 @@
         body: JSON.stringify({ name, rate_limit_per_min: rpm }),
       });
       const data = await res.json();
-      if (!res.ok) return alert(data.detail || "Lỗi tạo key");
+      if (!res.ok) return alert(formatApiDetail(data.detail, "Lỗi tạo key"));
       const raw = data.key.raw_key;
       document.getElementById("new-key-value").textContent = raw;
       document.getElementById("new-key-curl").textContent =
@@ -1197,7 +1214,7 @@
         body: JSON.stringify({ task, label, text }),
       });
       const data = await res.json();
-      if (!res.ok) { msg.textContent = data.detail || "Lỗi lưu mẫu"; return; }
+      if (!res.ok) { msg.textContent = formatApiDetail(data.detail, "Lỗi lưu mẫu"); return; }
       document.getElementById("sample-text").value = "";
       msg.textContent = "Đã lưu mẫu mới! Bấm 'Huấn luyện lại toàn bộ 8 Model' để áp dụng.";
     }
@@ -1255,7 +1272,7 @@
         });
         const body = await res.json();
         if (!res.ok) {
-          box.innerHTML += `<div class="issue-item" style="margin:0;"><span class="badge b-high">Lỗi</span><p>${esc(body.detail || "Không xử lý được.")}</p></div>`;
+          box.innerHTML += `<div class="issue-item" style="margin:0;"><span class="badge b-high">Lỗi</span><p>${esc(formatApiDetail(body.detail, "Không xử lý được."))}</p></div>`;
           return;
         }
         const d = body.data;
