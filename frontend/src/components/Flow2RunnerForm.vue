@@ -1,5 +1,7 @@
 <script setup>
 import { reactive, watch } from 'vue';
+import { todayVN } from '../utils/contracts.js';
+import { authState } from '../utils/apiClient.js';
 
 const props = defineProps({
   code: { type: String, required: true },
@@ -13,7 +15,7 @@ const form = reactive({
   partyA: 'Công ty Cổ phần Dịch vụ Mẫu',
   partyB: 'Công ty TNHH Đối tác Mẫu',
   contractValue: 150000000,
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: todayVN(),
   endDate: '2027-06-30',
   scope: 'Thiết kế, triển khai và bàn giao hệ thống tự động hóa quản trị hợp đồng.',
   contractId: '',
@@ -48,7 +50,7 @@ function buildPayload() {
       scope: form.scope,
       contractValue: Number(form.contractValue) || 0,
       currency: 'VND',
-      createdBy: 'dantruong',
+      createdBy: authState.user?.username || undefined,
     };
   }
   if (props.code === 'WF05') {
@@ -111,7 +113,7 @@ watch([() => props.code, form], () => emit('update:payload', buildPayload()), { 
         </label>
         <label>
           <span>Ngày kết thúc:</span>
-          <input v-model="form.endDate" type="date" />
+          <input v-model="form.endDate" type="date" :min="form.startDate || undefined" />
         </label>
       </div>
       <label>

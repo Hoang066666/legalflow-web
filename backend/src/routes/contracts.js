@@ -764,12 +764,15 @@ function createContractsRouter() {
                 risk_impact AS "riskImpact", diff_stats AS "diffStats",
                 model_name AS "modelName", created_by AS "createdBy", created_at AS "createdAt"
          FROM contract_comparisons
-         WHERE contract_id_v1 = $1
-            OR contract_id_v2 = $1
-            OR contract_id_v1 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
-            OR contract_id_v2 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
+         WHERE (
+           contract_id_v1 = $1
+           OR contract_id_v2 = $1
+           OR contract_id_v1 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
+           OR contract_id_v2 IN (SELECT id FROM contract_versions WHERE contract_id = $1)
+         )
+         AND ($2::text IS NULL OR user_id = $2)
          ORDER BY created_at DESC`,
-        [id],
+        [id, userId],
       ),
       pool.query(
         `SELECT id, template_id AS "templateId", contract_type AS "contractType", title,
@@ -779,9 +782,10 @@ function createContractsRouter() {
                 contract_value AS "contractValue", currency, preview_content AS "previewContent",
                 status, created_by AS "createdBy", created_at AS "createdAt"
          FROM contract_drafts
-         WHERE id = $1 OR input_data->>'linkedContractId' = $1
+         WHERE (id = $1 OR input_data->>'linkedContractId' = $1)
+           AND ($2::text IS NULL OR user_id = $2)
          ORDER BY created_at DESC`,
-        [id],
+        [id, userId],
       ),
       pool.query(
         `SELECT i.law_id AS "lawId", l.code AS "lawCode", l.title AS "lawTitle", l.field AS "lawField",

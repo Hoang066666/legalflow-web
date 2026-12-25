@@ -392,23 +392,43 @@ async function seedDefaultTemplates() {
       name: 'Hợp đồng Lao động (Mẫu tham khảo)',
       contractType: 'LABOR',
       templateContent:
-        'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nHỢP ĐỒNG LAO ĐỘNG\n\nNgười sử dụng lao động (Bên A): {{partyA}}\nNgười lao động (Bên B): {{partyB}}\n\nĐiều 1. Công việc và địa điểm làm việc\n{{scope}}\n\nĐiều 2. Thời hạn hợp đồng\nTừ ngày {{startDate}} đến ngày {{endDate}}.\n\nĐiều 3. Tiền lương và phương thức thanh toán\nMức thu nhập/Giá trị: {{contractValue}}. Phương thức trả lương: {{paymentTerms}}.\n\nĐiều 4. Bảo mật và kỷ luật lao động\nCác bên tuân thủ nội quy lao động và quy định Bộ luật Lao động hiện hành.',
-      requiredFields: ['partyA', 'partyB', 'scope', 'startDate'],
-      placeholders: ['partyA', 'partyB', 'scope', 'contractValue', 'paymentTerms', 'startDate', 'endDate'],
+        'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nHỢP ĐỒNG LAO ĐỘNG\n\nNgười sử dụng lao động (Bên A): {{partyA}}\nNgười lao động (Bên B): {{partyB}}\n\nĐiều 1. Công việc và địa điểm làm việc\nChức danh/Vị trí công việc: {{position}}. Nội dung công việc: {{scope}}.\nĐịa điểm làm việc: {{workLocation}}.\n\nĐiều 2. Thời hạn và thời giờ làm việc\nLoại/Thời hạn hợp đồng: {{contractTerm}} (từ ngày {{startDate}} đến ngày {{endDate}}).\nThời giờ làm việc: {{workingHours}}.\n\nĐiều 3. Tiền lương, phụ cấp và phương thức thanh toán\nMức lương chính: {{salary}}. Phụ cấp: {{allowances}}.\nPhương thức trả lương: {{paymentTerms}}.\n\nĐiều 4. Bảo mật và kỷ luật lao động\nCác bên tuân thủ nội quy lao động và quy định Bộ luật Lao động hiện hành.',
+      requiredFields: ['partyA', 'partyB', 'position', 'startDate', 'salary'],
+      placeholders: [
+        'partyA',
+        'partyB',
+        'position',
+        'scope',
+        'workLocation',
+        'contractTerm',
+        'startDate',
+        'endDate',
+        'workingHours',
+        'salary',
+        'allowances',
+        'paymentTerms',
+      ],
     },
   ];
 
   for (const tpl of templates) {
+    const syncedPlaceholders = [...new Set([...tpl.templateContent.matchAll(/{{s*([a-zA-Z0-9_]+)s*}}/g)].map((m) => m[1]))];
     await pool.query(
       `INSERT INTO contract_templates (id, name, contract_type, template_content, status, placeholders, required_fields)
        VALUES ($1, $2, $3, $4, 'APPROVED', $5::jsonb, $6::jsonb)
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         contract_type = EXCLUDED.contract_type,
+         template_content = EXCLUDED.template_content,
+         placeholders = EXCLUDED.placeholders,
+         required_fields = EXCLUDED.required_fields
+       WHERE contract_templates.user_id IS NULL`,
       [
         tpl.id,
         tpl.name,
         tpl.contractType,
         tpl.templateContent,
-        JSON.stringify(tpl.placeholders),
+        JSON.stringify(syncedPlaceholders),
         JSON.stringify(tpl.requiredFields),
       ],
     );

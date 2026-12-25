@@ -67,6 +67,10 @@ function save() {
     error.value = 'Ngày kết thúc phải từ ngày bắt đầu trở đi.';
     return;
   }
+  if (form.contractValue !== '' && form.contractValue !== null && Number(form.contractValue) < 0) {
+    error.value = 'Giá trị hợp đồng không được nhỏ hơn 0.';
+    return;
+  }
   emit('save', {
     ...form,
     title: form.title.trim(),
