@@ -130,3 +130,15 @@ test('attachAuth refuses spoofed x-legalflow-service when INTERNAL_API_SECRET is
     if (prevSecret !== undefined) process.env.INTERNAL_API_SECRET = prevSecret;
   }
 });
+
+test('mapUpstreamHttpStatus converts upstream 401/403/404/500 to 502 and preserves 400/504', () => {
+  const { mapUpstreamHttpStatus } = require('../src/db');
+  assert.equal(mapUpstreamHttpStatus(401), 502);
+  assert.equal(mapUpstreamHttpStatus(403), 502);
+  assert.equal(mapUpstreamHttpStatus(404), 502);
+  assert.equal(mapUpstreamHttpStatus(500), 502);
+  assert.equal(mapUpstreamHttpStatus(503), 502);
+  assert.equal(mapUpstreamHttpStatus(504), 504);
+  assert.equal(mapUpstreamHttpStatus(400), 400);
+  assert.equal(mapUpstreamHttpStatus(422), 422);
+});

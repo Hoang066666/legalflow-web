@@ -135,7 +135,13 @@ export async function apiRequest(url, options = {}) {
   }
 
   if (!resp.ok) {
-    if (resp.status === 401 && !skipAuth) {
+    const upstream401Codes = new Set([
+      'N8N_WORKFLOW_FAILED',
+      'AI_AUTH_FAILED',
+      'LEGAL_API_AUTH_FAILED',
+      'TAVILY_AUTH_FAILED',
+    ]);
+    if (resp.status === 401 && !skipAuth && !upstream401Codes.has(json?.code)) {
       clearSession();
     }
     const nestedErr = typeof json?.error === 'string'

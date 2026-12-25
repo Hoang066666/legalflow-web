@@ -104,6 +104,18 @@ async function writeAuditLog(clientOrPool, workflowCode, eventType, status, mess
   }
 }
 
+/**
+ * Map upstream HTTP error codes so third-party 401/403/404/5xx failures
+ * never masquerade as LegalFlow user session 401/403 responses.
+ */
+function mapUpstreamHttpStatus(statusCode) {
+  const code = Number(statusCode);
+  if (!Number.isFinite(code) || code < 400) return 502;
+  if (code === 504) return 504;
+  if (code === 401 || code === 403 || code === 404 || code >= 500) return 502;
+  return code;
+}
+
 module.exports = {
   pool,
   HttpError,
@@ -112,4 +124,5 @@ module.exports = {
   assertIsoDate,
   optionalIsoDate,
   writeAuditLog,
+  mapUpstreamHttpStatus,
 };

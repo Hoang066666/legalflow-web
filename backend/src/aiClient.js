@@ -1,4 +1,4 @@
-const { HttpError } = require('./db');
+const { HttpError, mapUpstreamHttpStatus } = require('./db');
 
 const RAW_AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 60000;
 const AI_MODEL_TIMEOUT_MS = process.env.VERCEL ? Math.min(RAW_AI_TIMEOUT_MS, 40000) : RAW_AI_TIMEOUT_MS;
@@ -151,7 +151,7 @@ async function callAiEndpoint(pathname, payload, timeoutMs = AI_MODEL_TIMEOUT_MS
   if (!resp.ok || parsed?.ok === false) {
     const detail = parsed?.detail || parsed?.message || parsed?.error || `Máy chủ AI trả HTTP ${resp.status}.`;
     throw new HttpError(
-      resp.status >= 400 ? resp.status : 502,
+      mapUpstreamHttpStatus(resp.status),
       String(detail),
       resp.status === 401 || resp.status === 403 ? 'AI_AUTH_FAILED' : 'AI_REQUEST_FAILED',
     );
@@ -207,7 +207,7 @@ async function callAiFileIngest(buffer, fileName, mimeType = 'application/octet-
 
   if (!resp.ok || parsed?.ok === false) {
     const detail = parsed?.detail || parsed?.message || `Không đọc được tệp qua AI (HTTP ${resp.status}).`;
-    throw new HttpError(resp.status >= 400 ? resp.status : 502, String(detail), 'AI_UPLOAD_FAILED');
+    throw new HttpError(mapUpstreamHttpStatus(resp.status), String(detail), 'AI_UPLOAD_FAILED');
   }
 
   return parsed?.data ?? parsed?.result ?? parsed;

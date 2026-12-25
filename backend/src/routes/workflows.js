@@ -1,6 +1,6 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
-const { pool, HttpError, asyncRoute, parseJson, writeAuditLog } = require('../db');
+const { pool, HttpError, asyncRoute, parseJson, writeAuditLog, mapUpstreamHttpStatus } = require('../db');
 const { requireAuth, requireRole, getScopeUserId } = require('../auth');
 const { checkAiHealth, getAiWorkflowMode } = require('../aiClient');
 const { AI_WORKFLOW_CODES, executeAiWorkflow } = require('../aiWorkflows');
@@ -634,8 +634,18 @@ function createWorkflowsRouter() {
 
     if (isExplicitFailure) {
       const errMsg = extractWorkflowErrorMessage(parsedBody, n8nResp.status, code);
+      const isUpstreamAuthOrMissing = [401, 403, 404].includes(n8nResp.status);
+      if (code === 'WF07' && mode !== 'n8n_only' && (n8nResp.status >= 500 || isUpstreamAuthOrMissing)) {
+        try {
+          console.warn(`[WF07] n8n returned HTTP ${n8nResp.status}, falling back to local WF07 ingest:`, errMsg);
+          return await completeLocalWf07();
+        } catch (wf07Err) {
+          await failWorkflowRun(wf07Err.message);
+          throw wf07Err;
+        }
+      }
       const isAiUpstreamErr = n8nResp.status >= 500 || /groq|429|413|rate_limit|tpm|json/i.test(errMsg);
-      if (canUseAi && isAiUpstreamErr) {
+      if (canUseAi && (isAiUpstreamErr || (isUpstreamAuthOrMissing && mode !== 'n8n_only'))) {
         try {
           return await completeWithAi();
         } catch (aiErr) {
@@ -644,7 +654,7 @@ function createWorkflowsRouter() {
         }
       }
       await failWorkflowRun(errMsg, parsedBody);
-      throw new HttpError(n8nResp.status >= 400 ? n8nResp.status : 502, errMsg, 'N8N_WORKFLOW_FAILED');
+      throw new HttpError(mapUpstreamHttpStatus(n8nResp.status), errMsg, 'N8N_WORKFLOW_FAILED');
     }
 
     await pool.query(
